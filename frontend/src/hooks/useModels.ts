@@ -275,10 +275,27 @@ export function useModels(deps: {
 
   // Al rientro dal background o ritorno online, aggiorna subito lo stato server
   // così il banner giallo sparisce istantaneamente senza attendere il polling.
+  // Su APK nativa, se l'host corrente (es. relay Tailscale) non risponde, prova
+  // automaticamente anche la LAN/Tailscale alternativa.
   useEffect(() => {
     const onResume = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      window.setTimeout(() => { void fetchStatus(); }, 250);
+      window.setTimeout(async () => {
+        try {
+          const res = await fetch(getApi('/api/status'));
+          if (res.ok) {
+            await fetchStatus();
+            return;
+          }
+        } catch {
+          /* fallback sotto */
+        }
+        if (isCapacitorNative()) {
+          void autoDetectServer();
+        } else {
+          void fetchStatus();
+        }
+      }, 300);
     };
     document.addEventListener('visibilitychange', onResume);
     window.addEventListener('focus', onResume);
