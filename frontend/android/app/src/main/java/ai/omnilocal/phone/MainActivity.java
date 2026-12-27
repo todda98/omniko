@@ -599,8 +599,21 @@ public class MainActivity extends BridgeActivity {
                             contentSelectionIntent.addCategory(Intent.CATEGORY_OPENABLE);
                             String mime = "*/*";
                             String[] accepts = params.getAcceptTypes();
-                            if (accepts != null && accepts.length > 0 && accepts[0] != null && !accepts[0].isEmpty()) {
-                                mime = accepts[0];
+                            // Usa un singolo MIME solo se l'input accetta ESCLUSIVAMENTE quel tipo
+                            // (es. solo "image/*"). Se ci sono più tipi (es. foto + PDF + documenti),
+                            // usa "*/*" così Android apre il selettore file completo e non solo la Galleria.
+                            if (accepts != null) {
+                                List<String> cleanTypes = new ArrayList<>();
+                                for (String raw : accepts) {
+                                    if (raw == null) continue;
+                                    for (String part : raw.split(",")) {
+                                        String t = part.trim();
+                                        if (!t.isEmpty()) cleanTypes.add(t);
+                                    }
+                                }
+                                if (cleanTypes.size() == 1 && cleanTypes.get(0).contains("/")) {
+                                    mime = cleanTypes.get(0);
+                                }
                             }
                             contentSelectionIntent.setType(mime);
                             if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {

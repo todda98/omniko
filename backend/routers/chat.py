@@ -759,6 +759,37 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 user_db_suffixes.append(f"![{att.name}](/api/workspace/raw/{saved_rel})")
             else:
                 user_db_suffixes.append(f"🖼️ `{att.name}`")
+        elif att.kind == "binary" and att.data_url and (
+            (att.mime or "").lower() == "application/pdf" or att.name.lower().endswith(".pdf")
+        ):
+            def _extract_pdf_text_sync(data_url: str) -> str:
+                import io
+                raw_b64 = data_url.split(",", 1)[1] if "," in data_url else data_url
+                pdf_bytes = base64.b64decode(raw_b64)
+                try:
+                    from pypdf import PdfReader
+                    reader = PdfReader(io.BytesIO(pdf_bytes))
+                    parts: List[str] = []
+                    for idx, page in enumerate(reader.pages[:120], 1):
+                        txt = (page.extract_text() or "").strip()
+                        if txt:
+                            parts.append(f"--- Pagina {idx} ---\n{txt}")
+                    return "\n\n".join(parts)
+                except Exception as exc:
+                    return f"(Impossibile estrarre il testo dal PDF: {exc})"
+
+            pdf_text = await asyncio.to_thread(_extract_pdf_text_sync, att.data_url)
+            if pdf_text.strip():
+                inline_limit = getattr(rag, "INLINE_LIMIT", 28000) if rag is not None else 28000
+                if len(pdf_text) <= inline_limit or rag is None:
+                    text_attachment_blocks.append(f"[ALLEGATO PDF '{att.name}']:\n```\n{pdf_text[:28000]}\n```")
+                else:
+                    rag_attachments.append((att.name, pdf_text))
+            else:
+                text_attachment_blocks.append(
+                    f"[ALLEGATO PDF '{att.name}']: Il PDF non contiene testo selezionabile (probabile scansione immagine)."
+                )
+            user_db_suffixes.append(f"📄 `{att.name}`")
         elif att.text_content:
             att_text = att.text_content
             inline_limit = getattr(rag, "INLINE_LIMIT", 28000) if rag is not None else 28000

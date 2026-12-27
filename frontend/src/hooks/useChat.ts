@@ -174,6 +174,7 @@ export function useChat(deps: {
     for (const file of list) {
       const id = `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.name);
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       if (isImg) {
         // Ridimensiona lato client: le foto da telefono (4K, ~3-5 MB) diventano ~200-400 KB.
         void imageFileToResizedDataUrl(file, 1600, 0.85)
@@ -190,6 +191,27 @@ export function useChat(deps: {
             );
           })
           .catch(() => {});
+      } else if (isPdf) {
+        if (file.size > 15 * 1024 * 1024) {
+          alert(`Il PDF "${file.name}" supera il limite di 15 MB.`);
+          continue;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+          if (!dataUrl) return;
+          setAttachments(prev =>
+            prev.slice(0, 5).concat({
+              id,
+              name: file.name,
+              kind: 'binary',
+              mime: 'application/pdf',
+              size: file.size,
+              data_url: dataUrl,
+            }),
+          );
+        };
+        reader.readAsDataURL(file);
       } else {
         const reader = new FileReader();
         reader.onload = () => {
