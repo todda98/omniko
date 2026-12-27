@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, ArrowLeft, Boxes, ChevronRight, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Receipt, Settings, ShieldAlert, ShoppingBag, Sparkles, XCircle } from 'lucide-react';
+import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Receipt, Settings, ShieldAlert, ShoppingBag, Sparkles, XCircle } from 'lucide-react';
 import type { AppTab, McpAppMeta } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
@@ -150,6 +150,13 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
       desc: L('Stato sistema, GPU, VRAM e attività recenti', 'System status, GPU, VRAM and recent activity'),
       Icon: LayoutDashboard,
       onClick: () => onOpenTab('dashboard'),
+    },
+    {
+      id: 'cad',
+      title: t('navCad'),
+      desc: L('Modelli 3D parametrici (.STEP/.STL), schede KiCad PCB, ERC e calcolatore SPICE', 'Parametric 3D CAD (.STEP/.STL), KiCad PCB, ERC and SPICE calculator'),
+      Icon: Box,
+      onClick: () => onOpenTab('cad'),
     },
     {
       id: 'worldfin',

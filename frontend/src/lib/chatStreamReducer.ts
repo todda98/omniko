@@ -2,7 +2,7 @@
  * Riduttore puro dello stato SSE lato frontend (OL-18).
  * Separa gestione eventi/accumulo/telemetria da React e dalle chiamate di rete in useChat.
  */
-import type { AgentMeta, CompactionInfo, Message, MessageTelemetry, PlanStepItem, SavedMemoryPill, ToolEvent } from '../types.ts';
+import type { AgentMeta, CompactionInfo, DeliverableItem, Message, MessageTelemetry, PlanStepItem, SavedMemoryPill, ToolEvent } from '../types.ts';
 import type { ChatSseEvent } from './sse.ts';
 
 export interface ActiveStreamState {
@@ -10,6 +10,7 @@ export interface ActiveStreamState {
   finalReasoning: string;
   finalTools: ToolEvent[];
   finalPlanSteps: PlanStepItem[];
+  deliverables: DeliverableItem[];
   savedMemories: SavedMemoryPill[];
   compactionInfo: CompactionInfo | null;
   streamAgentMeta: AgentMeta | null;
@@ -29,6 +30,7 @@ export function createInitialStreamState(streamStartMs: number): ActiveStreamSta
     finalReasoning: '',
     finalTools: [],
     finalPlanSteps: [],
+    deliverables: [],
     savedMemories: [],
     compactionInfo: null,
     streamAgentMeta: null,
@@ -86,6 +88,8 @@ export function reduceChatSseEvent(
     next.savedMemories = [...prev.savedMemories, ...data.items];
   } else if (data.type === 'context_compacted' && data.info) {
     next.compactionInfo = data.info;
+  } else if (data.type === 'deliverables' && Array.isArray(data.items)) {
+    next.deliverables = data.items;
   } else if (data.type === 'plan_steps' && Array.isArray(data.steps)) {
     next.finalPlanSteps = data.steps;
     planUpdated = true;
@@ -232,14 +236,19 @@ export function buildFinalizedAssistantMessage(
       tokens_per_sec: Number((estTokensFallback / Math.max(0.1, elapsedFallback)).toFixed(1)),
     };
     const resolvedAgentMeta = data.agent_meta || state.streamAgentMeta || null;
+    const resolvedDeliverables =
+      data.deliverables && data.deliverables.length > 0
+        ? data.deliverables
+        : (state.deliverables.length > 0 ? state.deliverables : undefined);
     const message: Message = {
-      id: msgId,
+      id: (data.message_id && String(data.message_id).trim()) || msgId,
       conversation_id: conversationId,
       role: 'assistant',
       content: data.content || state.finalContent,
       reasoning_content: allowReasoning ? data.reasoning || state.finalReasoning : undefined,
       tool_events: data.tool_events && data.tool_events.length > 0 ? data.tool_events : state.finalTools,
       plan_steps: data.plan_steps && data.plan_steps.length > 0 ? data.plan_steps : state.finalPlanSteps,
+      deliverables: resolvedDeliverables,
       telemetry,
       agent_meta: resolvedAgentMeta,
       saved_memories: (data.saved_memories && data.saved_memories.length > 0) ? data.saved_memories : (state.savedMemories.length > 0 ? state.savedMemories : undefined),

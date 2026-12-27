@@ -502,6 +502,22 @@ public class MainActivity extends BridgeActivity {
             WebView webView = getBridge().getWebView();
             if (webView != null) {
                 WebSettings settings = webView.getSettings();
+                // Gli asset dell'app sono locali dentro l'APK (http://localhost/):
+                // disabilita la cache HTTP su disco della WebView e svuotala ad ogni
+                // reinstallazione/aggiornamento APK così la UI aggiornata compare subito.
+                settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+                try {
+                    android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    long lastUpdate = pInfo != null ? pInfo.lastUpdateTime : 0L;
+                    android.content.SharedPreferences metaPrefs =
+                        getSharedPreferences("omnilocal_app_meta", Context.MODE_PRIVATE);
+                    long prevUpdate = metaPrefs.getLong("apk_last_update_time", -1L);
+                    if (lastUpdate > 0L && lastUpdate != prevUpdate) {
+                        webView.clearCache(true);
+                        metaPrefs.edit().putLong("apk_last_update_time", lastUpdate).apply();
+                    }
+                } catch (Exception ignored) {
+                }
                 // La pagina dell'app è sempre http(s)://localhost: non serve contenuto misto.
                 settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 settings.setDomStorageEnabled(true);

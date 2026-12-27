@@ -78,6 +78,20 @@ def is_confirmation_reply(message: str) -> bool:
     ))
 
 
+def has_cad_or_fusion_intent(text: str) -> bool:
+    """True se il messaggio richiede modellazione 3D, CAD, PCB, SPICE, stampa 3D, datasheet o controllo Autodesk Fusion 360 / MCP."""
+    return bool(re.search(
+        r"\b(fusion\s*360|fusion_[a-z_]+|cad_build_3d|cad_check_step|cad_list_projects|cad_fetch_datasheet|"
+        r"cad_slice_or_print|cad_render_preview|cad_run_fea|cad_blender_render|pcb_generate_kicad|spice_run_sim|"
+        r"build123d|kicad|ngspice|calculix|gmsh|blender|fea|fem|von\s+mises|"
+        r"freecad|openscad|datasheet|slicer|orcaslicer|anycubic|bambu\s*studio|prusaslicer|moonraker|octoprint|"
+        r"stampa\w*\s*3d|stampant[ei]\s*3d|modell[a-zàèéìòù]*\s*3d|progett[a-zàèéìòù]*\s*(?:in\s*)?(?:3d|fusion|cad|pcb)|"
+        r"in\s+fusion\b|su\s+fusion\b|a\s+fusion\b|cad|pcb|b-?rep|mcp|arxiv|pubmed|openalex|paper\s+scientific)\b"
+        r"|\.(step|stp|stl|dxf|f3d|3mf|gcode|kicad_pcb|kicad_sch|cir)\b",
+        (text or "").lower(),
+    ))
+
+
 def classify_intent(
     message: str,
     agent_mode_enabled: bool,
@@ -102,7 +116,7 @@ def classify_intent(
         r"\b(finanz[ae]|spes[ae] del mese|quanto ho speso|budget mensil|transazion[ei]|estratto conto|expense_tracker)\b",
         lower,
     ))
-    if agent_mode_enabled and has_personal_os_keywords:
+    if agent_mode_enabled and (has_personal_os_keywords or has_cad_or_fusion_intent(lower)):
         return "pc_agent"
 
     has_pc_keywords = bool(re.search(

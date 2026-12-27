@@ -1,7 +1,7 @@
 import { Lock, ArrowLeft, ExternalLink, Sparkles } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 
-export type ProFeatureKey = 'media' | 'projects' | 'agents' | 'apps' | 'memory' | 'integrations';
+export type ProFeatureKey = 'media' | 'cad' | 'projects' | 'agents' | 'apps' | 'memory' | 'integrations';
 
 const LICENSE_URL = 'https://github.com/todda98/omnilocal-ai/blob/main/LICENSE-COMMERCIAL.md';
 
@@ -32,6 +32,24 @@ const FEATURE_COPY: Record<
       'Local PyTorch CUDA + Diffusers image generation (no ComfyUI needed)',
       'Img2Img, mask inpainting, LoRA support and automatic prompt enhancement',
       'OpenAI-compatible /v1/images/generations endpoint and persistent gallery',
+    ],
+  },
+  cad: {
+    titleIt: 'CAD 3D Parametrico & Schede Elettroniche (PCB)',
+    titleEn: 'Parametric 3D CAD & Electronics (PCB) Studio',
+    descIt:
+      'Progettazione 3D parametrica reale con kernel OpenCASCADE/Build123d (.STEP, .STL, .DXF), schede elettroniche KiCad (.kicad_sch, .kicad_pcb, BOM, ERC), calcoli/simulazioni SPICE e viewer 3D interattivo sono inclusi in OmniLocal Pro.',
+    descEn:
+      'Real parametric 3D CAD with OpenCASCADE/Build123d (.STEP, .STL, .DXF), KiCad PCB generation (.kicad_sch, .kicad_pcb, BOM, ERC), SPICE calculations/simulations and an interactive 3D viewport are included in OmniLocal Pro.',
+    bulletsIt: [
+      'Generazione solidi B-Rep reali con export .STEP (industriale), .STL (stampa 3D) e .DXF',
+      'Viewer 3D interattivo integrato con controllo dimensioni, volume, massa e validità manifold',
+      'Generatore schemi/PCB KiCad, controllo ERC, netlist SPICE, BOM CSV e comando `/cad` in chat',
+    ],
+    bulletsEn: [
+      'Real B-Rep solid modeling with .STEP (industrial), .STL (3D printing) and .DXF export',
+      'Built-in interactive 3D viewport with bounding box, volume, mass and manifold checks',
+      'KiCad schematic/PCB generator, ERC checks, SPICE netlists, BOM CSV and `/cad` chat workflow',
     ],
   },
   projects: {

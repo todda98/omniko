@@ -50,9 +50,56 @@ PRO_CAPABILITY_PROBES: Dict[str, str] = {
     "mesh": "mesh_relay",
     "worldfin": "worldfin_connector",
     "vinted": "vinted_connector",
+    "lsp": "lsp_bridge",
+    "ptc": "ptc_runtime",
+    "scheduler": "agent_scheduler",
+    "cad": "features.cad.router",
 }
 
 _INSTALLED = False
+_CAPABILITY_REGISTRY: Dict[str, object] = {}
+
+
+def register_capability(name: str, provider: object) -> None:
+    """Register a named capability seam (used by Pro modules or tests to extend Core cleanly)."""
+    key = (name or "").strip().lower()
+    if key:
+        _CAPABILITY_REGISTRY[key] = provider
+
+
+def unregister_capability(name: str) -> None:
+    """Remove a registered capability seam (primarily for tests/teardown)."""
+    key = (name or "").strip().lower()
+    _CAPABILITY_REGISTRY.pop(key, None)
+
+
+def get_capability(name: str, fallback_module: Optional[str] = None) -> Optional[object]:
+    """Retrieve a registered capability seam, optionally lazy-importing a Pro module when enabled.
+
+    Returns None cleanly when `OMNILOCAL_DISABLE_PRO=1` or the capability is unavailable.
+    """
+    key = (name or "").strip().lower()
+    if is_pro_disabled():
+        return None
+    if key in _CAPABILITY_REGISTRY:
+        return _CAPABILITY_REGISTRY[key]
+    mod_name = fallback_module or PRO_CAPABILITY_PROBES.get(key)
+    if mod_name:
+        mod = optional_import(mod_name)
+        if mod is not None:
+            _CAPABILITY_REGISTRY.setdefault(key, mod)
+            return _CAPABILITY_REGISTRY[key]
+    return None
+
+
+def list_capabilities() -> Dict[str, bool]:
+    """Return a boolean map of all known capability seams (registered + discoverable Pro probes)."""
+    if is_pro_disabled():
+        return {cap: False for cap in PRO_CAPABILITY_PROBES}
+    caps: Dict[str, bool] = {cap: has_pro_module(probe) for cap, probe in PRO_CAPABILITY_PROBES.items()}
+    for key in _CAPABILITY_REGISTRY:
+        caps[key] = True
+    return caps
 
 
 def is_pro_disabled() -> bool:
@@ -136,7 +183,7 @@ def optional_import(module_name: str) -> Optional[ModuleType]:
 
 def get_pro_capabilities() -> Dict[str, object]:
     """Return a JSON-serializable map of available Pro capabilities for `/api/status` & UI."""
-    modules = {cap: has_pro_module(probe) for cap, probe in PRO_CAPABILITY_PROBES.items()}
+    modules = list_capabilities()
     return {
         "pro_available": is_pro_available(),
         "modules": modules,

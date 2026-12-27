@@ -139,6 +139,7 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
                     "cwd": {"type": "string", "description": "Optional working directory."},
                     "timeout_sec": {"type": "integer", "description": "Timeout in seconds (default 60, max 150)."},
                     "background": {"type": "boolean", "description": "Set true for long-running servers, watchers, or builds to run asynchronously in background and inspect via manage_task."},
+                    "persistent": {"type": "boolean", "description": "Set true to preserve working directory (cd) and environment variables across calls in the same chat session."},
                 },
                 "required": ["command"],
             },
@@ -232,6 +233,22 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
                     "height": {"type": "integer", "description": "Viewport height in px (default 760)."},
                     "wait_ms": {"type": "integer", "description": "Wait duration after navigation in ms (default 1200)."},
                     "save_screenshot": {"type": "boolean", "description": "Save a PNG screenshot under scratch/_previews/ (default true)."},
+                    "actions": {
+                        "type": "array",
+                        "description": "Optional sequence of interactive browser actions executed in the same CDP session after page load.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "type": {"type": "string", "enum": ["click", "fill", "wait", "scroll", "press", "assert_text"]},
+                                "selector": {"type": "string", "description": "CSS selector for click/fill."},
+                                "text": {"type": "string", "description": "Text to type (fill), text to match (click fallback / assert_text)."},
+                                "key": {"type": "string", "description": "Key name for press (e.g. Enter, Escape, Tab)."},
+                                "ms": {"type": "integer", "description": "Milliseconds for wait (max 5000)."},
+                                "y": {"type": "integer", "description": "Vertical scroll delta or position in px."},
+                            },
+                            "required": ["type"],
+                        },
+                    },
                 },
                 "required": ["target"],
             },
@@ -795,6 +812,476 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_omnilocal_guide",
+            "description": "Load the official up-to-date OmniLocal AI features guide (OMNILOCAL_FEATURES_GUIDE.md) and live Core/Pro capability status. Use whenever the user asks what OmniLocal can do, how to use it better, available commands, tools, or tips.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "section": {"type": "string", "description": "Optional topic filter (e.g. 'comandi', 'mobile', 'pro', 'sampling')."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "apply_patch",
+            "description": "Atomically apply multiple exact search/replace hunks across one or more files. Either all hunks validate and apply cleanly, or none are written.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "edits": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "path": {"type": "string", "description": "Target file path."},
+                                "target": {"type": "string", "description": "Exact unique text to replace."},
+                                "replacement": {"type": "string", "description": "Replacement text."},
+                            },
+                            "required": ["path", "target", "replacement"],
+                        },
+                    },
+                },
+                "required": ["edits"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_goal",
+            "description": "Read the persistent session goal (/goal) for the current conversation.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "set_goal",
+            "description": "Set or replace the persistent session goal (/goal) for the current conversation.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "Concise goal title."},
+                    "criteria": {"type": "string", "description": "Acceptance criteria / definition of done."},
+                },
+                "required": ["title"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_goal",
+            "description": "Update status or progress notes of the current session goal.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "status": {"type": "string", "enum": ["active", "paused", "completed", "cancelled"]},
+                    "progress_note": {"type": "string", "description": "Brief verified progress update."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "present_deliverable",
+            "description": "Register a concrete deliverable (modified file, generated report, build artifact) to display in the UI Deliverables card for this turn.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path or artifact identifier."},
+                    "label": {"type": "string", "description": "Short human-readable label."},
+                    "kind": {"type": "string", "enum": ["file", "report", "app", "image", "command"], "description": "Deliverable kind."},
+                    "summary": {"type": "string", "description": "One-sentence summary of what changed or was produced."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_conversations",
+            "description": "Search past OmniLocal chat conversations by keyword or phrase to recover previous decisions, snippets, or context.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Search keyword or phrase."},
+                    "limit": {"type": "integer", "description": "Max matches (default 10)."},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_conversation_excerpt",
+            "description": "Read a paginated excerpt of messages from a past conversation returned by search_conversations.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "conversation_id": {"type": "string", "description": "Conversation ID to inspect."},
+                    "offset": {"type": "integer", "description": "Message index offset (default 0)."},
+                    "limit": {"type": "integer", "description": "Number of messages to read (default 12)."},
+                },
+                "required": ["conversation_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "lsp",
+            "description": "Code intelligence via LSP/AST bridge (Pro): goto_definition, find_references, hover, or diagnostics on Python/TypeScript/JS files.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string", "enum": ["goto_definition", "find_references", "hover", "diagnostics"]},
+                    "path": {"type": "string", "description": "File path."},
+                    "line": {"type": "integer", "description": "1-based line number."},
+                    "symbol": {"type": "string", "description": "Optional symbol name."},
+                },
+                "required": ["action", "path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "run_code",
+            "description": "Execute sandboxed read-only Python analysis code (PTC runtime, Pro) for fast data aggregation, JSON/CSV/math parsing without side effects.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code": {"type": "string", "description": "Python snippet (read-only sandbox, stdout returned)."},
+                    "timeout_sec": {"type": "integer", "description": "Execution timeout in seconds (default 8, max 20)."},
+                },
+                "required": ["code"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "schedule_create",
+            "description": "Create a recurring (interval/cron) or one-shot scheduled task (Pro) that delivers results into a chat.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Task name."},
+                    "prompt": {"type": "string", "description": "Instruction or reminder text to run."},
+                    "schedule_type": {"type": "string", "enum": ["interval", "cron", "once"]},
+                    "interval_minutes": {"type": "integer", "description": "Interval in minutes (when schedule_type='interval')."},
+                    "cron_expr": {"type": "string", "description": "5-field cron expression (when schedule_type='cron')."},
+                    "run_at": {"type": "string", "description": "ISO datetime (when schedule_type='once')."},
+                    "target_conv_id": {"type": "string", "description": "Optional destination conversation ID."},
+                },
+                "required": ["name", "prompt"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "schedule_list",
+            "description": "List all scheduled tasks (Pro).",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "schedule_toggle",
+            "description": "Enable or disable a scheduled task by ID (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task_id": {"type": "string"},
+                    "enabled": {"type": "boolean"},
+                },
+                "required": ["task_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "schedule_delete",
+            "description": "Delete a scheduled task by ID (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task_id": {"type": "string"},
+                },
+                "required": ["task_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "schedule_run_now",
+            "description": "Trigger a scheduled task immediately (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "task_id": {"type": "string"},
+                },
+                "required": ["task_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "uia_inspect_window",
+            "description": "Inspect the active Windows desktop window accessibility tree (buttons, inputs, bounds) via Windows UI Automation (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "window_title": {"type": "string", "description": "Optional substring of window title (defaults to foreground window)."},
+                    "max_elements": {"type": "integer", "description": "Max controls to return (default 40)."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_build_3d",
+            "description": "Build a real parametric 3D solid using Build123d / OpenCASCADE B-Rep kernel (Pro), exporting STEP, STL, and optional DXF plus exact bounding box, volume, mass, and manifold validation.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "Short project slug (e.g. 'case_esp32')."},
+                    "name": {"type": "string", "description": "Human-readable part name."},
+                    "code": {"type": "string", "description": "Python Build123d script assigning the final part to `result`."},
+                    "material": {"type": "string", "description": "Material name for mass calculation (e.g. 'PLA', 'PETG', 'Alluminio 6061')."},
+                    "export_step": {"type": "boolean", "description": "Export .STEP file (default true)."},
+                    "export_stl": {"type": "boolean", "description": "Export .STL file (default true)."},
+                    "export_dxf": {"type": "boolean", "description": "Export 2D outline .DXF (default false)."},
+                },
+                "required": ["slug", "code"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_check_step",
+            "description": "Inspect and validate a .STEP/.STP CAD file with OpenCASCADE (Pro): bounding box, volume, surface area, B-Rep validity, and basic DFM warnings.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Path to .step/.stp file."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "pcb_generate_kicad",
+            "description": "Generate a KiCad schematic (.kicad_sch), PCB (.kicad_pcb), SPICE netlist (.cir), BOM CSV, and run ERC checks from a structured circuit specification (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "Project slug (e.g. 'ldo_3v3')."},
+                    "spec": {
+                        "type": "object",
+                        "description": "Circuit spec with title, board_mm [w, h], layers, components [{ref, value, footprint, x, y}], nets [{name, nodes}].",
+                    },
+                },
+                "required": ["slug", "spec"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "spice_run_sim",
+            "description": "Run real Ngspice circuit simulation (when installed) or analytical first-principles electronics sizing (rc_filter, voltage_divider, led_resistor, buck_stage) (Pro).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": ["calc", "ngspice"]},
+                    "netlist": {"type": "string", "description": "SPICE netlist text (for mode='ngspice')."},
+                    "calc_type": {"type": "string", "enum": ["rc_filter", "voltage_divider", "led_resistor", "buck_stage"]},
+                    "params": {"type": "object", "description": "Numeric parameters for analytical calculation."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_list_projects",
+            "description": "List all generated 3D CAD and KiCad PCB projects in OmniLocal CAD Studio (Pro).",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_fetch_datasheet",
+            "description": (
+                "Search online for an official component mechanical datasheet (PDF or spec page), "
+                "download the PDF locally, and extract verified mechanical dimensions (PCB size, mounting hole coordinates, "
+                "connector cutouts) BEFORE writing 3D CAD code. Always call this first for commercial boards/parts "
+                "(Arduino, ESP32, Raspberry Pi, NEMA motors, servos, sensors, connectors)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query_or_url": {
+                        "type": "string",
+                        "description": "Component name/search query (e.g. 'Arduino UNO R3 mechanical drawing') or direct PDF URL.",
+                    },
+                    "max_pages": {
+                        "type": "integer",
+                        "description": "Maximum PDF pages to inspect (default 12).",
+                    },
+                },
+                "required": ["query_or_url"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_slice_or_print",
+            "description": (
+                "Send a generated 3D CAD project (.stl/.3mf/.step/.gcode) to the user's configured 3D slicer "
+                "(Anycubic Slicer Next, OrcaSlicer, Bambu Studio, PrusaSlicer, Cura) or networked 3D printer "
+                "(Moonraker/Klipper, OctoPrint, PrusaLink). Use action='open_slicer' for local slicing or "
+                "'upload' / 'upload_and_print' (requires user confirmation) for network printers."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "CAD project slug (e.g. 'arduino_uno_case')."},
+                    "action": {
+                        "type": "string",
+                        "enum": ["open_slicer", "upload", "upload_and_print"],
+                        "description": "Default 'open_slicer'.",
+                    },
+                    "slicer_id": {
+                        "type": "string",
+                        "description": "Optional slicer id ('anycubic_slicer', 'orcaslicer', 'bambu_studio', 'prusaslicer', 'cura').",
+                    },
+                },
+                "required": ["slug"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_render_preview",
+            "description": (
+                "Render a clean 2x2 multi-view engineering preview PNG (Isometric, Top, Front, Right) from a generated "
+                "CAD project's STL file. Always use this instead of running shell matplotlib scripts."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "CAD project slug (e.g. 'riva_hull_150')."},
+                },
+                "required": ["slug"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_run_fea",
+            "description": (
+                "Run real linear-static structural FEA on a CAD project's .STEP file using Gmsh + CalculiX (ccx). "
+                "Returns real max von Mises stress (MPa), max displacement (mm), and Safety Factor (never fabricated). "
+                "Requires Gmsh and CalculiX installed on the host (OmniLocal Pro)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "CAD project slug."},
+                    "load_n": {"type": "number", "description": "Applied static force in Newtons (default 50)."},
+                    "load_axis": {"type": "string", "description": "Force axis/direction: +X, -X, +Y, -Y, +Z, -Z (default -Z)."},
+                    "fixed_end": {"type": "string", "description": "Fixed boundary face: min_x|max_x|min_y|max_y|min_z|max_z."},
+                    "load_end": {"type": "string", "description": "Loaded face: min_x|max_x|min_y|max_y|min_z|max_z."},
+                    "material": {"type": "string", "description": "Material name (PLA, PETG, ABS, Nylon, Aluminum 6061, Steel 304)."},
+                    "mesh_size_mm": {"type": "number", "description": "Max tetrahedral element size in mm (default 3.5)."},
+                },
+                "required": ["slug"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cad_blender_render",
+            "description": (
+                "Render a photorealistic PBR studio PNG of a 3D CAD project using headless Blender Cycles "
+                "with 3-point studio lighting (requires Blender installed; OmniLocal Pro)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "slug": {"type": "string", "description": "CAD project slug."},
+                    "samples": {"type": "integer", "description": "Cycles render samples (16-256, default 48)."},
+                },
+                "required": ["slug"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "research_search_papers",
+            "description": (
+                "Search live scientific literature databases (arXiv, OpenAlex, PubMed) for peer-reviewed papers, "
+                "preprints, DOIs, citation counts, and open-access PDF links (OmniLocal Pro)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Search topic or keywords."},
+                    "sources": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": ["arxiv", "openalex", "pubmed"]},
+                        "description": "Databases to query (default all three).",
+                    },
+                    "max_results": {"type": "integer", "description": "Max papers per source (1-10, default 5)."},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "research_fetch_paper_pdf",
+            "description": (
+                "Download an open-access scientific paper PDF (by direct PDF URL or arXiv ID such as '2310.06825') "
+                "and extract structured page-numbered text for deep analysis (OmniLocal Pro)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "url_or_arxiv_id": {"type": "string", "description": "Direct PDF URL or arXiv ID."},
+                    "max_pages": {"type": "integer", "description": "Max pages to extract (default 15, max 40)."},
+                },
+                "required": ["url_or_arxiv_id"],
+            },
+        },
+    },
 ]
 
 
@@ -976,6 +1463,51 @@ SLASH_COMMANDS: List[Dict[str, Any]] = [
         "default_prompt": "Dimmi quali comunicazioni o appuntamenti vuoi organizzare.",
         "enable_web": False,
         "system_directive": "",
+    },
+    {
+        "command": "goal",
+        "title": "Obiettivo Persistente (/goal)",
+        "badge": "Goal",
+        "description": "Imposta, mostra o aggiorna l'obiettivo persistente di questa chat (resta visibile anche dopo /compact).",
+        "placeholder": "es. Migliorare la velocità del backend e portare i test al 100%...",
+        "default_prompt": "Mostra lo stato dell'obiettivo corrente della sessione con `get_goal`.",
+        "enable_web": False,
+        "system_directive": (
+            "[COMANDO /goal ATTIVO]\n"
+            "Usa `set_goal`, `get_goal` o `update_goal` per gestire l'obiettivo persistente di questa conversazione "
+            "e conferma all'utente l'obiettivo attivo con criteri di completamento chiari."
+        ),
+    },
+    {
+        "command": "compact",
+        "title": "Compattazione Contesto (/compact)",
+        "badge": "Contesto",
+        "description": "Compatta subito la cronologia in un checkpoint strutturato a 3 livelli liberando token.",
+        "placeholder": "opzionale: istruzione su cosa tenere a mente dopo il compact...",
+        "default_prompt": "Compatta il contesto della conversazione corrente.",
+        "enable_web": False,
+        "system_directive": "",
+    },
+    {
+        "command": "cad",
+        "title": "CAD 3D & Schede PCB (Pro)",
+        "badge": "CAD Pro",
+        "description": "Progetta modelli 3D parametrici (.STEP/.STL con Build123d) e schede elettroniche KiCad + SPICE.",
+        "placeholder": "es. Progetta un case 80x50x25 mm con 4 fori M3 e scasso USB-C...",
+        "default_prompt": "Elenca i progetti CAD/PCB esistenti con `cad_list_projects` o chiedi quale modello 3D / scheda progettare.",
+        "enable_web": False,
+        "system_directive": (
+            "[ACTIVE AGENT: /cad - 3D CAD, FUSION 360, DATASHEET & 3D PRINT ENGINEER (PRO)]\n"
+            "1. COMMERCIAL COMPONENTS RULE: Before modeling an enclosure, mount, or adapter for ANY commercial board/part "
+            "(Arduino, ESP32, Raspberry Pi, NEMA motor, servo, sensor, battery, connector), ALWAYS call `cad_fetch_datasheet` "
+            "first to verify exact mechanical dimensions, mounting hole coordinates, and connector cutouts—never guess hole coordinates from memory.\n"
+            "2. 3D MODELING: Use `cad_build_3d` with clean parametric `build123d` code (mm variables, walls, fillets, clearances, `result = ...`), "
+            "or `mcp__fusion360__fusion_run_script` for direct native Fusion 360 modeling. Always verify solid validity, dimensions, and mass (`cad_check_step`).\n"
+            "3. FUSION 360 SYNC: If the user mentions Fusion 360 after `cad_build_3d`, ALWAYS push the `.STEP` into Fusion using "
+            "`mcp__fusion360__fusion_import_step(path_or_slug=<slug>)`, then optionally call `mcp__fusion360__fusion_capture_viewport` to verify visually.\n"
+            "4. NO MATPLOTLIB SHELL PREVIEWS: Never run `run_command` with `matplotlib` to draw previews—use CAD & PCB 3D Viewer or `fusion_capture_viewport`.\n"
+            "5. 3D PRINTING & ELECTRONICS: Use `cad_slice_or_print` to open in the user's slicer or send to their 3D printer; use `pcb_generate_kicad` and `spice_run_sim` for electronics."
+        ),
     },
 ]
 

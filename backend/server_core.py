@@ -154,12 +154,23 @@ def _resolve_workspace_safe(raw_path: str) -> tuple[Path, str]:
     root = pc_agent.DEFAULT_CWD.resolve()
     cand = Path(cleaned)
     target = cand.resolve() if cand.is_absolute() else (root / cleaned.lstrip("/")).resolve()
+    # Consente percorsi brevi relativi a scratch/ (es. cad_projects/riva_hull_150/preview.png)
+    # mantenendo intatto il controllo sandbox `target.relative_to(root)` subito sotto.
+    if (not target.exists() or not target.is_file()) and not cand.is_absolute() and ".." not in cand.parts:
+        scratch_cand = (root / "scratch" / cleaned.lstrip("/")).resolve()
+        if scratch_cand.exists() and scratch_cand.is_file():
+            target = scratch_cand
     if (not target.exists() or not target.is_file()) and "/" not in cleaned.lstrip("/"):
         req_name = Path(cleaned).name
         req_stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", Path(req_name).stem).strip("_").lower()
         req_ext = Path(req_name).suffix.lower()
         if req_stem:
             search_dirs = [root / "scratch" / "_uploads", root / "scratch" / "_previews"]
+            cad_root = root / "scratch" / "cad_projects"
+            if cad_root.exists() and cad_root.is_dir():
+                for csub in cad_root.iterdir():
+                    if csub.is_dir():
+                        search_dirs.append(csub)
             matches = []
             for sdir in search_dirs:
                 if sdir.exists() and sdir.is_dir():

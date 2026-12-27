@@ -2031,6 +2031,138 @@ export function SettingsView(props: SettingsViewProps) {
             </div>
           </div>
 
+          <div className="space-y-2 pt-2 border-t border-[#ECE9E2]">
+            <label className="text-xs font-semibold text-zinc-800 block">
+              Preset Sampling (adattivo per famiglia modello)
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              {([
+                ['auto', 'Auto modello'],
+                ['precise', 'Preciso / Codice'],
+                ['balanced', 'Bilanciato'],
+                ['creative', 'Creativo'],
+                ['custom', 'Personalizzato'],
+              ] as const).map(([presetId, label]) => {
+                const active = (settings.sampling_preset || 'auto') === presetId;
+                return (
+                  <button
+                    key={presetId}
+                    type="button"
+                    onClick={() => {
+                      const patch: Partial<GlobalSettings> = { sampling_preset: presetId };
+                      if (presetId === 'precise') {
+                        patch.temperature = 0.2;
+                        patch.top_p = 'auto';
+                        patch.min_p = 'auto';
+                        patch.repeat_penalty = 'auto';
+                        patch.presence_penalty = 'auto';
+                      } else if (presetId === 'balanced') {
+                        patch.temperature = 0.6;
+                        patch.top_p = 'auto';
+                        patch.min_p = 'auto';
+                        patch.repeat_penalty = 'auto';
+                        patch.presence_penalty = 'auto';
+                      } else if (presetId === 'creative') {
+                        patch.temperature = 0.9;
+                        patch.top_p = 'auto';
+                        patch.min_p = 'auto';
+                        patch.repeat_penalty = 'auto';
+                        patch.presence_penalty = 'auto';
+                      } else if (presetId === 'auto') {
+                        patch.temperature = 0.7;
+                        patch.top_p = 'auto';
+                        patch.min_p = 'auto';
+                        patch.repeat_penalty = 'auto';
+                        patch.presence_penalty = 'auto';
+                      }
+                      setSettings({ ...settings, ...patch });
+                    }}
+                    className={`px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-blue-600/10 text-blue-700 border-blue-600'
+                        : 'bg-white border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-zinc-600">Top-P</span>
+              <input
+                type="text"
+                value={settings.top_p ?? 'auto'}
+                onChange={e => setSettings({ ...settings, sampling_preset: 'custom', top_p: e.target.value })}
+                placeholder="auto"
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-2.5 py-1.5 text-xs font-mono text-zinc-800"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-zinc-600">Min-P</span>
+              <input
+                type="text"
+                value={settings.min_p ?? 'auto'}
+                onChange={e => setSettings({ ...settings, sampling_preset: 'custom', min_p: e.target.value })}
+                placeholder="auto"
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-2.5 py-1.5 text-xs font-mono text-zinc-800"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-zinc-600">Repeat Penalty</span>
+              <input
+                type="text"
+                value={settings.repeat_penalty ?? 'auto'}
+                onChange={e => setSettings({ ...settings, sampling_preset: 'custom', repeat_penalty: e.target.value })}
+                placeholder="auto"
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-2.5 py-1.5 text-xs font-mono text-zinc-800"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-zinc-600">Presence Penalty</span>
+              <input
+                type="text"
+                value={settings.presence_penalty ?? 'auto'}
+                onChange={e => setSettings({ ...settings, sampling_preset: 'custom', presence_penalty: e.target.value })}
+                placeholder="auto"
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-2.5 py-1.5 text-xs font-mono text-zinc-800"
+              />
+            </label>
+          </div>
+          <p className="text-[10.5px] text-zinc-500">
+            In <span className="font-mono">Auto modello</span> OmniLocal adatta automaticamente il sampling a Qwen, DeepSeek, Gemma, Llama/Mistral locali e filtra i parametri extra sulle API cloud.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#ECE9E2]">
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-zinc-800">Modello Ausiliario (opzionale)</span>
+              <input
+                type="text"
+                value={settings.auxiliary_model ?? ''}
+                onChange={e => setSettings({ ...settings, auxiliary_model: e.target.value })}
+                placeholder="Vuoto = usa modello principale (es. qwen3-4b)"
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800"
+              />
+              <span className="block text-[10.5px] text-zinc-500">Usato per compattazione, titoli ed estrazione memoria.</span>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-zinc-800">Politica Sandbox Sessione</span>
+              <select
+                value={settings.sandbox_mode || 'workspace-write'}
+                onChange={e => setSettings({ ...settings, sandbox_mode: e.target.value as 'read-only' | 'workspace-write' | 'full-access' })}
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800"
+              >
+                <option value="read-only">Read-only (solo lettura file)</option>
+                <option value="workspace-write">Workspace-write (consigliato)</option>
+                <option value="full-access">Full-access (accesso completo host)</option>
+              </select>
+              <span className="block text-[10.5px] text-zinc-500">Controlla i permessi di scrittura file dell&apos;agente nella sessione.</span>
+            </label>
+          </div>
+
           <div className="space-y-1.5 pt-2 border-t border-[#ECE9E2]">
             <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-blue-700" />

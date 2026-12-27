@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 import database
 import llm_providers
 import pc_agent
+import pc_agent_intent
 import personas as personas_mod
 import pro_bridge
 import smart_router
@@ -67,6 +68,7 @@ from search import (
     should_search_web,
 )
 from server_core import _save_data_url_upload, ensure_llama_server, get_gpu_status
+from services import capabilities_guide, compaction_engine, llm_runtime
 from services.chat_helpers import (
     compact_conversation_history,
     filter_workspace_history,
@@ -94,6 +96,70 @@ class ChatAttachment(BaseModel):
     mime: Optional[str] = None
     text_content: Optional[str] = None
     data_url: Optional[str] = None
+    workspace_path: Optional[str] = None
+
+
+MAX_PDF_UPLOAD_BYTES = 250 * 1024 * 1024  # 250 MB
+
+
+def _extract_pdf_file_sync(pdf_path: Path, max_pages: int = 500) -> Tuple[str, int]:
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(str(pdf_path))
+        total_pages = len(reader.pages)
+        parts: List[str] = []
+        for idx, page in enumerate(reader.pages[:max_pages], 1):
+            txt = (page.extract_text() or "").strip()
+            if txt:
+                parts.append(f"--- Pagina {idx} ---\n{txt}")
+        if total_pages > max_pages:
+            parts.append(f"\n[Nota: estratte le prime {max_pages} pagine su {total_pages} totali.]")
+        return "\n\n".join(parts), total_pages
+    except Exception as exc:
+        return f"(Impossibile estrarre il testo dal PDF: {exc})", 0
+
+
+@router.post("/api/uploads/pdf")
+async def api_upload_pdf(file: UploadFile = File(...)):
+    """Upload binario streaming di PDF grandi (fino a 250 MB) senza gonfiare RAM/base64 su web o APK."""
+    orig_name = (file.filename or "documento.pdf").strip() or "documento.pdf"
+    safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "_", Path(orig_name).stem)[:64].strip("._") or "documento"
+    uploads_dir = pc_agent.DEFAULT_CWD / "scratch" / "_uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:20]
+    dest = uploads_dir / f"{ts}_{safe_stem}.pdf"
+    total_written = 0
+    try:
+        with dest.open("wb") as out_fh:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total_written += len(chunk)
+                if total_written > MAX_PDF_UPLOAD_BYTES:
+                    out_fh.close()
+                    try:
+                        dest.unlink()
+                    except OSError:
+                        pass
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Il PDF '{orig_name}' supera il limite massimo di {MAX_PDF_UPLOAD_BYTES // (1024 * 1024)} MB.",
+                    )
+                out_fh.write(chunk)
+    finally:
+        await file.close()
+
+    rel_path = dest.relative_to(pc_agent.DEFAULT_CWD).as_posix()
+    extracted, total_pages = await asyncio.to_thread(_extract_pdf_file_sync, dest, 500)
+    return {
+        "ok": True,
+        "name": orig_name,
+        "workspace_path": rel_path,
+        "size_bytes": total_written,
+        "pages": total_pages,
+        "chars": len(extracted),
+    }
 
 
 class ChatMessageRequest(BaseModel):
@@ -295,13 +361,22 @@ def api_update_memory(memory_id: str, req: MemoryUpdateRequest):
 
 _ACTIVE_CHAT_TASKS: Dict[str, asyncio.Task] = {}
 _ACTIVE_CHAT_STATE: Dict[str, Dict[str, Any]] = {}
+_TERMINAL_CHAT_CACHE: Dict[str, Dict[str, Any]] = {}
 _LIVE_STEER_QUEUES: Dict[str, List[str]] = {}
+_TERMINAL_CACHE_TTL_SEC = 90.0
+
+
+def _prune_terminal_cache() -> None:
+    now_t = time.time()
+    for cid in list(_TERMINAL_CHAT_CACHE.keys()):
+        if (now_t - float(_TERMINAL_CHAT_CACHE[cid].get("finished_at") or 0.0)) > _TERMINAL_CACHE_TTL_SEC:
+            _TERMINAL_CHAT_CACHE.pop(cid, None)
 
 
 def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
-    """Aggiorna lo snapshot live di una generazione in corso da un evento SSE,
-    cosi' un client mobile/web che rientra dal background puo' riagganciarsi
-    senza perdere lo stato né mostrare falsi errori di rete."""
+    """Aggiorna lo snapshot live e il cursore sequenziale `seq` di una generazione in corso,
+    cosi' un client mobile/web che rientra dal background puo' riagganciarsi senza perdere eventi
+    ne' mostrare falsi errori di rete."""
     st = _ACTIVE_CHAT_STATE.get(conv_id)
     if st is None or not isinstance(chunk, str):
         return
@@ -319,18 +394,27 @@ def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
         if not isinstance(ev, dict):
             continue
         ev_type = ev.get("type")
+        seq = int(st.get("seq") or 0) + 1
+        st["seq"] = seq
         st["updated_at"] = time.time()
+        buf: List[Dict[str, Any]] = st.setdefault("events", [])
+        buf.append({"seq": seq, "event": ev})
+        if len(buf) > 400:
+            del buf[:-300]
+
         if ev_type == "content":
             st["content"] = str(st.get("content") or "") + str(ev.get("delta") or "")
         elif ev_type == "reasoning":
             st["reasoning"] = str(st.get("reasoning") or "") + str(ev.get("delta") or "")
         elif ev_type == "status":
             st["status_message"] = str(ev.get("message") or "")
-        elif ev_type == "agent_meta":
+        elif ev_type == "agent_meta" or ev_type == "agent_handoff":
             st["agent_meta"] = ev.get("agent_meta")
         elif ev_type == "plan_steps" and isinstance(ev.get("steps"), list):
             st["plan_steps"] = ev["steps"]
-        elif ev_type == "tool_start":
+        elif ev_type == "deliverables" and isinstance(ev.get("items"), list):
+            st["deliverables"] = ev["items"]
+        elif ev_type in ("tool_start", "tool_call"):
             tools = list(st.get("tool_events") or [])
             tools.append({
                 "id": str(ev.get("id") or f"tool-{len(tools)}"),
@@ -350,7 +434,7 @@ def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
                         **item,
                         "ok": ev.get("ok"),
                         "duration_ms": ev.get("duration_ms"),
-                        "result_preview": ev.get("result_preview") or "",
+                        "result_preview": ev.get("result_preview") or ev.get("result") or "",
                         "mcp_app": ev.get("mcp_app"),
                         "status": "done" if ev.get("ok", True) else "error",
                     }
@@ -363,7 +447,7 @@ def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
                     "name": str(ev.get("name") or ""),
                     "ok": ev.get("ok"),
                     "duration_ms": ev.get("duration_ms"),
-                    "result_preview": ev.get("result_preview") or "",
+                    "result_preview": ev.get("result_preview") or ev.get("result") or "",
                     "status": "done" if ev.get("ok", True) else "error",
                 })
             st["tool_events"] = tools
@@ -376,25 +460,57 @@ def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
                 st["tool_events"] = ev["tool_events"]
             if isinstance(ev.get("plan_steps"), list):
                 st["plan_steps"] = ev["plan_steps"]
+            if isinstance(ev.get("deliverables"), list):
+                st["deliverables"] = ev["deliverables"]
+            st["completed_message_id"] = ev.get("message_id") or ""
             st["status_message"] = ""
 
 
 @router.get("/api/conversations/{conv_id}/active")
-async def api_get_active_conversation_task(conv_id: str):
-    """Restituisce lo stato live dell'eventuale task/generazione in corso per questa chat."""
+async def api_get_active_conversation_task(conv_id: str, after_seq: int = 0):
+    """Restituisce lo stato live dell'eventuale task/generazione in corso, con cursore `after_seq`
+    e cache terminale 90s (`completed_message_id`) per riconnessione APK Android pulita."""
+    _prune_terminal_cache()
     task = _ACTIVE_CHAT_TASKS.get(conv_id)
     running = bool(task is not None and not task.done())
     st = _ACTIVE_CHAT_STATE.get(conv_id) or {}
+    term = _TERMINAL_CHAT_CACHE.get(conv_id) if not running else None
+
+    if running:
+        raw_events = list(st.get("events") or [])
+        delta_events = [e for e in raw_events if int(e.get("seq") or 0) > int(after_seq or 0)] if after_seq > 0 else []
+        return {
+            "conversation_id": conv_id,
+            "running": True,
+            "recently_completed": False,
+            "completed_message_id": "",
+            "last_seq": int(st.get("seq") or 0),
+            "events": delta_events,
+            "content": str(st.get("content") or ""),
+            "reasoning": str(st.get("reasoning") or ""),
+            "tool_events": list(st.get("tool_events") or []),
+            "plan_steps": list(st.get("plan_steps") or []),
+            "deliverables": list(st.get("deliverables") or []),
+            "status_message": str(st.get("status_message") or ""),
+            "agent_meta": st.get("agent_meta"),
+            "updated_at": st.get("updated_at") or 0.0,
+        }
+
     return {
         "conversation_id": conv_id,
-        "running": running,
-        "content": str(st.get("content") or "") if running else "",
-        "reasoning": str(st.get("reasoning") or "") if running else "",
-        "tool_events": list(st.get("tool_events") or []) if running else [],
-        "plan_steps": list(st.get("plan_steps") or []) if running else [],
-        "status_message": str(st.get("status_message") or "") if running else "",
-        "agent_meta": st.get("agent_meta") if running else None,
-        "updated_at": st.get("updated_at") or 0.0,
+        "running": False,
+        "recently_completed": bool(term),
+        "completed_message_id": str((term or {}).get("completed_message_id") or ""),
+        "last_seq": int((term or {}).get("last_seq") or 0),
+        "events": [],
+        "content": "",
+        "reasoning": "",
+        "tool_events": [],
+        "plan_steps": [],
+        "deliverables": list((term or {}).get("deliverables") or []),
+        "status_message": "",
+        "agent_meta": None,
+        "updated_at": float((term or {}).get("finished_at") or 0.0),
     }
 
 
@@ -433,24 +549,229 @@ async def api_stop_conversation_stream(conv_id: str):
 
 
 @router.post("/api/conversations/{conv_id}/compact")
-def api_compact_conversation(conv_id: str):
+async def api_compact_conversation(conv_id: str):
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
     msgs = get_messages(conv_id)
-    _, info = compact_conversation_history(msgs, context_window=8192, keep_recent=6, threshold_ratio=0.05)
+    cfg = get_settings()
+    ctx_win = int(cfg.get("context_window", 51200) or 51200)
+    _, info = compaction_engine.compact_conversation_history_3level(
+        msgs,
+        context_window=ctx_win,
+        keep_recent=6,
+        threshold_ratio=0.05,
+        force=len(msgs) > 6,
+    )
     if not info:
         return {"ok": True, "compacted": False, "message": "Conversazione già breve, nessuna compattazione necessaria."}
+
+    summary_text = info.get("checkpoint_text") or info.get("summary_preview") or ""
+    # Raffinamento opzionale con modello ausiliario (fallback immediato al checkpoint deterministico)
+    try:
+        main_target = llm_providers.resolve_active_llm_target(cfg, llama_manager)
+        aux_target = llm_runtime.resolve_auxiliary_target(cfg, main_target, llama_manager)
+        if aux_target.get("configured") and (not aux_target.get("is_local_llama") or llama_manager.check_health()):
+            summary_text = await compaction_engine.summarize_checkpoint_with_llm(
+                msgs[:-6],
+                llm_target=aux_target,
+                fallback_text=summary_text,
+            )
+            info["summary_preview"] = summary_text[:480]
+    except Exception:
+        pass
+
     try:
         database.upsert_conversation_summary(
             conv_id,
-            info["summary_preview"],
+            summary_text[:2400],
             title=conv.get("title") or "",
             project_id=conv.get("project_id"),
         )
     except Exception:
         pass
-    return {"ok": True, "compacted": True, **info}
+
+    # Phase 2.7: promuovi eventuali fatti chiave in memoria persistente (Pro)
+    promoted = 0
+    if memory_manager is not None and hasattr(memory_manager, "promote_compaction_facts"):
+        try:
+            promoted = int(memory_manager.promote_compaction_facts(
+                conv_id=conv_id,
+                checkpoint_data=info.get("checkpoint_data") or {},
+                project_id=conv.get("project_id"),
+                owner_id=conv.get("owner_id") or "default",
+                domain=conv.get("domain") or "global",
+            ) or 0)
+        except Exception:
+            promoted = 0
+
+    return {"ok": True, "compacted": True, "promoted_memories": promoted, **info}
+
+
+# --- Phase 2.3: Session Goal (/goal) REST endpoints ---
+
+class GoalUpdateRequest(BaseModel):
+    title: str
+    criteria: str = ""
+    status: str = "active"
+    progress_note: str = ""
+
+
+@router.get("/api/conversations/{conv_id}/goal")
+def api_get_conversation_goal(conv_id: str):
+    if not get_conversation(conv_id):
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    return {"goal": database.get_session_goal(conv_id)}
+
+
+@router.put("/api/conversations/{conv_id}/goal")
+def api_set_conversation_goal(conv_id: str, req: GoalUpdateRequest):
+    if not get_conversation(conv_id):
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    if not (req.title or "").strip():
+        raise HTTPException(status_code=400, detail="Titolo obiettivo obbligatorio")
+    goal = database.upsert_session_goal(
+        conv_id,
+        title=req.title,
+        criteria=req.criteria,
+        status=req.status,
+        progress_note=req.progress_note,
+    )
+    return {"ok": True, "goal": goal}
+
+
+@router.delete("/api/conversations/{conv_id}/goal")
+def api_delete_conversation_goal(conv_id: str):
+    if not get_conversation(conv_id):
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    return {"ok": True, "cleared": database.clear_session_goal(conv_id)}
+
+
+# --- Phase 2.5: Fork Chat & Message Feedback (👍/👎) ---
+
+class ForkConversationRequest(BaseModel):
+    up_to_message_id: Optional[str] = None
+    title: Optional[str] = None
+
+
+@router.post("/api/conversations/{conv_id}/fork")
+def api_fork_conversation(conv_id: str, req: ForkConversationRequest):
+    forked = database.fork_conversation(
+        conv_id,
+        up_to_message_id=req.up_to_message_id,
+        new_title=req.title,
+    )
+    if not forked:
+        raise HTTPException(status_code=404, detail="Conversazione o messaggio non trovato")
+    return {"ok": True, "conversation": forked}
+
+
+class MessageFeedbackRequest(BaseModel):
+    rating: str  # "up" | "down" | "none"
+    note: str = ""
+
+
+@router.post("/api/conversations/{conv_id}/messages/{msg_id}/feedback")
+def api_set_message_feedback(conv_id: str, msg_id: str, req: MessageFeedbackRequest):
+    conv = get_conversation(conv_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    msgs = get_messages(conv_id)
+    target_idx = next((i for i, m in enumerate(msgs) if m["id"] == msg_id), -1)
+    if target_idx < 0:
+        raise HTTPException(status_code=404, detail="Messaggio non trovato")
+
+    rating = (req.rating or "").strip().lower()
+    if rating not in ("up", "down", "none"):
+        raise HTTPException(status_code=400, detail="rating deve essere 'up', 'down' o 'none'")
+
+    promoted = False
+    if rating == "up" and msgs[target_idx].get("role") == "assistant":
+        # Promuove automaticamente la coppia utente->assistente a esempio curato Training (se Pro attivo)
+        prev_user = next((m for m in reversed(msgs[:target_idx]) if m.get("role") == "user"), None)
+        if prev_user:
+            train_svc = pro_bridge.optional_import("features.training.service")
+            if train_svc is not None:
+                try:
+                    train_svc.add_example(
+                        conv.get("owner_id") or "default",
+                        prompt=str(prev_user.get("content") or "")[:3000],
+                        response=str(msgs[target_idx].get("content") or "")[:4500],
+                        kind="curated",
+                        source="thumbs_up",
+                    )
+                    promoted = True
+                except Exception:
+                    promoted = False
+
+    res = database.set_message_feedback(
+        conv_id,
+        msg_id,
+        rating,
+        note=req.note,
+        promoted_training=promoted,
+    )
+    return {"ok": True, **res}
+
+
+# --- Phase 2.6: @file and @session autocomplete endpoints ---
+
+@router.get("/api/completions/files")
+def api_completion_files(q: str = "", limit: int = 20):
+    needle = (q or "").strip().lower()
+    cap = max(1, min(int(limit or 20), 60))
+    root = pc_agent.DEFAULT_CWD
+    skip_heavy = set(pc_agent.SKIP_DIRS) | {
+        "models", "training_data", "media", "android", "dist", "build",
+        "node_modules", ".venv", "venv", ".git", ".pytest_cache", "scratch",
+        "release", "releases", "llama_bin", "whisper_models",
+    }
+    matches: List[Dict[str, str]] = []
+    scanned = 0
+    for dirpath, dirnames, filenames in os.walk(root):
+        try:
+            rel_dir = Path(dirpath).relative_to(root)
+            depth = len(rel_dir.parts)
+        except ValueError:
+            depth = 0
+        if depth >= 5:
+            dirnames[:] = []
+        else:
+            dirnames[:] = sorted(d for d in dirnames if d not in skip_heavy and not d.startswith("."))
+        for fn in filenames:
+            scanned += 1
+            if scanned > 4000:
+                return {"files": matches}
+            full = Path(dirpath) / fn
+            try:
+                rel = full.relative_to(root).as_posix()
+            except ValueError:
+                continue
+            if not needle or needle in rel.lower():
+                matches.append({"path": rel, "name": fn})
+                if len(matches) >= cap:
+                    return {"files": matches}
+    return {"files": matches}
+
+
+@router.get("/api/completions/sessions")
+def api_completion_sessions(q: str = "", limit: int = 15):
+    needle = (q or "").strip().lower()
+    cap = max(1, min(int(limit or 15), 40))
+    convs = list_conversations()
+    out = []
+    for c in convs:
+        title = str(c.get("title") or "Chat")
+        if not needle or needle in title.lower():
+            out.append({
+                "id": c["id"],
+                "title": title,
+                "updated_at": c.get("updated_at"),
+                "message_count": c.get("message_count", 0),
+            })
+            if len(out) >= cap:
+                break
+    return {"sessions": out}
 
 
 @router.delete("/api/memories/{memory_id}")
@@ -476,7 +797,12 @@ def api_get_conversation_detail(conv_id: str):
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
     messages = get_messages(conv_id)
-    return {**conv, "messages": messages}
+    feedback_map = database.get_conversation_feedback_map(conv_id)
+    for m in messages:
+        if m["id"] in feedback_map:
+            m["feedback"] = feedback_map[m["id"]]
+    goal = database.get_session_goal(conv_id)
+    return {**conv, "messages": messages, "goal": goal}
 
 @router.patch("/api/conversations/{conv_id}")
 def api_update_conversation(conv_id: str, req: UpdateConvRequest):
@@ -627,10 +953,15 @@ def _resolve_turn_persona(
         return personas_mod.get_persona_profile(mentioned), f"tag @{mentioned}"
 
     if base_persona_id == "default" and not has_slash and not has_project:
-        # Un compito esplicito di controllo del PC o creazione App Factory non deve essere dirottato a
-        # uno specialista (es. coach/casa) che non espone computer_control/program_factory_create.
+        # Un compito esplicito di controllo del PC, CAD/Fusion 360 o creazione App Factory non deve
+        # essere dirottato a uno specialista (es. coach/casa) che non espone quei tool.
         check_txt = effective_prompt or raw_message
-        if pc_control or pc_agent.wants_computer_control(check_txt) or _APP_FACTORY_INTENT_RE.search(check_txt or ""):
+        if (
+            pc_control
+            or pc_agent.wants_computer_control(check_txt)
+            or _APP_FACTORY_INTENT_RE.search(check_txt or "")
+            or pc_agent_intent.has_cad_or_fusion_intent(check_txt or "")
+        ):
             return personas_mod.get_persona_profile("default"), None
         mem_hit = (
             memory_manager.detect_cross_domain_memory_handoff(
@@ -665,6 +996,29 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         global_settings,
     )
     slash_meta, effective_prompt = pc_agent.resolve_slash_command(req.message)
+    # Phase 2.6: invocazione diretta `/skill-name` (se non e' uno slash command built-in)
+    direct_skill_block = ""
+    if slash_meta is None and (req.message or "").strip().startswith("/"):
+        _sk_match = re.match(r"^/([a-zA-Z0-9_-]+)(?:\s+(.*))?$", (req.message or "").strip(), re.DOTALL)
+        if _sk_match:
+            _ext_mod = pro_bridge.optional_import("extensions_engine")
+            if _ext_mod is not None:
+                _sk = _ext_mod.read_skill_content(_sk_match.group(1), workspace_dir=str(pc_agent.DEFAULT_CWD))
+                if _sk:
+                    direct_skill_block = f"[SKILL ATTIVATA DIRETTAMENTE `/{_sk['name']}`]:\n{_sk['body'][:5000]}"
+                    effective_prompt = (_sk_match.group(2) or "").strip() or f"Applica la skill {_sk['name']}."
+
+    # Phase 2.3: gestione rapida /goal <testo> direttamente prima del turno
+    if slash_meta and slash_meta.get("command") == "goal":
+        _goal_arg = re.sub(r"^/goal\b\s*", "", (req.message or "").strip(), flags=re.IGNORECASE).strip()
+        if _goal_arg and _goal_arg.lower() not in ("clear", "reset", "stato", "status"):
+            database.upsert_session_goal(conv_id, title=_goal_arg[:260], criteria=_goal_arg, status="active")
+        elif _goal_arg.lower() in ("clear", "reset"):
+            database.clear_session_goal(conv_id)
+
+    sandbox_mode = str(global_settings.get("sandbox_mode") or "workspace-write").strip().lower()
+    if sandbox_mode not in ("read-only", "workspace-write", "full-access"):
+        sandbox_mode = "workspace-write"
     req_persona_clean = (req.persona or "").strip().lower()
     base_persona_id = str(
         (slash_meta or {}).get("persona")
@@ -759,10 +1113,22 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 user_db_suffixes.append(f"![{att.name}](/api/workspace/raw/{saved_rel})")
             else:
                 user_db_suffixes.append(f"🖼️ `{att.name}`")
-        elif att.kind == "binary" and att.data_url and (
+        elif att.kind == "binary" and (att.workspace_path or att.data_url) and (
             (att.mime or "").lower() == "application/pdf" or att.name.lower().endswith(".pdf")
         ):
-            def _extract_pdf_text_sync(data_url: str) -> str:
+            def _extract_pdf_text_sync(data_url: str, ws_path: str) -> str:
+                if ws_path:
+                    resolved = (pc_agent.DEFAULT_CWD / ws_path).resolve()
+                    uploads_root = (pc_agent.DEFAULT_CWD / "scratch" / "_uploads").resolve()
+                    try:
+                        resolved.relative_to(uploads_root)
+                        if resolved.is_file():
+                            txt, _ = _extract_pdf_file_sync(resolved, max_pages=500)
+                            return txt
+                    except ValueError:
+                        pass
+                if not data_url:
+                    return ""
                 import io
                 raw_b64 = data_url.split(",", 1)[1] if "," in data_url else data_url
                 pdf_bytes = base64.b64decode(raw_b64)
@@ -770,7 +1136,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     from pypdf import PdfReader
                     reader = PdfReader(io.BytesIO(pdf_bytes))
                     parts: List[str] = []
-                    for idx, page in enumerate(reader.pages[:120], 1):
+                    for idx, page in enumerate(reader.pages[:500], 1):
                         txt = (page.extract_text() or "").strip()
                         if txt:
                             parts.append(f"--- Pagina {idx} ---\n{txt}")
@@ -778,7 +1144,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 except Exception as exc:
                     return f"(Impossibile estrarre il testo dal PDF: {exc})"
 
-            pdf_text = await asyncio.to_thread(_extract_pdf_text_sync, att.data_url)
+            pdf_text = await asyncio.to_thread(_extract_pdf_text_sync, att.data_url or "", att.workspace_path or "")
             if pdf_text.strip():
                 inline_limit = getattr(rag, "INLINE_LIMIT", 28000) if rag is not None else 28000
                 if len(pdf_text) <= inline_limit or rag is None:
@@ -933,9 +1299,63 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
     privacy_blocked = bool(privacy_check["blocked"])
     privacy_notice = str(privacy_check["notice"] or "")
     model_id = llm_target["model_id"]
+    sampling_params = llm_runtime.build_sampling_params(
+        global_settings,
+        model_id=model_id,
+        provider=llm_target["provider"],
+        is_local_llama=bool(llm_target["is_local_llama"]),
+        temperature_override=None,
+    )
     chat_kwargs = {"preserve_thinking": False} if (reasoning_effort == "off" and llm_target["is_local_llama"]) else {}
 
     async def event_generator():
+        # Inline /compact command: esegue compattazione immediata senza attendere un giro LLM inutile
+        if slash_meta and slash_meta.get("command") == "compact":
+            yield format_sse({"type": "status", "message": "Compattazione contesto in corso (3 livelli)..."})
+            all_msgs = get_messages(conv_id)
+            _, cinfo = compaction_engine.compact_conversation_history_3level(
+                all_msgs[:-1],
+                context_window=int(global_settings.get("context_window", 51200) or 51200),
+                keep_recent=6,
+                threshold_ratio=0.05,
+                force=len(all_msgs[:-1]) > 4,
+            )
+            if not cinfo:
+                reply_txt = "Contesto già compatto: nessuna compattazione necessaria."
+            else:
+                cp_txt = cinfo.get("checkpoint_text") or cinfo.get("summary_preview") or ""
+                try:
+                    database.upsert_conversation_summary(
+                        conv_id,
+                        cp_txt[:2400],
+                        title=conv.get("title") or "",
+                        project_id=proj_id,
+                    )
+                except Exception:
+                    pass
+                if memory_manager is not None and hasattr(memory_manager, "promote_compaction_facts"):
+                    try:
+                        memory_manager.promote_compaction_facts(
+                            conv_id=conv_id,
+                            checkpoint_data=cinfo.get("checkpoint_data") or {},
+                            project_id=proj_id,
+                            owner_id=active_owner_id,
+                            domain=active_domain,
+                        )
+                    except Exception:
+                        pass
+                yield format_sse({"type": "context_compacted", "info": cinfo})
+                reply_txt = (
+                    f"**Contesto compattato (Livello {cinfo.get('level_applied', 3)})** ✅\n\n"
+                    f"- Messaggi sintetizzati: **{cinfo.get('compacted_messages', 0)}**\n"
+                    f"- Token stimati: **{cinfo.get('before_tokens', 0)} → {cinfo.get('after_tokens', 0)}**\n\n"
+                    f"{cinfo.get('summary_preview', '')}"
+                )
+            saved_m = add_message(conv_id, role="assistant", content=reply_txt, model=model_id)
+            yield format_sse({"type": "content", "delta": reply_txt})
+            yield format_sse({"type": "done", "message_id": saved_m["id"], "content": reply_txt, "reasoning": None, "model": model_id, "compaction_info": cinfo})
+            return
+
         if not active_profile.get("unlocked", True):
             err_lic = f"Il profilo '{active_profile['label']}' richiede una licenza add-on attiva."
             yield f"data: {json.dumps({'type': 'error', 'error': err_lic})}\n\n"
@@ -953,6 +1373,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         collected_reasoning = []
         collected_tool_events: List[Dict[str, Any]] = []
         collected_plan_steps: List[Dict[str, Any]] = []
+        collected_deliverables: List[Dict[str, Any]] = []
         saved_memories_this_turn: List[Dict[str, Any]] = []
         compaction_info: Optional[Dict[str, Any]] = None
         response_telemetry: Optional[Dict[str, Any]] = None
@@ -1202,10 +1623,11 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         elif not web_context:
             yield f"data: {json.dumps({'type': 'status', 'message': ''})}\n\n"
 
+        # Prefisso statico KV-cacheable: la data/ora e i dati dinamici del turno vanno in <runtime_context> in coda!
         final_system_prompt = (
             f"{system_text}{reasoning_directive}\n"
-            f"[DATA E ORA REALE DEL SISTEMA: {today_label} (Anno corrente: {now_dt.year}). "
-            f"Considera sempre l'anno {now_dt.year} come presente reale e abbandona argomenti vecchi se l'utente cambia o corregge il tema nell'ultimo messaggio.]"
+            "[REGOLE DI COERENZA]: Usa la data/ora presente in `<runtime_context>` come presente reale solo quando la richiesta "
+            "riguarda eventi recenti, live o del presente; abbandona argomenti vecchi se l'utente cambia tema nell'ultimo messaggio."
         )
         # Lifecycle hook on_message (Plugin / Global hooks.json)
         try:
@@ -1282,6 +1704,20 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         )
         if slash_meta:
             final_system_prompt += f"\n\n{slash_meta['system_directive']}"
+        elif pc_agent_intent.has_cad_or_fusion_intent(effective_prompt or req.message):
+            final_system_prompt += (
+                "\n\n[CAD / FUSION 360 / 3D PRINT ENGINEERING DIRECTIVE]\n"
+                "- COMMERCIAL PARTS: Before designing a case, mount, or bracket for any commercial board/part "
+                "(Arduino, ESP32, Raspberry Pi, NEMA motor, servo, sensor), ALWAYS call `cad_fetch_datasheet` first "
+                "to retrieve official mechanical dimensions & mounting hole coordinates.\n"
+                "- FUSION 360: Use `mcp__fusion360__fusion_status`, `mcp__fusion360__fusion_run_script`, "
+                "`mcp__fusion360__fusion_import_step`, `mcp__fusion360__fusion_update_parameters`, "
+                "`mcp__fusion360__fusion_capture_viewport`. After `cad_build_3d`, immediately call "
+                "`mcp__fusion360__fusion_import_step(path_or_slug=<slug>)` when the user wants it in Fusion 360.\n"
+                "- NO MATPLOTLIB SHELL PREVIEWS: Never use `run_command` + `matplotlib` for previews—use the CAD & PCB "
+                "3D viewer or `mcp__fusion360__fusion_capture_viewport`.\n"
+                "- 3D PRINTING: Use `cad_slice_or_print` to open in the user's slicer or upload to a configured 3D printer."
+            )
         if req.context_snapshot and req.context_snapshot.strip():
             snap = req.context_snapshot.strip()[:4500]
             final_system_prompt += (
@@ -1332,10 +1768,17 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         llm_messages.extend(serialize_history_messages(compacted_history))
 
         correction_hint = (
-            f"\n[NOTA: Con '{effective_prompt.strip()}', l'utente sta correggendo il turno precedente per CHIEDERE QUESTO argomento (non sta rifiutando l'argomento). Fornisci direttamente le informazioni aggiornate al {now_dt.year}.]"
+            (
+                f"\n[NOTA: Con '{effective_prompt.strip()}', l'utente sta correggendo il turno precedente per CHIEDERE QUESTO argomento (non sta rifiutando l'argomento). Fornisci direttamente le informazioni aggiornate al {now_dt.year}.]"
+                if is_web_focus
+                else f"\n[NOTA: Con '{effective_prompt.strip()}', l'utente sta correggendo il turno precedente per CHIEDERE QUESTO argomento. Rispondi direttamente e in modo accurato.]"
+            )
             if is_correction_affirmative
             else ""
         )
+
+        # Self-help trigger ("come usarti meglio", "cosa sai fare", ecc.) basato su OMNILOCAL_FEATURES_GUIDE.md
+        self_help_block = capabilities_guide.build_self_help_context(req.message)
 
         if weather_block:
             enriched_user_message = (
@@ -1356,6 +1799,23 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
             )
         else:
             enriched_user_message = f"{effective_prompt}{correction_hint}"
+
+        if self_help_block:
+            enriched_user_message = f"{self_help_block}\n\n[RICHIESTA UTENTE]:\n{enriched_user_message}"
+        if direct_skill_block:
+            enriched_user_message = f"{direct_skill_block}\n\n{enriched_user_message}"
+
+        # Blocco dinamico <runtime_context> in coda al messaggio utente (mantiene il system prompt KV-cacheable)
+        active_goal = database.get_session_goal(conv_id)
+        runtime_ctx = llm_runtime.build_runtime_context_block(
+            now_dt=now_dt,
+            cwd=str(pc_agent.DEFAULT_CWD) if run_with_tools else None,
+            language=req.language or global_settings.get("voice_language", "it"),
+            is_web_focus=is_web_focus,
+            sandbox_mode=sandbox_mode,
+            active_goal=active_goal,
+        )
+        enriched_user_message = f"{enriched_user_message}\n\n{runtime_ctx}"
 
         if memory_block:
             # La memoria dinamica viaggia nel messaggio utente (in coda), non nel
@@ -1588,6 +2048,9 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     auto_approve_tools=bool(active_profile.get("auto_approve_tools")),
                     local_only=local_only_active,
                     drain_user_injections=_drain_live_injections,
+                    conv_id=conv_id,
+                    sandbox_mode=sandbox_mode,
+                    sampling_params=sampling_params,
                 ):
                     ev_type = ev.get("type")
                     if ev_type == "reasoning":
@@ -1600,6 +2063,10 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                             yield f"data: {json.dumps({'type': 'content', 'delta': ev['text']})}\n\n"
                     elif ev_type == "user_injected":
                         yield f"data: {json.dumps({'type': 'user_injected', 'notes': ev.get('notes') or []})}\n\n"
+                    elif ev_type == "deliverables":
+                        if isinstance(ev.get("items"), list):
+                            collected_deliverables = ev["items"]
+                            yield f"data: {json.dumps({'type': 'deliverables', 'items': collected_deliverables})}\n\n"
                     elif ev_type == "error":
                         stream_had_error = True
                         yield f"data: {json.dumps({'type': 'error', 'error': ev.get('error') or ev.get('message') or 'Errore agente'})}\n\n"
@@ -1611,6 +2078,8 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                         yield f"data: {json.dumps(ev)}\n\n"
                     elif ev_type == "agent_done":
                         collected_tool_events = ev.get("tool_events") or collected_tool_events
+                        if isinstance(ev.get("deliverables"), list):
+                            collected_deliverables = ev["deliverables"]
                         response_telemetry = ev.get("telemetry")
             else:
                 payload: Dict[str, Any] = {
@@ -1618,7 +2087,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     "messages": llm_messages,
                     "stream": True,
                     "stream_options": {"include_usage": True},
-                    "temperature": temperature,
+                    **sampling_params,
                     "max_tokens": max_tokens,
                 }
                 if llm_target["is_local_llama"]:
@@ -1627,13 +2096,31 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     payload["chat_template_kwargs"] = chat_kwargs
 
                 async with httpx.AsyncClient(timeout=180.0) as client:
-                    stream_ctx = client.stream(
-                        "POST",
-                        f"{llm_target['v1_url']}/chat/completions",
-                        json=payload,
-                        headers=llm_target["headers"],
-                    )
-                    response = await stream_ctx.__aenter__()
+                    response = None
+                    stream_ctx = None
+                    for retry_attempt in range(3):
+                        try:
+                            stream_ctx = client.stream(
+                                "POST",
+                                f"{llm_target['v1_url']}/chat/completions",
+                                json=payload,
+                                headers=llm_target["headers"],
+                            )
+                            response = await stream_ctx.__aenter__()
+                            if response.status_code != 200 and retry_attempt < 2 and llm_runtime.is_transient_error(status_code=response.status_code):
+                                await response.aread()
+                                await stream_ctx.__aexit__(None, None, None)
+                                yield format_sse({"type": "status", "message": f"Server LLM occupato (HTTP {response.status_code}), nuovo tentativo..."})
+                                await asyncio.sleep(0.8 * (2 ** retry_attempt))
+                                continue
+                            break
+                        except Exception as conn_exc:
+                            if retry_attempt < 2 and llm_runtime.is_transient_error(exc=conn_exc):
+                                yield format_sse({"type": "status", "message": "Riconnessione al server LLM in corso..."})
+                                await asyncio.sleep(0.8 * (2 ** retry_attempt))
+                                continue
+                            raise
+                    assert response is not None and stream_ctx is not None
                     if response.status_code in (400, 422) and isinstance(llm_messages[-1].get("content"), list):
                         await stream_ctx.__aexit__(None, None, None)
                         import vision_sidecar
@@ -1965,8 +2452,9 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     if kind == "ok":
                         yield format_sse({"type": "tts", "wav_b64": payload, "text": sent_text})
 
+            saved_assistant_msg = None
             if full_text or full_reasoning or collected_tool_events:
-                add_message(
+                saved_assistant_msg = add_message(
                     conv_id,
                     role="assistant",
                     content=full_text,
@@ -1979,10 +2467,12 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 )
             yield format_sse({
                 "type": "done",
+                "message_id": (saved_assistant_msg or {}).get("id") or "",
                 "content": full_text,
                 "reasoning": full_reasoning,
                 "tool_events": collected_tool_events,
                 "plan_steps": collected_plan_steps,
+                "deliverables": collected_deliverables,
                 "telemetry": response_telemetry,
                 "model": model_id,
                 "agent_meta": agent_meta,
@@ -1990,7 +2480,16 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 "compaction_info": compaction_info,
             })
 
-            if memory_enabled and full_text and not is_worker_role():
+            has_cjk_drift = llm_runtime.has_unexpected_cjk_drift(full_text, req.message)
+            if (
+                memory_enabled
+                and full_text
+                and not stream_had_error
+                and not has_cjk_drift
+                and not full_text.startswith("⚠️")
+                and not is_worker_role()
+            ):
+                aux_mem_target = llm_runtime.resolve_auxiliary_target(global_settings, llm_target, llama_manager)
                 asyncio.create_task(
                     memory_manager.extract_and_store_memories_async(
                         conv_id=conv_id,
@@ -1999,9 +2498,9 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                         project_name=proj_name,
                         user_message=req.message,
                         assistant_message=full_text,
-                        server_url=llm_target["v1_url"],
-                        headers=llm_target.get("headers"),
-                        model_id=model_id,
+                        server_url=aux_mem_target["v1_url"],
+                        headers=aux_mem_target.get("headers"),
+                        model_id=aux_mem_target["model_id"],
                         owner_id=active_owner_id,
                         domain=active_domain,
                     )
@@ -2023,6 +2522,13 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 pass
             finally:
                 if _ACTIVE_CHAT_TASKS.get(conv_id) is gen_task:
+                    final_st = _ACTIVE_CHAT_STATE.get(conv_id) or {}
+                    _TERMINAL_CHAT_CACHE[conv_id] = {
+                        "completed_message_id": str(final_st.get("completed_message_id") or ""),
+                        "last_seq": int(final_st.get("seq") or 0),
+                        "deliverables": list(final_st.get("deliverables") or []),
+                        "finished_at": time.time(),
+                    }
                     _ACTIVE_CHAT_TASKS.pop(conv_id, None)
                     _ACTIVE_CHAT_STATE.pop(conv_id, None)
                     _LIVE_STEER_QUEUES.pop(conv_id, None)
@@ -2031,14 +2537,19 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         prev_task = _ACTIVE_CHAT_TASKS.get(conv_id)
         if prev_task is not None and not prev_task.done():
             prev_task.cancel()
+        _TERMINAL_CHAT_CACHE.pop(conv_id, None)
         _LIVE_STEER_QUEUES[conv_id] = []
         _ACTIVE_CHAT_STATE[conv_id] = {
+            "seq": 0,
+            "events": [],
             "content": "",
             "reasoning": "",
             "tool_events": [],
             "plan_steps": [],
+            "deliverables": [],
             "status_message": "",
             "agent_meta": None,
+            "completed_message_id": "",
             "updated_at": time.time(),
         }
 

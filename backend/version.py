@@ -6,4 +6,4 @@ Unica fonte di verità per la versione di prodotto: gli altri punti
 restare allineati e sono verificati da `scripts/check_versions.py`.
 """
 
-PRODUCT_VERSION = "2.8.6"
+PRODUCT_VERSION = "2.12.0"

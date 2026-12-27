@@ -88,6 +88,15 @@ class ImprovePromptRequest(BaseModel):
 
 class SettingsUpdateRequest(BaseModel):
     temperature: float = 0.7
+    sampling_preset: str = "auto"
+    top_p: str = "auto"
+    min_p: str = "auto"
+    top_k: str = "auto"
+    repeat_penalty: str = "auto"
+    presence_penalty: str = "auto"
+    auxiliary_model: str = ""
+    auxiliary_provider: str = ""
+    sandbox_mode: str = "workspace-write"
     max_tokens: int = 4096
     context_window: int = 51200
     reasoning_effort: str = "medium" # "off", "low", "medium", "high"
@@ -700,10 +709,16 @@ APK_FILE_PATH = _resolve_apk_file_path()
 def api_download_apk():
     apk_path = _resolve_apk_file_path()
     if apk_path.is_file():
+        from version import PRODUCT_VERSION
         return FileResponse(
             str(apk_path),
-            filename="omnilocal-ai.apk",
-            media_type="application/vnd.android.package-archive"
+            filename=f"omnilocal-ai-v{PRODUCT_VERSION}.apk",
+            media_type="application/vnd.android.package-archive",
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0",
+            },
         )
     raise HTTPException(status_code=404, detail="File APK non trovato.")
 

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AppWindow,
   Bot,
+  Box,
   Boxes,
   ChevronDown,
   Edit2,
@@ -282,6 +283,16 @@ export function Sidebar({
             <ImageIcon className="h-4 w-4 shrink-0" />
             <span className="truncate">{t('navStudio')}</span>
             {!hasPro('media') && <span className="ml-auto"><ProBadge /></span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setActiveTab('cad'); setSidebarOpen(false); }}
+            className={`${navItemCls(activeTab === 'cad')} ${!hasPro('cad') ? 'opacity-75' : ''}`}
+            aria-current={activeTab === 'cad' ? 'page' : undefined}
+          >
+            <Box className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('navCad')}</span>
+            {!hasPro('cad') && <span className="ml-auto"><ProBadge /></span>}
           </button>
           <div className={`${navItemCls(activeTab === 'projects')} ${!hasPro('projects') ? 'opacity-75' : ''}`}>
             <button

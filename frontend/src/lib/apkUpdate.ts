@@ -50,7 +50,7 @@ export function isApkUpdateAvailable(info: ApkVersionInfo | null): boolean {
 export function startApkDownload(): void {
   const base = getServerBaseUrl().replace(/\/+$/, '');
   const a = document.createElement('a');
-  a.href = `${base}/api/download-apk`;
+  a.href = `${base}/api/download-apk?v=${Date.now()}`;
   a.download = 'omnilocal-ai.apk';
   a.rel = 'noopener';
   document.body.appendChild(a);

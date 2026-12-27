@@ -509,9 +509,65 @@ def _init_db_on_connection(
                 UNIQUE(owner_id, email)
             )
         """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS session_goals (
+                conversation_id TEXT PRIMARY KEY,
+                title TEXT NOT NULL DEFAULT '',
+                criteria TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'active',
+                progress_note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS message_feedback (
+                message_id TEXT PRIMARY KEY,
+                conversation_id TEXT NOT NULL,
+                rating TEXT NOT NULL,
+                note TEXT NOT NULL DEFAULT '',
+                promoted_training INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_message_feedback_conv ON message_feedback(conversation_id, rating)")
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS scheduled_tasks (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                prompt TEXT NOT NULL,
+                schedule_type TEXT NOT NULL DEFAULT 'interval',
+                cron_expr TEXT NOT NULL DEFAULT '',
+                interval_minutes INTEGER NOT NULL DEFAULT 0,
+                run_at TEXT DEFAULT '',
+                target_conv_id TEXT DEFAULT '',
+                persona TEXT NOT NULL DEFAULT 'default',
+                owner_id TEXT NOT NULL DEFAULT 'default',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                last_run_at TEXT DEFAULT '',
+                next_run_at TEXT DEFAULT '',
+                last_status TEXT NOT NULL DEFAULT 'idle',
+                last_output TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_scheduled_tasks_enabled ON scheduled_tasks(enabled, next_run_at)")
         # Valori predefiniti globali
         defaults = {
             "temperature": "0.7",
+            "sampling_preset": "auto",
+            "top_p": "auto",
+            "min_p": "auto",
+            "top_k": "auto",
+            "repeat_penalty": "auto",
+            "presence_penalty": "auto",
+            "auxiliary_model": "",
+            "auxiliary_provider": "",
+            "sandbox_mode": "workspace-write",
             "max_tokens": "4096",
             "context_window": "51200",
             "reasoning_effort": "medium",
@@ -2535,4 +2591,351 @@ def delete_google_account(account_id: str) -> bool:
         cur = conn.execute("DELETE FROM google_accounts WHERE id = ?", (account_id,))
         conn.commit()
         return cur.rowcount > 0
+
+
+# --- Session Goals (/goal) ---
+
+def get_session_goal(conv_id: str) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM session_goals WHERE conversation_id = ?",
+            (conv_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def upsert_session_goal(
+    conv_id: str,
+    *,
+    title: str,
+    criteria: str = "",
+    status: str = "active",
+    progress_note: str = "",
+) -> Dict[str, Any]:
+    now = datetime.utcnow().isoformat()
+    clean_status = (status or "active").strip().lower()
+    if clean_status not in ("active", "paused", "completed", "cancelled"):
+        clean_status = "active"
+    with get_connection() as conn:
+        existing = conn.execute(
+            "SELECT created_at FROM session_goals WHERE conversation_id = ?",
+            (conv_id,),
+        ).fetchone()
+        created_at = existing["created_at"] if existing else now
+        conn.execute(
+            """
+            INSERT INTO session_goals (conversation_id, title, criteria, status, progress_note, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(conversation_id) DO UPDATE SET
+                title = excluded.title,
+                criteria = excluded.criteria,
+                status = excluded.status,
+                progress_note = excluded.progress_note,
+                updated_at = excluded.updated_at
+            """,
+            (conv_id, title.strip()[:300], criteria.strip()[:2000], clean_status, progress_note.strip()[:2000], created_at, now),
+        )
+        conn.commit()
+    return get_session_goal(conv_id) or {
+        "conversation_id": conv_id,
+        "title": title.strip()[:300],
+        "criteria": criteria.strip()[:2000],
+        "status": clean_status,
+        "progress_note": progress_note.strip()[:2000],
+        "created_at": created_at,
+        "updated_at": now,
+    }
+
+
+def clear_session_goal(conv_id: str) -> bool:
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM session_goals WHERE conversation_id = ?", (conv_id,))
+        conn.commit()
+        return cur.rowcount > 0
+
+
+# --- Message Feedback (👍 / 👎) ---
+
+def set_message_feedback(
+    conv_id: str,
+    message_id: str,
+    rating: str,
+    *,
+    note: str = "",
+    promoted_training: bool = False,
+) -> Dict[str, Any]:
+    clean_rating = (rating or "").strip().lower()
+    if clean_rating not in ("up", "down", "none"):
+        raise ValueError("Rating deve essere 'up', 'down' o 'none'.")
+    now = datetime.utcnow().isoformat()
+    with get_connection() as conn:
+        if clean_rating == "none":
+            conn.execute("DELETE FROM message_feedback WHERE message_id = ?", (message_id,))
+            conn.commit()
+            return {"message_id": message_id, "conversation_id": conv_id, "rating": None}
+        existing = conn.execute("SELECT created_at FROM message_feedback WHERE message_id = ?", (message_id,)).fetchone()
+        created_at = existing["created_at"] if existing else now
+        conn.execute(
+            """
+            INSERT INTO message_feedback (message_id, conversation_id, rating, note, promoted_training, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(message_id) DO UPDATE SET
+                rating = excluded.rating,
+                note = excluded.note,
+                promoted_training = excluded.promoted_training,
+                updated_at = excluded.updated_at
+            """,
+            (message_id, conv_id, clean_rating, (note or "").strip()[:500], 1 if promoted_training else 0, created_at, now),
+        )
+        conn.commit()
+    return {
+        "message_id": message_id,
+        "conversation_id": conv_id,
+        "rating": clean_rating,
+        "note": (note or "").strip()[:500],
+        "promoted_training": bool(promoted_training),
+        "updated_at": now,
+    }
+
+
+def get_conversation_feedback_map(conv_id: str) -> Dict[str, str]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT message_id, rating FROM message_feedback WHERE conversation_id = ?",
+            (conv_id,),
+        ).fetchall()
+        return {str(r["message_id"]): str(r["rating"]) for r in rows}
+
+
+def get_negative_feedback_message_ids() -> set:
+    with get_connection() as conn:
+        rows = conn.execute("SELECT message_id FROM message_feedback WHERE rating = 'down'").fetchall()
+        return {str(r["message_id"]) for r in rows}
+
+
+# --- Past Conversations Search & Fork ---
+
+def search_conversations_text(query: str, *, limit: int = 12, exclude_conv_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    q = (query or "").strip()
+    if not q:
+        return []
+    like = f"%{q}%"
+    cap = max(1, min(int(limit or 12), 40))
+    with get_connection() as conn:
+        params: List[Any] = [like, like]
+        extra_where = ""
+        if exclude_conv_id:
+            extra_where = " AND c.id != ?"
+            params.append(exclude_conv_id)
+        params.append(cap)
+        rows = conn.execute(
+            f"""
+            SELECT c.id AS conversation_id, c.title, c.updated_at,
+                   m.id AS message_id, m.role, m.content, m.created_at
+            FROM messages m
+            JOIN conversations c ON c.id = m.conversation_id
+            WHERE (c.title LIKE ? OR m.content LIKE ?) {extra_where}
+            ORDER BY m.created_at DESC
+            LIMIT ?
+            """,
+            params,
+        ).fetchall()
+        results: List[Dict[str, Any]] = []
+        for r in rows:
+            txt = str(r["content"] or "")
+            idx = txt.lower().find(q.lower())
+            if idx >= 0:
+                start = max(0, idx - 80)
+                snippet = txt[start : start + 260].replace("\n", " ")
+            else:
+                snippet = txt[:240].replace("\n", " ")
+            results.append({
+                "conversation_id": str(r["conversation_id"]),
+                "title": str(r["title"] or "Chat"),
+                "message_id": str(r["message_id"]),
+                "role": str(r["role"]),
+                "snippet": snippet,
+                "created_at": str(r["created_at"]),
+            })
+        return results
+
+
+def read_conversation_excerpt(conv_id: str, *, offset: int = 0, limit: int = 16) -> Optional[Dict[str, Any]]:
+    conv = get_conversation(conv_id)
+    if not conv:
+        return None
+    msgs = get_messages(conv_id)
+    start = max(0, int(offset or 0))
+    cap = max(1, min(int(limit or 16), 60))
+    sliced = msgs[start : start + cap]
+    return {
+        "conversation_id": conv["id"],
+        "title": conv.get("title") or "Chat",
+        "total_messages": len(msgs),
+        "offset": start,
+        "messages": [
+            {
+                "id": m["id"],
+                "role": m["role"],
+                "content": str(m.get("content") or "")[:2000],
+                "created_at": m.get("created_at"),
+            }
+            for m in sliced
+        ],
+    }
+
+
+def fork_conversation(conv_id: str, *, up_to_message_id: Optional[str] = None, new_title: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    src = get_conversation(conv_id)
+    if not src:
+        return None
+    msgs = get_messages(conv_id)
+    if up_to_message_id:
+        cut: List[Dict[str, Any]] = []
+        found = False
+        for m in msgs:
+            cut.append(m)
+            if m["id"] == up_to_message_id:
+                found = True
+                break
+        if not found:
+            return None
+        msgs = cut
+
+    title = (new_title or f"Fork: {src.get('title') or 'Chat'}").strip()[:80]
+    forked = create_conversation(
+        title=title,
+        model=src.get("model") or "Qwen3.8-27B-ABLITERATED-GGUF",
+        project_id=src.get("project_id"),
+        owner_id=src.get("owner_id") or "default",
+        domain=src.get("domain") or "global",
+        persona=src.get("persona") or "",
+    )
+    new_id = forked["id"]
+    with get_connection() as conn:
+        for m in msgs:
+            conn.execute(
+                """
+                INSERT INTO messages (id, conversation_id, role, content, reasoning_content, model, tool_events, telemetry, agent_meta, plan_steps, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()),
+                    new_id,
+                    m["role"],
+                    m.get("content") or "",
+                    m.get("reasoning_content"),
+                    m.get("model"),
+                    json.dumps(m["tool_events"], ensure_ascii=False) if m.get("tool_events") else None,
+                    json.dumps(m["telemetry"], ensure_ascii=False) if m.get("telemetry") else None,
+                    json.dumps(m["agent_meta"], ensure_ascii=False) if m.get("agent_meta") else None,
+                    json.dumps(m["plan_steps"], ensure_ascii=False) if m.get("plan_steps") else None,
+                    m.get("created_at") or datetime.utcnow().isoformat(),
+                ),
+            )
+        conn.commit()
+    return {**forked, "copied_messages": len(msgs), "source_conversation_id": conv_id}
+
+
+# --- Scheduled Tasks (Phase 3.3) ---
+
+def create_scheduled_task(
+    *,
+    name: str,
+    prompt: str,
+    schedule_type: str = "interval",
+    cron_expr: str = "",
+    interval_minutes: int = 60,
+    run_at: str = "",
+    target_conv_id: str = "",
+    persona: str = "default",
+    owner_id: str = "default",
+    enabled: bool = True,
+    next_run_at: str = "",
+) -> Dict[str, Any]:
+    tid = f"sched_{str(uuid.uuid4())[:8]}"
+    now = datetime.utcnow().isoformat()
+    stype = (schedule_type or "interval").strip().lower()
+    if stype not in ("interval", "cron", "once"):
+        stype = "interval"
+    if not next_run_at:
+        if stype == "once" and run_at:
+            next_run_at = run_at
+        elif stype == "interval":
+            mins = max(1, int(interval_minutes or 60))
+            next_run_at = (datetime.utcnow() + timedelta(minutes=mins)).isoformat()
+        else:
+            next_run_at = (datetime.utcnow() + timedelta(minutes=5)).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO scheduled_tasks (
+                id, name, prompt, schedule_type, cron_expr, interval_minutes, run_at,
+                target_conv_id, persona, owner_id, enabled, last_run_at, next_run_at,
+                last_status, last_output, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'idle', '', ?, ?)
+            """,
+            (
+                tid, name.strip()[:120], prompt.strip()[:4000], stype, (cron_expr or "").strip()[:80],
+                max(0, int(interval_minutes or 0)), (run_at or "").strip(), (target_conv_id or "").strip(),
+                (persona or "default").strip().lower(), (owner_id or "default").strip(),
+                1 if enabled else 0, next_run_at, now, now,
+            ),
+        )
+        conn.commit()
+    return get_scheduled_task(tid) or {"id": tid, "name": name}
+
+
+def get_scheduled_task(task_id: str) -> Optional[Dict[str, Any]]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM scheduled_tasks WHERE id = ?", (task_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["enabled"] = bool(d.get("enabled"))
+        return d
+
+
+def list_scheduled_tasks(owner_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    with get_connection() as conn:
+        if owner_id:
+            rows = conn.execute(
+                "SELECT * FROM scheduled_tasks WHERE owner_id = ? ORDER BY created_at DESC",
+                (owner_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM scheduled_tasks ORDER BY created_at DESC").fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["enabled"] = bool(d.get("enabled"))
+            out.append(d)
+        return out
+
+
+def update_scheduled_task(task_id: str, **fields: Any) -> Optional[Dict[str, Any]]:
+    allowed = {
+        "name", "prompt", "schedule_type", "cron_expr", "interval_minutes", "run_at",
+        "target_conv_id", "persona", "enabled", "last_run_at", "next_run_at",
+        "last_status", "last_output",
+    }
+    updates = {k: v for k, v in fields.items() if k in allowed}
+    if not updates:
+        return get_scheduled_task(task_id)
+    if "enabled" in updates:
+        updates["enabled"] = 1 if updates["enabled"] else 0
+    updates["updated_at"] = datetime.utcnow().isoformat()
+    set_sql = ", ".join(f"{k} = ?" for k in updates)
+    with get_connection() as conn:
+        conn.execute(f"UPDATE scheduled_tasks SET {set_sql} WHERE id = ?", list(updates.values()) + [task_id])
+        conn.commit()
+    return get_scheduled_task(task_id)
+
+
+def delete_scheduled_task(task_id: str) -> bool:
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM scheduled_tasks WHERE id = ?", (task_id,))
+        conn.commit()
+        return cur.rowcount > 0
+
 

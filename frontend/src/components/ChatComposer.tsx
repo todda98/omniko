@@ -107,10 +107,25 @@ export function ChatComposer({
   onOpenModelPicker,
 }: ChatComposerProps) {
   const { t } = useI18n();
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [shieldMenuOpen, setShieldMenuOpen] = useState(false);
   const composerToolbarRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-espansione del campo di testo (fino a ~9-10 righe leggibili su mobile e desktop,
+  // poi scroll interno fluido; si richiude subito a 1 riga quando il testo viene inviato o svuotato).
+  useEffect(() => {
+    const el = chatInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const maxPx = typeof window !== 'undefined'
+      ? Math.max(144, Math.min(240, Math.round(window.innerHeight * 0.34)))
+      : 220;
+    const next = Math.min(el.scrollHeight, maxPx);
+    el.style.height = `${Math.max(28, next)}px`;
+    el.style.overflowY = el.scrollHeight > maxPx ? 'auto' : 'hidden';
+  }, [inputText, chatInputRef]);
 
   useEffect(() => {
     if (!plusMenuOpen && !shieldMenuOpen) return;
@@ -334,10 +349,23 @@ export function ChatComposer({
       )}
 
       <input
+        ref={imageInputRef}
+        type="file"
+        multiple
+        accept="image/*"
+        className="hidden"
+        onChange={e => {
+          if (e.target.files && e.target.files.length > 0 && onAddFiles) {
+            onAddFiles(e.target.files);
+          }
+          e.target.value = '';
+        }}
+      />
+      <input
         ref={fileInputRef}
         type="file"
         multiple
-        accept="image/*,.pdf,application/pdf,.docx,.xlsx,.xls,.html,.htm,.css,.js,.ts,.tsx,.py,.md,.json,.txt,.csv,.sql,.xml,.yaml,.yml,.svg,.log"
+        accept="*/*"
         className="hidden"
         onChange={e => {
           if (e.target.files && e.target.files.length > 0 && onAddFiles) {
@@ -448,7 +476,7 @@ export function ChatComposer({
                 <span className="shrink-0 text-[10px] font-bold">{n.applied ? '✓' : '⚡'}</span>
                 <span className="truncate">{n.text}</span>
                 <span className="text-[10px] text-emerald-700/80 shrink-0">
-                  {n.applied ? 'integrata' : 'in invio...'}
+                  {n.applied ? 'recepita' : 'in coda'}
                 </span>
               </div>
             ))}
@@ -645,7 +673,7 @@ export function ChatComposer({
               : t('composerPlaceholder')
           }
           rows={1}
-          className="w-full bg-transparent border-0 text-[15px] text-zinc-900 placeholder-zinc-400 focus:outline-none focus-visible:outline-none resize-none max-h-36 min-h-[28px] leading-6 select-text"
+          className="w-full bg-transparent border-0 text-[15px] text-zinc-900 placeholder-zinc-400 focus:outline-none focus-visible:outline-none resize-none max-h-[34vh] sm:max-h-60 min-h-[28px] leading-6 select-text overflow-y-auto overscroll-contain"
         />
 
         {void routePreview}
@@ -675,17 +703,30 @@ export function ChatComposer({
               {plusMenuOpen && (
                 <div className="absolute bottom-full left-0 mb-2 w-60 rounded-2xl border border-[#ECE9E2] bg-white shadow-xl p-1.5 space-y-0.5 z-30">
                   {onAddFiles && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPlusMenuOpen(false);
-                        fileInputRef.current?.click();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left"
-                    >
-                      <Paperclip className="h-4 w-4 text-[var(--ol-accent)] shrink-0" />
-                      <span>Allega documenti, codice o foto</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          imageInputRef.current?.click();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left"
+                      >
+                        <ImageIcon className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>Foto / Galleria</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlusMenuOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left"
+                      >
+                        <Paperclip className="h-4 w-4 text-[var(--ol-accent)] shrink-0" />
+                        <span>Documento / PDF / File</span>
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"

@@ -6,6 +6,22 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.0.0/)
 ---
 
 ## [Unreleased]
+
+## [2.12.0] - 2026-12-27
+### Added
+- **Streaming PDF Upload up to 250 MB / 500 Pages (Core):** Direct multipart streaming upload (`POST /api/uploads/pdf`) with chunked writes and automatic `pypdf` text extraction, eliminating WebView base64 RAM bottlenecks on mobile and desktop.
+- **Model-Family Automatic Sampling Presets (Core):** `sampling_preset` (`auto`, `precise`, `balanced`, `creative`, `custom`) with per-family tuning (Qwen, DeepSeek, Gemma, Llama/Mistral, Cloud APIs) and CJK anti-drift defaults.
+- **Agent Harness Upgrades (Core + Pro):** 3-level context compaction (`/compact`), persistent session `/goal`, stable KV-cache `<runtime_context>` placement, anti-loop protection with post-mutation cache invalidation, mid-turn steering & `/btw` side lane, auto-expanding chat composer, `apply_patch`, read-before-edit guards, interactive `browser_inspect`, and Vision-in-the-Loop inspection for 3D renders.
+- **3D CAD, PCB, Fusion 360 MCP & 3D Print Studio (Pro — locked `🔒 PRO` in Core):**
+  - Parametric B-Rep 3D modeling (`Build123d` / OpenCASCADE → `.STEP`, `.STL`, `.DXF`), interactive Canvas 3D STL viewer, 4-view orthographic PNG renderer (`cad_render_preview`), KiCad 8 schematic/PCB/BOM/ERC generator, and SPICE/analytical sizing.
+  - **Autodesk Fusion 360 Bridge (`v1.3.0`) & Standard MCP Server:** local and remote LAN/Tailscale control (token-authenticated), automatic `def run(context):` invocation, reliable `.STEP` import (`importToTarget2` + `importToNewDocument` fallback), base64 remote `.STEP`/viewport transfer, embedded Fusion 360 HTML Chat Palette, and 1-click official-English installer ZIP (`Install_On_This_PC.bat`).
+  - **Official Datasheet Fetcher (`cad_fetch_datasheet`), Universal 3D Slicer/Printer Bridge** (Anycubic Slicer Next, OrcaSlicer, Bambu Studio, PrusaSlicer, Cura, Moonraker/Klipper, OctoPrint, PrusaLink), **Real Open-Source FEA (`CalculiX` + `Gmsh`)**, and **Headless Blender Studio Render**.
+- **5 Modular Pro Plugin & Skill Packs (`SKILL.md`):** `hardware-cad-pack`, `senior-dev-qa-pack`, `science-research-pack` (live arXiv / OpenAlex / PubMed search + open-access PDF reader), `design-brand-pack`, and `automation-workflow-pack`.
+
+### Fixed
+- **Android APK Update & Cache Reliability:** Disabled stale WebView HTTP disk cache on local Capacitor assets (`LOAD_NO_CACHE` + auto `clearCache` on APK update), added `Cache-Control: no-store` and versioned filenames (`omnilocal-ai-vX.Y.Z.apk`) on `/api/download-apk`, and fixed background reconnect (`after_seq`).
+- **Workspace Preview & Routing:** Resolved short `scratch/cad_projects/...` preview paths safely inside the workspace sandbox and prevented CAD/Fusion prompts from being hijacked by cross-domain memory handoffs.
+
 ### Breaking
 - **`local_only` blocca tutti i canali esterni (P0-4):** con `local_only` attivo la chat non usa più web search, server MCP, CLI agent, tool PC di rete e TTS Edge; il backend rifiuta questi canali e resta solo l'elaborazione locale. Vedi `docs/PRIVACY_ENFORCEMENT.md`.
 - **CLI agent senza shell (P0-3):** gli agenti CLI vengono eseguiti con una lista di argomenti e `shell=False`, con allowlist dei comandi e ambiente ripulito dai segreti; un comando shell arbitrario viene rifiutato. Vedi `docs/SECURITY_MODEL.md`.

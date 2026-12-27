@@ -1,4 +1,4 @@
-import type { AgentMeta, CompactionInfo, McpAppMeta, MessageTelemetry, PlanStepItem, SavedMemoryPill } from '../types';
+import type { AgentMeta, CompactionInfo, DeliverableItem, McpAppMeta, MessageTelemetry, PlanStepItem, SavedMemoryPill } from '../types';
 
 export type ChatSseEvent =
   | { type: 'status'; message?: string }
@@ -13,14 +13,17 @@ export type ChatSseEvent =
   | { type: 'reasoning'; delta: string }
   | { type: 'content'; delta: string }
   | { type: 'user_injected'; notes?: string[] }
+  | { type: 'deliverables'; items?: DeliverableItem[] }
   | { type: 'tts'; wav_b64: string; text?: string }
   | { type: 'error'; error?: string }
   | {
       type: 'done';
+      message_id?: string;
       content?: string;
       reasoning?: string;
       tool_events?: any[];
       plan_steps?: PlanStepItem[];
+      deliverables?: DeliverableItem[];
       telemetry?: MessageTelemetry;
       model?: string;
       agent_meta?: AgentMeta;

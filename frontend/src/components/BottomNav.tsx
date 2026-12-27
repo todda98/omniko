@@ -1,4 +1,4 @@
-import { AppWindow, Bot, Boxes, FolderGit2, LayoutGrid, Lock, MessageSquare, Settings, Wand2 } from 'lucide-react';
+import { AppWindow, Bot, Box, Boxes, FolderGit2, LayoutGrid, Lock, MessageSquare, Settings, Wand2 } from 'lucide-react';
 import type { AppTab } from '../types';
 import { useI18n } from '../lib/i18n';
 import { BOTTOM_NAV_ENTRIES, isBottomNavActive, type NavIconKey } from '../lib/navigation';
@@ -8,6 +8,7 @@ const ICON_BY_KEY: Record<NavIconKey, typeof MessageSquare> = {
   apps: LayoutGrid,
   hub: Boxes,
   media: Wand2,
+  cad: Box,
   projects: FolderGit2,
   agents: Bot,
   pantry: Boxes,

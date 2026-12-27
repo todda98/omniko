@@ -59,6 +59,7 @@ _PRO_ROUTERS = [
     ("routers.device_bridge", "router", "Device Bridge"),
     ("routers.worldfin", "router", "WorldFin"),
     ("routers.vinted", "router", "Vinted Radar"),
+    ("features.cad.router", "router", "CAD & Elettronica"),
 ]
 
 logger = logging.getLogger("omnilocal")
@@ -95,6 +96,7 @@ OPENAPI_TAGS = [
     {"name": "Backup", "description": "Export e ripristino di dati e configurazione."},
     {"name": "Personal OS", "description": "Pantry, Finance, Expense Tracker e programmi pianificati."},
     {"name": "Formazione", "description": "Esempi, dataset e run di training/adattamento."},
+    {"name": "CAD & Elettronica", "description": "Progettazione 3D parametrica (STEP/STL), PCB KiCad e calcoli/simulazioni SPICE (Pro)."},
     {"name": "App", "description": "App Factory e stato sincronizzato delle micro-app."},
     {"name": "OpenAI Gateway", "description": "Endpoint OpenAI-compatibili: modelli, chat e immagini."},
     {"name": "Diagnostica", "description": "Diagnostica richieste del server."},
@@ -288,7 +290,12 @@ async def api_token_auth_middleware(request: Request, call_next):
         auth_header = request.headers.get("Authorization", "")
         bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
         provided = bearer or request.headers.get("X-OmniLocal-Token", "").strip()
-        if not provided and (path.startswith("/api/media/file/") or path.startswith("/api/workspace/raw/")):
+        if not provided and (
+            path.startswith("/api/media/file/")
+            or path.startswith("/api/workspace/raw/")
+            or (path.startswith("/api/cad/projects/") and "/file/" in path)
+            or path == "/api/cad/fusion/package.zip"
+        ):
             # Spec Fase 1.4: i tag <img>/<iframe>/<a> non possono inviare header; si accetta
             # un ticket HMAC breve (?ticket=...) su media oppure il token API (?token=...).
             if path.startswith("/api/media/file/"):
@@ -470,7 +477,7 @@ if FRONTEND_DIST.exists():
             if file_path.is_file():
                 headers = (
                     {"Cache-Control": "no-store, no-cache, must-revalidate"}
-                    if file_path.name in ("sw.js", "index.html", "manifest.json")
+                    if file_path.name in ("sw.js", "index.html", "manifest.json", "manifest.webmanifest")
                     else None
                 )
                 return FileResponse(str(file_path), headers=headers)

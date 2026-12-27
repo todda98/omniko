@@ -8,6 +8,7 @@ import type { AppTab } from '../types';
 export type NavTitleKey =
   | 'navChat'
   | 'navStudio'
+  | 'navCad'
   | 'navProjects'
   | 'navAgents'
   | 'navApps'
@@ -27,6 +28,7 @@ export type NavIconKey =
   | 'apps'
   | 'hub'
   | 'media'
+  | 'cad'
   | 'projects'
   | 'agents'
   | 'pantry'
@@ -59,6 +61,7 @@ export interface NavRouteMeta {
 export const APP_TABS: readonly AppTab[] = [
   'chat',
   'media',
+  'cad',
   'projects',
   'agents',
   'apps',
@@ -106,6 +109,17 @@ export const NAV_ROUTES: Record<AppTab, NavRouteMeta> = {
     bottomNavId: 'media',
     sidebarGroup: 'media',
     actions: ['image_model_picker', 'context_pill', 'theme_toggle', 'settings_link'],
+  },
+  cad: {
+    id: 'cad',
+    kind: 'internal',
+    titleKey: 'navCad',
+    parent: 'apps',
+    iconKey: 'cad',
+    supportsModelPicker: false,
+    bottomNavId: 'apps',
+    sidebarGroup: 'cad',
+    actions: ['theme_toggle', 'settings_link'],
   },
   projects: {
     id: 'projects',

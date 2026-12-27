@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileCode2, Image as ImageIcon, Lock, Pencil, Play, RefreshCw, Sparkles, Square, Trash2, Volume2, X } from 'lucide-react';
+import { Bot, Check, ChevronDown, ChevronRight, Copy, ExternalLink, FileCheck2, FileCode2, GitFork, Image as ImageIcon, Lock, Pencil, Play, RefreshCw, Sparkles, Square, ThumbsDown, ThumbsUp, Trash2, Volume2, X } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { highlightCode } from '../lib/highlight';
 import remarkGfm from 'remark-gfm';
@@ -48,6 +48,8 @@ interface MessageBubbleProps {
   onRegenerate?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  onFeedback?: (msgId: string, rating: 'up' | 'down' | 'none') => void;
+  onFork?: (msgId: string) => void;
 }
 
 function areBubblePropsEqual(prev: MessageBubbleProps, next: MessageBubbleProps): boolean {
@@ -83,6 +85,8 @@ export const MessageBubble = React.memo(function MessageBubble({
   onRegenerate,
   onEdit,
   onDelete,
+  onFeedback,
+  onFork,
 }: MessageBubbleProps) {
   const resolveUrl = (p: string) => {
     if (!getApi || !p.startsWith('/')) return p;
@@ -347,6 +351,30 @@ export const MessageBubble = React.memo(function MessageBubble({
               </ReactMarkdown>
             </div>
 
+            {/* Deliverables card (Phase 2.3 / 3.8): file modificati o prodotti nel turno */}
+            {msg.deliverables && msg.deliverables.length > 0 && (
+              <div className="mt-2.5 rounded-2xl border border-[#ECE9E2] bg-white p-3 shadow-2xs space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-700">
+                  <FileCheck2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>File e risultati del turno ({msg.deliverables.length})</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {msg.deliverables.map((d, idx) => (
+                    <button
+                      key={`${d.path}-${idx}`}
+                      type="button"
+                      onClick={() => onPreviewPath && d.path && onPreviewPath(d.path)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-[11px] text-zinc-800 cursor-pointer max-w-full"
+                      title={d.summary ? `${d.path} — ${d.summary}` : d.path}
+                    >
+                      <FileCode2 className="h-3 w-3 text-blue-600 shrink-0" />
+                      <span className="font-mono truncate max-w-[200px]">{d.label || d.path}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Pillole Memoria v2 (trasparenti: Modifica / Annulla in 1 click) + Badge auto-compattazione */}
             {((msg.saved_memories && msg.saved_memories.length > 0) || msg.compaction_info) && (
               <div className="mt-2.5 flex flex-col gap-1.5">
@@ -502,6 +530,45 @@ export const MessageBubble = React.memo(function MessageBubble({
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>Rigenera</span>
+                  </button>
+                )}
+                {onFeedback && (
+                  <div className="inline-flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(msg.id, msg.feedback === 'up' ? 'none' : 'up')}
+                      className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                        msg.feedback === 'up'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'hover:bg-[#F3F1EA] text-zinc-500 hover:text-zinc-900'
+                      }`}
+                      title="Risposta utile (promuove come esempio positivo)"
+                    >
+                      <ThumbsUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onFeedback(msg.id, msg.feedback === 'down' ? 'none' : 'down')}
+                      className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                        msg.feedback === 'down'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'hover:bg-[#F3F1EA] text-zinc-500 hover:text-zinc-900'
+                      }`}
+                      title="Risposta non soddisfacente (esclude da training e memoria)"
+                    >
+                      <ThumbsDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+                {onFork && (
+                  <button
+                    type="button"
+                    onClick={() => onFork(msg.id)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
+                    title="Crea una nuova chat diramata da questo punto"
+                  >
+                    <GitFork className="h-3.5 w-3.5" />
+                    <span>Forka da qui</span>
                   </button>
                 )}
                 {onDelete && (

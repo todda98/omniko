@@ -3,7 +3,7 @@
  * Estratti da App.tsx (Fase 1 refactor) — nessuna logica, solo tipi.
  */
 
-export type AppTab = 'chat' | 'apps' | 'hub' | 'media' | 'projects' | 'agents' | 'pantry' | 'health' | 'dashboard' | 'programs' | 'settings';
+export type AppTab = 'chat' | 'apps' | 'hub' | 'media' | 'cad' | 'projects' | 'agents' | 'pantry' | 'health' | 'dashboard' | 'programs' | 'settings';
 
 export interface Conversation {
   id: string;
@@ -83,6 +83,7 @@ export interface ChatAttachmentItem {
   size: number;
   text_content?: string;
   data_url?: string;
+  workspace_path?: string;
 }
 
 export interface ExtensionClipItem {
@@ -135,6 +136,13 @@ export interface AgentMeta {
   handoff_reason?: string;
 }
 
+export interface DeliverableItem {
+  path: string;
+  label: string;
+  kind?: 'file' | 'report' | 'app' | 'image' | 'command' | string;
+  summary?: string;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -143,6 +151,8 @@ export interface Message {
   reasoning_content?: string | null;
   tool_events?: ToolEvent[];
   plan_steps?: PlanStepItem[];
+  deliverables?: DeliverableItem[];
+  feedback?: 'up' | 'down' | null;
   telemetry?: MessageTelemetry | null;
   agent_meta?: AgentMeta | null;
   saved_memories?: SavedMemoryPill[];
@@ -280,6 +290,15 @@ export interface ModelItem {
 
 export interface GlobalSettings {
   temperature: number;
+  sampling_preset?: 'auto' | 'precise' | 'balanced' | 'creative' | 'custom';
+  top_p?: string;
+  min_p?: string;
+  top_k?: string;
+  repeat_penalty?: string;
+  presence_penalty?: string;
+  auxiliary_model?: string;
+  auxiliary_provider?: string;
+  sandbox_mode?: 'read-only' | 'workspace-write' | 'full-access';
   max_tokens: number;
   context_window: number;
   reasoning_effort: 'off' | 'low' | 'medium' | 'high';

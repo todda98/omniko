@@ -192,26 +192,64 @@ export function useChat(deps: {
           })
           .catch(() => {});
       } else if (isPdf) {
-        if (file.size > 15 * 1024 * 1024) {
-          alert(`Il PDF "${file.name}" supera il limite di 15 MB.`);
+        const MAX_PDF_BYTES = 250 * 1024 * 1024;
+        if (file.size > MAX_PDF_BYTES) {
+          alert(`Il PDF "${file.name}" supera il limite di 250 MB.`);
           continue;
         }
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-          if (!dataUrl) return;
-          setAttachments(prev =>
-            prev.slice(0, 5).concat({
-              id,
-              name: file.name,
-              kind: 'binary',
-              mime: 'application/pdf',
-              size: file.size,
-              data_url: dataUrl,
-            }),
-          );
-        };
-        reader.readAsDataURL(file);
+        // Upload binario streaming via multipart FormData: evita il base64 in RAM/WebView su PDF grandi
+        const placeholderName = `${file.name} (caricamento...)`;
+        setAttachments(prev =>
+          prev.slice(0, 5).concat({
+            id,
+            name: placeholderName,
+            kind: 'binary',
+            mime: 'application/pdf',
+            size: file.size,
+          }),
+        );
+        const fd = new FormData();
+        fd.append('file', file, file.name);
+        void fetch(getApi('/api/uploads/pdf'), {
+          method: 'POST',
+          body: fd,
+        })
+          .then(async res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            const label = data?.pages ? `${file.name} (${data.pages} pag)` : file.name;
+            setAttachments(prev =>
+              prev.map(a =>
+                a.id === id
+                  ? {
+                      ...a,
+                      name: label,
+                      workspace_path: data.workspace_path,
+                    }
+                  : a,
+              ),
+            );
+          })
+          .catch(() => {
+            // Fallback inline dataUrl solo se il PDF e' <= 25 MB e l'endpoint upload non e' raggiungibile
+            if (file.size > 25 * 1024 * 1024) {
+              setAttachments(prev => prev.filter(a => a.id !== id));
+              alert(`Impossibile caricare il PDF "${file.name}" sul server. Verifica la connessione e riprova.`);
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+              if (!dataUrl) {
+                setAttachments(prev => prev.filter(a => a.id !== id));
+                return;
+              }
+              setAttachments(prev =>
+                prev.map(a => (a.id === id ? { ...a, name: file.name, data_url: dataUrl } : a)),
+              );
+            };
+            reader.readAsDataURL(file);
+          });
       } else {
         const reader = new FileReader();
         reader.onload = () => {
@@ -230,7 +268,7 @@ export function useChat(deps: {
         reader.readAsText(file.slice(0, 260_000));
       }
     }
-  }, []);
+  }, [getApi]);
 
   const removeAttachment = useCallback((id: string) => {
     setAttachments(prev => prev.filter(a => a.id !== id));
@@ -417,18 +455,19 @@ export function useChat(deps: {
   const recoverActiveConversationTask = async (convId: string, signal: AbortSignal): Promise<boolean> => {
     setWebSearchProgress('Riconnessione al task in corso sul server...');
     let consecutiveNetErrors = 0;
-    const maxForegroundErrors = 12;
+    const maxForegroundErrors = 20;
+    let lastSeq = 0;
 
     while (!signal.aborted && activeConvIdRef.current === convId) {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         await waitUntilVisible(signal);
         if (signal.aborted || activeConvIdRef.current !== convId) return true;
-        // Dai ~350ms allo stack di rete Android/Tailscale per risvegliarsi al resume
-        await new Promise(r => window.setTimeout(r, 350));
+        // Tollera il risveglio dello stack di rete Android/Tailscale (>350ms)
+        await new Promise(r => window.setTimeout(r, 650));
       }
 
       try {
-        const actRes = await fetch(getApi(`/api/conversations/${convId}/active`), {
+        const actRes = await fetch(getApi(`/api/conversations/${convId}/active?after_seq=${lastSeq}`), {
           cache: 'no-store',
           signal,
         });
@@ -438,6 +477,9 @@ export function useChat(deps: {
         }
         consecutiveNetErrors = 0;
         const act = await actRes.json();
+        if (typeof act.last_seq === 'number' && act.last_seq > lastSeq) {
+          lastSeq = act.last_seq;
+        }
 
         if (act.running) {
           if (typeof act.content === 'string') setStreamingContent(act.content);
@@ -446,11 +488,11 @@ export function useChat(deps: {
           if (Array.isArray(act.plan_steps)) setStreamingPlanSteps(act.plan_steps);
           if (act.agent_meta) setStreamingAgentMeta(act.agent_meta);
           setWebSearchProgress(act.status_message || 'Task in esecuzione sul server...');
-          await new Promise(r => window.setTimeout(r, 1200));
+          await new Promise(r => window.setTimeout(r, 1100));
           continue;
         }
 
-        // Il task sul server ha terminato (e salvato sul DB): ricarica la chat pulita!
+        // Il task sul server ha terminato (anche se nel frattempo eravamo in background): ricarica la chat pulita!
         const convRes = await fetch(getApi(`/api/conversations/${convId}`), {
           cache: 'no-store',
           signal,
@@ -482,8 +524,9 @@ export function useChat(deps: {
         if (consecutiveNetErrors >= maxForegroundErrors) {
           return false;
         }
+        const backoffMs = Math.min(3000, 450 * Math.pow(1.4, consecutiveNetErrors - 1));
         setWebSearchProgress('Riconnessione al server in corso...');
-        await new Promise(r => window.setTimeout(r, 1500));
+        await new Promise(r => window.setTimeout(r, backoffMs));
       }
     }
     return true;
@@ -960,6 +1003,7 @@ export function useChat(deps: {
             mime: a.mime,
             text_content: a.text_content,
             data_url: a.data_url,
+            workspace_path: a.workspace_path,
           })),
         },
         controller.signal,
@@ -1483,6 +1527,42 @@ export function useChat(deps: {
     handleRegenerate,
     handleEditMessage,
     handleDeleteMessage,
+    handleFeedbackMessage: async (msgId: string, rating: 'up' | 'down' | 'none') => {
+      const cid = activeConvIdRef.current;
+      if (!cid || !msgId) return;
+      setMessages(prev =>
+        prev.map(m => (m.id === msgId ? { ...m, feedback: rating === 'none' ? null : rating } : m)),
+      );
+      try {
+        await fetch(getApi(`/api/conversations/${encodeURIComponent(cid)}/messages/${encodeURIComponent(msgId)}/feedback`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rating }),
+        });
+      } catch (e) {
+        console.error('Errore invio feedback:', e);
+      }
+    },
+    handleForkFromMessage: async (msgId: string) => {
+      const cid = activeConvIdRef.current;
+      if (!cid || !msgId) return;
+      try {
+        const res = await fetch(getApi(`/api/conversations/${encodeURIComponent(cid)}/fork`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ up_to_message_id: msgId }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const forked = data?.conversation;
+        if (forked?.id) {
+          await fetchConversations();
+          await loadConversation(forked.id);
+        }
+      } catch (e) {
+        console.error('Errore fork chat:', e);
+      }
+    },
     handleExportChat,
     routePreview,
     pendingRouteConfirm,

@@ -26,7 +26,7 @@ export function appendApiTokenQuery(url: string): string {
   if (!url) return url;
   const tok = getApiToken();
   if (!tok) return url;
-  if (!/\/api\/(workspace\/raw|media\/file)\//i.test(url)) return url;
+  if (!/\/api\/(workspace\/raw\/|media\/file\/|cad\/projects\/[^/]+\/file\/|cad\/fusion\/package\.zip)/i.test(url)) return url;
   if (/[?&]token=/i.test(url)) return url;
   const sep = url.includes('?') ? '&' : '?';
   return `${url}${sep}token=${encodeURIComponent(tok)}`;

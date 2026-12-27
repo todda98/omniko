@@ -3,6 +3,7 @@ import re
 import json
 import time
 import html
+import hashlib
 import shutil
 import asyncio
 import fnmatch
@@ -118,7 +119,90 @@ LOCAL_ONLY_BLOCKED_TOOLS = {
     "manage_task",
 }
 # Tool mutativi su file: approvazione richiesta solo fuori dalle scratch root.
-FILE_MUTATION_TOOLS = {"write_file", "edit_file", "delete_path"}
+FILE_MUTATION_TOOLS = {"write_file", "edit_file", "apply_patch", "delete_path"}
+
+# --- Phase 2.1: Safe Filesystem (read-before-edit tracking per sessione) ---
+_SESSION_FILE_SNAPSHOTS: Dict[str, Dict[str, Tuple[int, str]]] = {}
+
+# --- Phase 2.4: Persistent Shell state per sessione (cwd + env) ---
+_PERSISTENT_SHELL_STATE: Dict[str, Dict[str, Any]] = {}
+
+
+def _file_snapshot(target: Path) -> Optional[Tuple[int, str]]:
+    try:
+        st = target.stat()
+        digest = hashlib.sha256(target.read_bytes()).hexdigest()
+        return (int(st.st_mtime_ns), digest)
+    except Exception:
+        return None
+
+
+def _record_file_snapshot(conv_id: str, target: Path) -> None:
+    if not conv_id:
+        return
+    snap = _file_snapshot(target)
+    if snap is not None:
+        _SESSION_FILE_SNAPSHOTS.setdefault(conv_id, {})[str(target.resolve())] = snap
+
+
+def _check_file_staleness(conv_id: str, target: Path) -> Optional[str]:
+    """Verifica che il file non sia cambiato esternamente dall'ultima read_file nella stessa sessione."""
+    if not conv_id or not target.exists():
+        return None
+    sess_map = _SESSION_FILE_SNAPSHOTS.get(conv_id) or {}
+    key = str(target.resolve())
+    prev = sess_map.get(key)
+    if prev is None:
+        return None
+    cur = _file_snapshot(target)
+    if cur is None:
+        return None
+    if cur[0] != prev[0] and cur[1] != prev[1]:
+        return (
+            f"ERROR: Il file `{target}` è stato modificato esternamente dopo l'ultima `read_file` "
+            f"(mtime/hash cambiati). Rileggilo con `read_file` prima di applicare modifiche per evitare sovrascritture."
+        )
+    return None
+
+
+def _normalize_tool_signature(name: str, args: Any) -> str:
+    """Normalizza argomenti (spazi, ordine chiavi, stringhe ridondanti) per rilevare near-duplicate."""
+    def _norm(v: Any) -> Any:
+        if isinstance(v, str):
+            return re.sub(r"\s+", " ", v).strip()
+        if isinstance(v, dict):
+            return {k: _norm(val) for k, val in sorted(v.items()) if val not in (None, "")}
+        if isinstance(v, list):
+            return [_norm(x) for x in v]
+        return v
+
+    return f"{name}:{json.dumps(_norm(args if isinstance(args, dict) else {}), sort_keys=True, ensure_ascii=False)}"
+
+
+def _detect_alternating_cycle(recent_sigs: List[str]) -> bool:
+    """Rileva cicli alternati A -> B -> A -> B sugli ultimi 4 tool call."""
+    if len(recent_sigs) < 4:
+        return False
+    a1, b1, a2, b2 = recent_sigs[-4:]
+    return a1 == a2 and b1 == b2 and a1 != b1
+
+
+def _drain_completed_bg_tasks() -> List[Dict[str, Any]]:
+    """Restituisce i background task terminati non ancora notificati al loop agente."""
+    completed: List[Dict[str, Any]] = []
+    for tid, entry in list(_BACKGROUND_TASKS.items()):
+        if entry.get("delivered"):
+            continue
+        info = _refresh_task_entry(entry)
+        if not info.get("running"):
+            entry["delivered"] = True
+            completed.append({
+                "task_id": tid,
+                "command": entry.get("command", ""),
+                "exit_code": info.get("exit_code"),
+                "tail": str(info.get("tail") or "")[-1200:],
+            })
+    return completed
 
 
 def get_host_shell_info() -> Dict[str, str]:
@@ -202,6 +286,9 @@ def _sandbox_allows_path(path: Path, access_level: str = "standard") -> bool:
 def _requires_human_approval(name: str, args: Dict[str, Any], skip_approval: bool = False, owner_id: str = "default") -> bool:
     if skip_approval:
         return False
+    # Sicurezza hardware fisica: avviare una stampa 3D reale (riscaldamento ugello/piatto) richiede sempre conferma esplicita.
+    if name == "cad_slice_or_print" and str((args or {}).get("action") or "").lower() == "upload_and_print":
+        return True
     if name in ALWAYS_APPROVAL_TOOLS:
         return True
     if name in FILE_MUTATION_TOOLS:
@@ -388,12 +475,13 @@ def _tool_list_dir(path: str = ".") -> str:
     return f"Directory: {target}\n" + ("\n".join(entries) if entries else "(empty)")
 
 
-def _tool_read_file(path: str, start_line: int = 1, end_line: int = 400) -> str:
+def _tool_read_file(path: str, start_line: int = 1, end_line: int = 400, conv_id: str = "") -> str:
     target = _resolve_path(path)
     if not target.exists():
         return f"ERROR: File not found: {target}"
     if not target.is_file():
         return f"ERROR: Not a regular file: {target}"
+    _record_file_snapshot(conv_id, target)
     start = max(1, int(start_line or 1))
     end = max(start, min(int(end_line or (start + 399)), start + 549))
     try:
@@ -468,24 +556,28 @@ def _tool_grep_search(pattern: str, path: str = ".", glob: str = "*", max_result
     return _truncate(f"Matches ({len(matches)}) in {root}:\n" + "\n".join(matches))
 
 
-def _tool_write_file(path: str, content: str, access_level: str = "standard") -> str:
+def _tool_write_file(path: str, content: str, access_level: str = "standard", conv_id: str = "") -> str:
     target = _resolve_path(path)
     if not _sandbox_allows_path(target, access_level):
         return f"ERROR: Refusing write to `{target}` outside the sandbox root ({DEFAULT_CWD})."
     if _is_protected_system_path(target, access_level):
         return f"ERROR: Refusing write to protected OS path `{target}` in standard mode."
+    stale_err = _check_file_staleness(conv_id, target)
+    if stale_err:
+        return stale_err
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         existed = target.exists()
         with open(target, "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
+        _record_file_snapshot(conv_id, target)
         action = "Overwrote" if existed else "Created"
         return f"{action} {target} ({len(content)} chars, {content.count(chr(10)) + 1} lines)."
     except Exception as exc:
         return f"ERROR: writing {target}: {exc}"
 
 
-def _tool_edit_file(path: str, target_text: str, replacement: str, access_level: str = "standard") -> str:
+def _tool_edit_file(path: str, target_text: str, replacement: str, access_level: str = "standard", conv_id: str = "") -> str:
     target = _resolve_path(path)
     if not _sandbox_allows_path(target, access_level):
         return f"ERROR: Refusing edit on `{target}` outside the sandbox root ({DEFAULT_CWD})."
@@ -493,6 +585,9 @@ def _tool_edit_file(path: str, target_text: str, replacement: str, access_level:
         return f"ERROR: Refusing edit on protected OS path `{target}` in standard mode."
     if not target.exists() or not target.is_file():
         return f"ERROR: File not found: {target}"
+    stale_err = _check_file_staleness(conv_id, target)
+    if stale_err:
+        return stale_err
     try:
         original = target.read_text(encoding="utf-8", errors="replace")
     except Exception as exc:
@@ -507,9 +602,62 @@ def _tool_edit_file(path: str, target_text: str, replacement: str, access_level:
     updated = original.replace(target_text, replacement, 1)
     try:
         target.write_text(updated, encoding="utf-8", newline="\n")
+        _record_file_snapshot(conv_id, target)
         return f"Updated {target} (1 replacement applied cleanly)."
     except Exception as exc:
         return f"ERROR saving {target}: {exc}"
+
+
+def _tool_apply_patch(edits: List[Dict[str, Any]], access_level: str = "standard", conv_id: str = "") -> str:
+    """Applica atomicamente più hunk multi-file: valida tutti in memoria prima di scrivere su disco."""
+    if not isinstance(edits, list) or not edits:
+        return "ERROR: `edits` deve essere una lista non vuota di {path, target, replacement}."
+    staged_buffers: Dict[Path, str] = {}
+    applied_counts: Dict[Path, int] = {}
+
+    for idx, item in enumerate(edits, 1):
+        if not isinstance(item, dict):
+            return f"ERROR: Edit #{idx} non valido."
+        raw_p = str(item.get("path") or "").strip()
+        tgt = str(item.get("target") or "")
+        rep = str(item.get("replacement") or "")
+        if not raw_p or not tgt:
+            return f"ERROR: Edit #{idx} richiede `path` e `target` non vuoti."
+        target_path = _resolve_path(raw_p)
+        if not _sandbox_allows_path(target_path, access_level):
+            return f"ERROR: Refusing patch on `{target_path}` outside sandbox root ({DEFAULT_CWD})."
+        if _is_protected_system_path(target_path, access_level):
+            return f"ERROR: Refusing patch on protected OS path `{target_path}`."
+        if not target_path.exists() or not target_path.is_file():
+            return f"ERROR: File not found for edit #{idx}: {target_path}"
+        if target_path not in staged_buffers:
+            stale_err = _check_file_staleness(conv_id, target_path)
+            if stale_err:
+                return stale_err
+            try:
+                staged_buffers[target_path] = target_path.read_text(encoding="utf-8", errors="replace")
+            except Exception as exc:
+                return f"ERROR reading {target_path}: {exc}"
+
+        buf = staged_buffers[target_path]
+        cnt = buf.count(tgt)
+        if cnt == 0:
+            return f"ERROR: Patch annullata atomicamente — edit #{idx} target non trovato in {target_path}."
+        if cnt > 1:
+            return f"ERROR: Patch annullata atomicamente — edit #{idx} target trovato {cnt} volte in {target_path} (serve contesto univoco)."
+        staged_buffers[target_path] = buf.replace(tgt, rep, 1)
+        applied_counts[target_path] = applied_counts.get(target_path, 0) + 1
+
+    # Commit fase: tutti gli hunk sono validi
+    written: List[str] = []
+    try:
+        for fpath, content in staged_buffers.items():
+            fpath.write_text(content, encoding="utf-8", newline="\n")
+            _record_file_snapshot(conv_id, fpath)
+            written.append(f"{fpath} ({applied_counts[fpath]} hunk)")
+    except Exception as exc:
+        return f"ERROR during atomic patch commit: {exc}"
+    return "Atomic patch applied cleanly to: " + ", ".join(written)
 
 
 def _tool_delete_path(path: str, access_level: str = "standard") -> str:
@@ -541,6 +689,8 @@ def _tool_run_command(
     timeout_sec: int = DEFAULT_CMD_TIMEOUT,
     access_level: str = "standard",
     background: bool = False,
+    persistent: bool = False,
+    conv_id: str = "",
 ) -> str:
     global _TASK_SEQ
     if not (command or "").strip():
@@ -548,7 +698,14 @@ def _tool_run_command(
     danger = _is_dangerous_command(command, access_level)
     if danger:
         return f"ERROR: {danger}"
-    work_dir = _resolve_path(cwd) if cwd else DEFAULT_CWD
+    shell_key = conv_id or "__default_shell__"
+    pers_state = _PERSISTENT_SHELL_STATE.setdefault(shell_key, {"cwd": str(DEFAULT_CWD), "env": {}})
+    if cwd:
+        work_dir = _resolve_path(cwd)
+    elif persistent and pers_state.get("cwd") and Path(str(pers_state["cwd"])).is_dir():
+        work_dir = Path(str(pers_state["cwd"]))
+    else:
+        work_dir = DEFAULT_CWD
     if access_level == "sandbox":
         # Sandbox: la shell resta agganciata alla root del progetto, ignorare cwd esterni.
         work_dir = DEFAULT_CWD
@@ -576,6 +733,7 @@ def _tool_run_command(
                 "started_at": datetime.now().isoformat(timespec="seconds"),
                 "log_path": log_path,
                 "log_handle": log_fh,
+                "delivered": False,
             }
             info = _refresh_task_entry(_BACKGROUND_TASKS[task_id])
             return json.dumps({
@@ -593,10 +751,29 @@ def _tool_run_command(
                 pass
             return f"ERROR launching background task: {exc}"
     try:
-        res = _run_shell_sync(command, work_dir, timeout_sec, stdout_limit=4500)
+        effective_cmd = command
+        cwd_marker = "__OMNI_CWD_MARKER__="
+        if persistent and access_level != "sandbox":
+            if IS_WINDOWS:
+                effective_cmd = f"{command}; Write-Output ('{cwd_marker}' + (Get-Location).Path)"
+            else:
+                effective_cmd = f"{command}; printf '\\n{cwd_marker}%s\\n' \"$PWD\""
+        res = _run_shell_sync(effective_cmd, work_dir, timeout_sec, stdout_limit=4500)
+        stdout_clean = res["stdout"]
+        if persistent and cwd_marker in stdout_clean:
+            out_lines = []
+            for ln in stdout_clean.splitlines():
+                if ln.startswith(cwd_marker):
+                    new_cwd = ln[len(cwd_marker):].strip()
+                    if new_cwd and Path(new_cwd).is_dir():
+                        pers_state["cwd"] = new_cwd
+                        work_dir = Path(new_cwd)
+                else:
+                    out_lines.append(ln)
+            stdout_clean = "\n".join(out_lines).strip()
         parts = [f"OS: {HOST_OS}", f"CWD: {work_dir}", f"Exit Code: {res['exit_code']}"]
-        if res["stdout"]:
-            parts.append(f"STDOUT:\n{res['stdout']}")
+        if stdout_clean:
+            parts.append(f"STDOUT:\n{stdout_clean}")
         if res["stderr"]:
             parts.append(f"STDERR:\n{res['stderr']}")
         return "\n".join(parts)
@@ -949,6 +1126,7 @@ def _tool_browser_inspect_sync(
     height: int = 760,
     wait_ms: int = 1200,
     save_screenshot: bool = True,
+    actions: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     raw = (target or "").strip().strip('"').strip("'")
     if not raw:
@@ -981,6 +1159,7 @@ def _tool_browser_inspect_sync(
     w = max(360, min(int(width or 1280), 1920))
     h = max(360, min(int(height or 760), 1440))
     delay = max(250, min(int(wait_ms or 1200), 8000))
+    actions_json = json.dumps(actions[:15] if isinstance(actions, list) else [], ensure_ascii=False)
 
     node_bin = shutil.which("node")
     cdp_result: Optional[Dict[str, Any]] = None
@@ -990,11 +1169,12 @@ def _tool_browser_inspect_sync(
             "const fs = require('fs');\n"
             "const bin = process.argv[1], targetUrl = process.argv[2], outPng = process.argv[3];\n"
             "const w = Number(process.argv[4]), h = Number(process.argv[5]), delay = Number(process.argv[6]), wantShot = process.argv[7] === '1';\n"
+            "let actions = []; try { actions = JSON.parse(process.argv[8] || '[]'); } catch {}\n"
             "const profileDir = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'omni_cdp_'));\n"
             "const proc = spawn(bin, ['--headless', '--disable-gpu', '--no-sandbox', '--remote-debugging-port=0', `--window-size=${w},${h}`, `--user-data-dir=${profileDir}`, 'about:blank'], { stdio: ['ignore', 'pipe', 'pipe'] });\n"
             "let wsEndpoint = null, done = false;\n"
             "const cleanup = (obj) => { if (done) return; done = true; try { proc.kill('SIGKILL'); } catch {} try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {} console.log(JSON.stringify(obj)); process.exit(0); };\n"
-            "const timer = setTimeout(() => cleanup({ ok: false, error: 'CDP timeout' }), Math.max(15000, delay + 10000));\n"
+            "const timer = setTimeout(() => cleanup({ ok: false, error: 'CDP timeout' }), Math.max(18000, delay + 14000));\n"
             "const onData = async (chunk) => {\n"
             "  const m = chunk.toString().match(/DevTools listening on (ws:\\/\\/[^\\s]+)/);\n"
             "  if (!m || wsEndpoint) return;\n"
@@ -1008,6 +1188,7 @@ def _tool_browser_inspect_sync(
             "    const pending = new Map();\n"
             "    const consoleErrors = [];\n"
             "    const exceptions = [];\n"
+            "    const actionsLog = [];\n"
             "    const send = (method, params = {}) => new Promise((res, rej) => {\n"
             "      const id = seq++; pending.set(id, { res, rej });\n"
             "      ws.send(JSON.stringify({ id, method, params }));\n"
@@ -1025,6 +1206,39 @@ def _tool_browser_inspect_sync(
             "      await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });\n"
             "      await send('Page.navigate', { url: targetUrl });\n"
             "      await new Promise(r => setTimeout(r, delay));\n"
+            "      for (const act of actions) {\n"
+            "        try {\n"
+            "          const t = String(act.type || '').toLowerCase();\n"
+            "          if (t === 'wait') {\n"
+            "            const ms = Math.max(50, Math.min(Number(act.ms || 400), 5000));\n"
+            "            await new Promise(r => setTimeout(r, ms));\n"
+            "            actionsLog.push({ type: 'wait', ms, ok: true });\n"
+            "          } else if (t === 'scroll') {\n"
+            "            const y = Number(act.y || 400);\n"
+            "            await send('Runtime.evaluate', { expression: `window.scrollBy(0, ${y}); true`, returnByValue: true });\n"
+            "            actionsLog.push({ type: 'scroll', y, ok: true });\n"
+            "          } else if (t === 'click') {\n"
+            "            const sel = JSON.stringify(act.selector || ''); const txt = JSON.stringify(act.text || '');\n"
+            "            const r = await send('Runtime.evaluate', { expression: `(() => { let el = ${sel} ? document.querySelector(${sel}) : null; if (!el && ${txt}) { const q = ${txt}.toLowerCase(); el = Array.from(document.querySelectorAll('button,a,[role=button],input,li,div,span')).find(n => (n.innerText || n.textContent || '').trim().toLowerCase().includes(q)); } if (!el) return { ok: false, error: 'not_found' }; el.scrollIntoView({block:'center'}); el.click(); return { ok: true, tag: el.tagName }; })()`, returnByValue: true });\n"
+            "            actionsLog.push({ type: 'click', selector: act.selector || '', text: act.text || '', ...(r?.result?.value || { ok: false }) });\n"
+            "            await new Promise(r2 => setTimeout(r2, 250));\n"
+            "          } else if (t === 'fill') {\n"
+            "            const sel = JSON.stringify(act.selector || ''); const val = JSON.stringify(act.text || '');\n"
+            "            const r = await send('Runtime.evaluate', { expression: `(() => { const el = document.querySelector(${sel}); if (!el) return { ok: false, error: 'not_found' }; el.focus(); el.value = ${val}; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return { ok: true }; })()`, returnByValue: true });\n"
+            "            actionsLog.push({ type: 'fill', selector: act.selector || '', ...(r?.result?.value || { ok: false }) });\n"
+            "          } else if (t === 'press') {\n"
+            "            const key = String(act.key || 'Enter');\n"
+            "            await send('Input.dispatchKeyEvent', { type: 'keyDown', key });\n"
+            "            await send('Input.dispatchKeyEvent', { type: 'keyUp', key });\n"
+            "            actionsLog.push({ type: 'press', key, ok: true });\n"
+            "            await new Promise(r2 => setTimeout(r2, 200));\n"
+            "          } else if (t === 'assert_text') {\n"
+            "            const expected = JSON.stringify(act.text || '');\n"
+            "            const r = await send('Runtime.evaluate', { expression: `(() => { const body = (document.body?.innerText || ''); const ok = body.toLowerCase().includes(${expected}.toLowerCase()); return { ok }; })()`, returnByValue: true });\n"
+            "            actionsLog.push({ type: 'assert_text', text: act.text || '', ok: Boolean(r?.result?.value?.ok) });\n"
+            "          }\n"
+            "        } catch (ae) { actionsLog.push({ type: act.type, ok: false, error: String(ae) }); }\n"
+            "      }\n"
             "      const evalRes = await send('Runtime.evaluate', { expression: '(() => ({ title: document.title || \"\", text: (document.body?.innerText || \"\").trim().slice(0, 1400), url: location.href }))()', returnByValue: true });\n"
             "      let shotSaved = false;\n"
             "      if (wantShot) {\n"
@@ -1033,7 +1247,7 @@ def _tool_browser_inspect_sync(
             "      }\n"
             "      clearTimeout(timer);\n"
             "      try { ws.close(); } catch {}\n"
-            "      cleanup({ ok: true, title: evalRes?.result?.value?.title || '', final_url: evalRes?.result?.value?.url || targetUrl, text_excerpt: evalRes?.result?.value?.text || '', console_errors: consoleErrors.slice(0, 12), exceptions: exceptions.slice(0, 12), screenshot_saved: shotSaved });\n"
+            "      cleanup({ ok: true, title: evalRes?.result?.value?.title || '', final_url: evalRes?.result?.value?.url || targetUrl, text_excerpt: evalRes?.result?.value?.text || '', console_errors: consoleErrors.slice(0, 12), exceptions: exceptions.slice(0, 12), actions_log: actionsLog, screenshot_saved: shotSaved });\n"
             "    };\n"
             "    ws.onerror = () => { clearTimeout(timer); cleanup({ ok: false, error: 'WS error' }); };\n"
             "  } catch (err) { clearTimeout(timer); cleanup({ ok: false, error: String(err) }); }\n"
@@ -1042,12 +1256,12 @@ def _tool_browser_inspect_sync(
         )
         try:
             proc_res = subprocess.run(
-                [node_bin, "-e", node_script, browser_bin, url, str(shot_file), str(w), str(h), str(delay), "1" if save_screenshot else "0"],
+                [node_bin, "-e", node_script, browser_bin, url, str(shot_file), str(w), str(h), str(delay), "1" if save_screenshot else "0", actions_json],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=22,
+                timeout=26,
             )
             last_line = (proc_res.stdout or "").strip().splitlines()[-1] if (proc_res.stdout or "").strip() else ""
             if last_line.startswith("{"):
@@ -1069,6 +1283,7 @@ def _tool_browser_inspect_sync(
                 "text_excerpt": "(Rendered via headless screenshot fallback)",
                 "console_errors": [],
                 "exceptions": [],
+                "actions_log": [],
                 "screenshot_saved": shot_file.exists(),
             }
         except Exception as exc:
@@ -1082,6 +1297,8 @@ def _tool_browser_inspect_sync(
         "exceptions": cdp_result.get("exceptions", []),
         "text_excerpt": _truncate(str(cdp_result.get("text_excerpt", "")), 1400),
     }
+    if cdp_result.get("actions_log"):
+        out["actions_log"] = cdp_result["actions_log"]
     if save_screenshot and shot_file.exists():
         out["screenshot_path"] = rel_shot
         out["screenshot_url"] = f"/api/workspace/raw/{rel_shot}"
@@ -1194,8 +1411,20 @@ async def execute_tool(
     allowed_domains: Optional[List[str]] = None,
     on_progress: Optional[Callable[[Dict[str, Any]], None]] = None,
     confirm_action: Optional[Callable[[Dict[str, Any], str], bool]] = None,
+    conv_id: str = "",
+    sandbox_mode: str = "workspace-write",
+    deliverables_out: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """Esegue in modo asincrono uno degli strumenti PC Agent e restituisce il risultato testuale."""
+    # Phase 2.3: Session sandbox policy (`read-only`, `workspace-write`, `full-access`)
+    sb_mode = (sandbox_mode or "workspace-write").strip().lower()
+    if sb_mode == "read-only" and name in FILE_MUTATION_TOOLS:
+        return (
+            f"ERROR: Modalità sandbox `read-only` attiva: `{name}` bloccato. "
+            "Passa a `workspace-write` o `full-access` nelle Impostazioni per modificare file."
+        )
+    effective_access = "full" if sb_mode == "full-access" else access_level
+
     # Lifecycle hook pre_tool (Plugin / Global hooks.json)
     hook_warnings: List[str] = []
     try:
@@ -1210,13 +1439,15 @@ async def execute_tool(
     res = await _execute_tool_inner(
         name=name,
         args=args,
-        access_level=access_level,
+        access_level=effective_access,
         agent_id=agent_id,
         owner_id=owner_id,
         domain=domain,
         allowed_domains=allowed_domains,
         on_progress=on_progress,
         confirm_action=confirm_action,
+        conv_id=conv_id,
+        deliverables_out=deliverables_out,
     )
 
     try:
@@ -1240,7 +1471,13 @@ async def _execute_tool_inner(
     allowed_domains: Optional[List[str]] = None,
     on_progress: Optional[Callable[[Dict[str, Any]], None]] = None,
     confirm_action: Optional[Callable[[Dict[str, Any], str], bool]] = None,
+    conv_id: str = "",
+    deliverables_out: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
+    if name == "get_omnilocal_guide":
+        from services import capabilities_guide
+        section = str(args.get("section") or "").strip().lower()
+        return capabilities_guide.load_omnilocal_guide(topic=section, max_chars=12000)
     if name == "read_skill":
         import extensions_engine
         sk_name = str(args.get("name", "")).strip()
@@ -1266,6 +1503,7 @@ async def _execute_tool_inner(
             str(args.get("path", "")),
             args.get("start_line", 1),
             args.get("end_line", 400),
+            conv_id,
         )
     if name == "grep_search":
         return await asyncio.to_thread(
@@ -1281,6 +1519,7 @@ async def _execute_tool_inner(
             str(args.get("path", "")),
             str(args.get("content", "")),
             access_level,
+            conv_id,
         )
     if name == "edit_file":
         return await asyncio.to_thread(
@@ -1289,6 +1528,14 @@ async def _execute_tool_inner(
             str(args.get("target", "")),
             str(args.get("replacement", "")),
             access_level,
+            conv_id,
+        )
+    if name == "apply_patch":
+        return await asyncio.to_thread(
+            _tool_apply_patch,
+            args.get("edits") if isinstance(args.get("edits"), list) else [],
+            access_level,
+            conv_id,
         )
     if name == "delete_path":
         return await asyncio.to_thread(
@@ -1304,7 +1551,125 @@ async def _execute_tool_inner(
             args.get("timeout_sec", DEFAULT_CMD_TIMEOUT),
             access_level,
             bool(args.get("background", False)),
+            bool(args.get("persistent", False)),
+            conv_id,
         )
+    if name == "get_goal":
+        if not conv_id:
+            return "Nessun obiettivo di sessione impostato (conv_id non attivo)."
+        g = await asyncio.to_thread(database.get_session_goal, conv_id)
+        return json.dumps(g, ensure_ascii=False, indent=2) if g else "Nessun obiettivo persistente impostato per questa chat. Usa `set_goal` o `/goal <obiettivo>`."
+    if name == "set_goal":
+        if not conv_id:
+            return "ERROR: Nessuna conversazione attiva per salvare l'obiettivo."
+        title = str(args.get("title") or "").strip()
+        if not title:
+            return "ERROR: `title` obbligatorio per set_goal."
+        g = await asyncio.to_thread(
+            database.upsert_session_goal,
+            conv_id,
+            title=title,
+            criteria=str(args.get("criteria") or ""),
+            status="active",
+        )
+        return json.dumps({"ok": True, "goal": g}, ensure_ascii=False, indent=2)
+    if name == "update_goal":
+        if not conv_id:
+            return "ERROR: Nessuna conversazione attiva per aggiornare l'obiettivo."
+        cur = await asyncio.to_thread(database.get_session_goal, conv_id)
+        if not cur:
+            return "ERROR: Nessun obiettivo attivo da aggiornare. Usa prima `set_goal`."
+        g = await asyncio.to_thread(
+            database.upsert_session_goal,
+            conv_id,
+            title=cur["title"],
+            criteria=cur.get("criteria") or "",
+            status=str(args.get("status") or cur.get("status") or "active"),
+            progress_note=str(args.get("progress_note") or cur.get("progress_note") or ""),
+        )
+        return json.dumps({"ok": True, "goal": g}, ensure_ascii=False, indent=2)
+    if name == "present_deliverable":
+        item = {
+            "path": str(args.get("path") or "").strip(),
+            "label": str(args.get("label") or Path(str(args.get("path") or "artifact")).name).strip(),
+            "kind": str(args.get("kind") or "file").strip(),
+            "summary": str(args.get("summary") or "").strip()[:240],
+        }
+        if deliverables_out is not None and item["path"]:
+            deliverables_out.append(item)
+        return f"Deliverable registrato: {item['label']} (`{item['path']}`)"
+    if name == "search_conversations":
+        rows = await asyncio.to_thread(
+            database.search_conversations_text,
+            str(args.get("query") or ""),
+            limit=int(args.get("limit") or 10),
+            exclude_conv_id=conv_id or None,
+        )
+        return json.dumps({"count": len(rows), "matches": rows}, ensure_ascii=False, indent=2)
+    if name == "read_conversation_excerpt":
+        ex = await asyncio.to_thread(
+            database.read_conversation_excerpt,
+            str(args.get("conversation_id") or ""),
+            offset=int(args.get("offset") or 0),
+            limit=int(args.get("limit") or 12),
+        )
+        if not ex:
+            return "ERROR: Conversazione non trovata."
+        return json.dumps(ex, ensure_ascii=False, indent=2)
+    if name == "lsp":
+        lsp_mod = pro_bridge.get_capability("lsp", "lsp_bridge")
+        if lsp_mod is None:
+            return "ERROR: Il tool `lsp` richiede OmniLocal Pro."
+        res = await asyncio.to_thread(
+            lsp_mod.handle_lsp_action,
+            str(args.get("action") or "diagnostics"),
+            str(args.get("path") or ""),
+            line=int(args.get("line") or 1),
+            symbol=str(args.get("symbol") or ""),
+            workspace_root=str(DEFAULT_CWD),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "run_code":
+        ptc_mod = pro_bridge.get_capability("ptc", "ptc_runtime")
+        if ptc_mod is None:
+            return "ERROR: Il tool `run_code` (PTC sandbox) richiede OmniLocal Pro."
+        res = await asyncio.to_thread(
+            ptc_mod.run_sandboxed_python,
+            str(args.get("code") or ""),
+            timeout_sec=int(args.get("timeout_sec") or 8),
+            workspace_root=str(DEFAULT_CWD),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name in ("schedule_create", "schedule_list", "schedule_toggle", "schedule_delete", "schedule_run_now"):
+        sched_mod = pro_bridge.get_capability("scheduler", "agent_scheduler")
+        if sched_mod is None:
+            return f"ERROR: Il tool `{name}` richiede OmniLocal Pro."
+        if name == "schedule_create" and conv_id and not args.get("target_conv_id"):
+            args = {**args, "target_conv_id": conv_id}
+        res = await sched_mod.handle_schedule_tool(name, args, owner_id=owner_id)
+        return res or f"ERROR: Azione scheduler non gestita: {name}"
+    if name == "uia_inspect_window":
+        pc_comp = pro_bridge.optional_import("pc_computer_agent")
+        if pc_comp is None or not hasattr(pc_comp, "uia_inspect_window"):
+            return "ERROR: `uia_inspect_window` richiede OmniLocal Pro su Windows."
+        res = await asyncio.to_thread(
+            pc_comp.uia_inspect_window,
+            window_title=str(args.get("window_title") or ""),
+            max_elements=int(args.get("max_elements") or 40),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name in ("cad_build_3d", "cad_check_step", "pcb_generate_kicad", "spice_run_sim", "cad_list_projects", "cad_fetch_datasheet", "cad_slice_or_print", "cad_render_preview", "cad_run_fea", "cad_blender_render"):
+        cad_mod = pro_bridge.get_capability("cad", "features.cad.service")
+        if cad_mod is None or not hasattr(cad_mod, "handle_cad_agent_tool"):
+            return f"ERROR: Tool `{name}` (3D CAD & Electronics) is available only in OmniLocal Pro."
+        out = await asyncio.to_thread(cad_mod.handle_cad_agent_tool, name, args)
+        return out or f"ERROR: Unhandled CAD action: {name}"
+    if name in ("research_search_papers", "research_fetch_paper_pdf"):
+        res_mod = pro_bridge.get_capability("cad", "features.research_tools")
+        if res_mod is None or not hasattr(res_mod, "handle_research_agent_tool"):
+            return f"ERROR: Tool `{name}` (Scientific Research Pack) is available only in OmniLocal Pro."
+        out = await asyncio.to_thread(res_mod.handle_research_agent_tool, name, args)
+        return out or f"ERROR: Unhandled research action: {name}"
     if name == "manage_task":
         return await asyncio.to_thread(
             _tool_manage_task,
@@ -1328,6 +1693,7 @@ async def _execute_tool_inner(
             args.get("height", 760),
             args.get("wait_ms", 1200),
             bool(args.get("save_screenshot", True)),
+            args.get("actions") if isinstance(args.get("actions"), list) else None,
         )
     if name == "ocr_image":
         return await asyncio.to_thread(_tool_ocr_image, str(args.get("path", "")))
@@ -1690,101 +2056,14 @@ async def run_subagent(
     return _truncate(f"[Sub-Agent '{role}' | tool usati: {used}]\n{sub_text or '(nessun output)'}", MAX_OUTPUT_CHARS // 2)
 
 
-def _compact_working_messages(msgs: List[Dict[str, Any]], max_total_chars: int = 18000) -> List[Dict[str, Any]]:
-    """Compattazione strutturata stile Antigravity: sintetizza in CHECKPOINT i turni vecchi invece di dimenticarli."""
-    def content_size(val: Any) -> int:
-        if isinstance(val, list):
-            return sum(len(str(p.get("text", ""))) if isinstance(p, dict) and p.get("type") == "text" else 1200 for p in val)
-        return len(str(val or ""))
-
-    def total_len(items: List[Dict[str, Any]]) -> int:
-        return sum(content_size(m.get("content")) + len(str(m.get("tool_calls") or "")) for m in items)
-
-    compacted = [dict(m) for m in msgs]
-    if total_len(compacted) <= max_total_chars:
-        return compacted
-
-    # Pass 1: tronca output tool vecchi mantenendo intatti gli ultimi 4 messaggi
-    cutoff = max(2, len(compacted) - 4)
-    for i in range(1, cutoff):
-        if compacted[i].get("role") == "tool":
-            raw = str(compacted[i].get("content") or "")
-            if len(raw) > 700:
-                compacted[i]["content"] = raw[:580] + "\n... [output precedente compattato]"
-
-    # Pass 2: se ancora oltre soglia, costruisce un CHECKPOINT PROGRESSO SESSIONE strutturato dei turni vecchi
-    # PRESERVANDO SEMPRE il messaggio utente originale (obiettivo del task) ed evitando tool-message orfani in coda.
-    if total_len(compacted) > max_total_chars and len(compacted) > 8:
-        preserve_tail = 6
-        tail_start = max(1, len(compacted) - preserve_tail)
-        # Non tagliare mai a metà tra assistant(tool_calls) e i suoi messaggi role="tool"
-        while tail_start > 1 and compacted[tail_start].get("role") == "tool":
-            tail_start -= 1
-        # Trova il messaggio utente originale del task (primo user o ultimo user prima del loop tool)
-        user_goal_msg: Optional[Dict[str, Any]] = None
-        for idx_u in range(tail_start - 1, 0, -1):
-            if compacted[idx_u].get("role") == "user":
-                raw_u = compacted[idx_u].get("content")
-                if isinstance(raw_u, str) and raw_u.strip():
-                    user_goal_msg = {
-                        "role": "user",
-                        "content": raw_u[:2400] + ("\n... [richiesta troncata]" if len(raw_u) > 2400 else ""),
-                    }
-                    break
-        middle = compacted[1:tail_start]
-        tail = compacted[tail_start:]
-        mutated_files: List[str] = []
-        read_files: List[str] = []
-        cmds_run: List[str] = []
-        errs_seen: List[str] = []
-        for m in middle:
-            if m.get("role") == "assistant" and isinstance(m.get("tool_calls"), list):
-                for tc in m["tool_calls"]:
-                    fn = (tc.get("function") or {}).get("name") or ""
-                    raw_args = (tc.get("function") or {}).get("arguments") or "{}"
-                    try:
-                        parsed_a = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
-                    except Exception:
-                        parsed_a = {}
-                    if fn in ("write_file", "edit_file", "delete_path", "program_factory_write_files") and parsed_a.get("path"):
-                        p_str = str(parsed_a["path"])
-                        if p_str not in mutated_files:
-                            mutated_files.append(p_str)
-                    elif fn in ("read_file", "program_factory_read_file") and parsed_a.get("path"):
-                        p_str = str(parsed_a["path"])
-                        if p_str not in read_files:
-                            read_files.append(p_str)
-                    elif fn == "run_command" and parsed_a.get("command"):
-                        cmds_run.append(str(parsed_a["command"])[:90])
-            elif m.get("role") == "tool":
-                c_txt = str(m.get("content") or "")
-                if c_txt.startswith("ERROR:"):
-                    errs_seen.append(c_txt[:140])
-        checkpoint_lines = ["[CHECKPOINT PROGRESSO SESSIONE (Contesto Compattato)]"]
-        if mutated_files:
-            checkpoint_lines.append("File modificati finora: " + ", ".join(mutated_files[-12:]))
-        if read_files:
-            checkpoint_lines.append("File già ispezionati: " + ", ".join(read_files[-10:]))
-        if cmds_run:
-            checkpoint_lines.append("Comandi già eseguiti: " + " | ".join(cmds_run[-6:]))
-        if errs_seen:
-            checkpoint_lines.append("Errori già incontrati: " + " | ".join(errs_seen[-4:]))
-        checkpoint_msg = {"role": "system", "content": "\n".join(checkpoint_lines)}
-        rebuilt = [compacted[0], checkpoint_msg]
-        if user_goal_msg is not None:
-            rebuilt.append(user_goal_msg)
-        rebuilt.extend(tail)
-        compacted = rebuilt
-
-    # Pass 3: ultima rete di sicurezza su output tool molto lunghi
-    if total_len(compacted) > max_total_chars:
-        for i in range(1, len(compacted)):
-            if compacted[i].get("role") == "tool":
-                raw = str(compacted[i].get("content") or "")
-                limit = 2200 if i >= len(compacted) - 2 else 400
-                if len(raw) > limit:
-                    compacted[i]["content"] = raw[:limit] + "\n... [compattato]"
-
+def _compact_working_messages(msgs: List[Dict[str, Any]], max_total_chars: int = 18000, context_window: int = 32768) -> List[Dict[str, Any]]:
+    """Compattazione strutturata a 3 livelli (delega a services.compaction_engine)."""
+    from services.compaction_engine import compact_working_messages_3level
+    compacted, _ = compact_working_messages_3level(
+        msgs,
+        context_window=context_window,
+        max_total_chars=max_total_chars,
+    )
     return compacted
 
 
@@ -1913,6 +2192,9 @@ async def stream_agent_chat(
     allowed_domains: Optional[List[str]] = None,
     local_only: bool = False,
     drain_user_injections: Optional[Callable[[], List[str]]] = None,
+    conv_id: str = "",
+    sandbox_mode: str = "workspace-write",
+    sampling_params: Optional[Dict[str, Any]] = None,
 ) -> AsyncGenerator[Dict[str, Any], None]:
     """
     Loop multi-step OpenAI `tools` in streaming contro LLM OpenAI-compatibile (llama-server, Strata, OpenRouter, custom API).
@@ -1959,8 +2241,10 @@ async def stream_agent_chat(
     accumulated_final_text = ""
     accumulated_reasoning = ""
     tool_trace: List[Dict[str, Any]] = []
+    deliverables_list: List[Dict[str, Any]] = []
     seen_calls: Dict[str, str] = {}
     seen_repeat_counts: Dict[str, int] = {}
+    recent_call_sigs: List[str] = []
     total_hard_duplicates = 0
     t_overall_start = time.perf_counter()
     ttft_s: Optional[float] = None
@@ -1972,6 +2256,11 @@ async def stream_agent_chat(
     consecutive_errors = 0
     consecutive_duplicates = 0
     error_halt_reason: Optional[str] = None
+
+    from services import llm_runtime as _llm_rt
+    eff_sampling = dict(sampling_params) if isinstance(sampling_params, dict) else {"temperature": temperature}
+    if "temperature" not in eff_sampling:
+        eff_sampling["temperature"] = temperature
 
     def _drain_live_notes() -> List[str]:
         if not drain_user_injections:
@@ -1988,6 +2277,16 @@ async def stream_agent_chat(
 
     async with httpx.AsyncClient(timeout=300.0) as client:
         for step in range(1, max_steps + 1):
+            # Phase 2.4: auto-delivery dei background job completati senza richiedere polling
+            finished_bg = _drain_completed_bg_tasks()
+            if finished_bg:
+                bg_lines = ["[BACKGROUND TASK COMPLETATI — consegnati automaticamente]:"]
+                for b in finished_bg:
+                    bg_lines.append(
+                        f"- `{b['task_id']}` (exit={b['exit_code']}): `{b['command'][:100]}`\nOutput finale:\n{b['tail'][:800]}"
+                    )
+                working_messages.append({"role": "system", "content": "\n".join(bg_lines)})
+
             step_text = ""
             tool_chunks: Dict[int, Dict[str, str]] = {}
             suppressed_xml_buffer = ""
@@ -1996,14 +2295,18 @@ async def stream_agent_chat(
             step_tool_chars = 0
             last_reported_tool_chars = 0
 
-            for attempt in range(2):
+            for attempt in range(3):
                 char_budget = base_char_budget if attempt == 0 else max(8500, base_char_budget // 2)
-                working_messages = _compact_working_messages(working_messages, max_total_chars=char_budget)
+                working_messages = _compact_working_messages(
+                    working_messages,
+                    max_total_chars=char_budget,
+                    context_window=context_window,
+                )
 
                 payload: Dict[str, Any] = {
                     "model": model_id,
                     "messages": working_messages,
-                    "temperature": temperature,
+                    **eff_sampling,
                     "max_tokens": max_tokens,
                     "stream": True,
                     "stream_options": {"include_usage": True},
@@ -2023,142 +2326,154 @@ async def stream_agent_chat(
                 t_step_start = time.perf_counter()
                 step_timings_tokens = 0
 
-                async with client.stream(
-                    "POST",
-                    completions_url,
-                    json=payload,
-                    headers=req_headers,
-                ) as resp:
-                    if resp.status_code != 200:
-                        err_body = await resp.aread()
-                        err_msg = err_body.decode(errors="ignore")
-                        has_multimodal = any(isinstance(m.get("content"), list) for m in working_messages)
-                        if attempt == 0 and "exceed_context_size_error" in err_msg:
-                            retry_after_compact = True
-                        elif attempt == 0 and resp.status_code in (400, 422) and has_multimodal:
-                            import vision_sidecar
-                            for m in working_messages:
-                                if isinstance(m.get("content"), list):
-                                    parts_txt = [str(p.get("text", "")) for p in m["content"] if isinstance(p, dict) and p.get("type") == "text"]
-                                    joined_txt = "\n".join(parts_txt).strip()
-                                    if "[ANALISI VISIVA IMMAGINE" not in joined_txt and vision_sidecar.is_vision_sidecar_available():
-                                        rel_matches = re.findall(r"\(salvata nel workspace:\s*`([^`]+)`\)", joined_txt)
-                                        vis_notes = []
-                                        for rm in rel_matches[:4]:
-                                            vd = await asyncio.to_thread(vision_sidecar.describe_image_sync, rm, joined_txt[:300])
-                                            if vd:
-                                                vis_notes.append(f"[ANALISI VISIVA IMMAGINE (Qwen3-VL) per `{rm}`]:\n{vd}")
-                                        if vis_notes:
-                                            joined_txt += "\n\n" + "\n\n".join(vis_notes)
-                                    m["content"] = (joined_txt + "\n[Nota: questo engine LLM è solo testo — usa l'ANALISI VISIVA IMMAGINE e l'OCR sopra o il tool `vision_describe`.]").strip()
-                            retry_after_compact = True
+                try:
+                    async with client.stream(
+                        "POST",
+                        completions_url,
+                        json=payload,
+                        headers=req_headers,
+                    ) as resp:
+                        if resp.status_code != 200:
+                            err_body = await resp.aread()
+                            err_msg = err_body.decode(errors="ignore")
+                            has_multimodal = any(isinstance(m.get("content"), list) for m in working_messages)
+                            if attempt == 0 and "exceed_context_size_error" in err_msg:
+                                retry_after_compact = True
+                            elif attempt == 0 and resp.status_code in (400, 422) and has_multimodal:
+                                import vision_sidecar
+                                for m in working_messages:
+                                    if isinstance(m.get("content"), list):
+                                        parts_txt = [str(p.get("text", "")) for p in m["content"] if isinstance(p, dict) and p.get("type") == "text"]
+                                        joined_txt = "\n".join(parts_txt).strip()
+                                        if "[ANALISI VISIVA IMMAGINE" not in joined_txt and vision_sidecar.is_vision_sidecar_available():
+                                            rel_matches = re.findall(r"\(salvata nel workspace:\s*`([^`]+)`\)", joined_txt)
+                                            vis_notes = []
+                                            for rm in rel_matches[:4]:
+                                                vd = await asyncio.to_thread(vision_sidecar.describe_image_sync, rm, joined_txt[:300])
+                                                if vd:
+                                                    vis_notes.append(f"[ANALISI VISIVA IMMAGINE (Qwen3-VL) per `{rm}`]:\n{vd}")
+                                            if vis_notes:
+                                                joined_txt += "\n\n" + "\n\n".join(vis_notes)
+                                        m["content"] = (joined_txt + "\n[Nota: questo engine LLM è solo testo — usa l'ANALISI VISIVA IMMAGINE e l'OCR sopra o il tool `vision_describe`.]").strip()
+                                retry_after_compact = True
+                            elif attempt < 2 and _llm_rt.is_transient_error(status_code=resp.status_code, body=err_msg):
+                                yield {"type": "status", "message": f"Server LLM occupato (HTTP {resp.status_code}), nuovo tentativo..."}
+                                await asyncio.sleep(0.9 * (2 ** attempt))
+                                retry_after_compact = True
+                            else:
+                                yield {"type": "content", "text": f"\n[Errore Agent LLM ({resp.status_code})]: {err_msg}"}
+                                accumulated_final_text += f"\n[Errore Agent LLM ({resp.status_code})]: {err_msg}"
+                                fatal_http_error = True
                         else:
-                            yield {"type": "content", "text": f"\n[Errore Agent LLM ({resp.status_code})]: {err_msg}"}
-                            accumulated_final_text += f"\n[Errore Agent LLM ({resp.status_code})]: {err_msg}"
-                            fatal_http_error = True
+                            async for line in resp.aiter_lines():
+                                if not line.startswith("data: "):
+                                    continue
+                                data_str = line[6:].strip()
+                                if data_str == "[DONE]":
+                                    break
+                                try:
+                                    chunk_json = json.loads(data_str)
+                                except json.JSONDecodeError:
+                                    continue
+
+                                timings = chunk_json.get("timings")
+                                if isinstance(timings, dict):
+                                    pn = int(timings.get("predicted_n") or 0)
+                                    if pn > 0:
+                                        step_timings_tokens = pn
+                                    if timings.get("prompt_n"):
+                                        last_prompt_tokens = int(timings["prompt_n"])
+                                    if timings.get("predicted_per_second"):
+                                        reported_tps_samples.append(float(timings["predicted_per_second"]))
+
+                                usage = chunk_json.get("usage")
+                                if isinstance(usage, dict):
+                                    if usage.get("completion_tokens") and step_timings_tokens == 0:
+                                        step_timings_tokens = int(usage["completion_tokens"])
+                                    if usage.get("prompt_tokens") and not last_prompt_tokens:
+                                        last_prompt_tokens = int(usage["prompt_tokens"])
+
+                                choices = chunk_json.get("choices") or []
+                                if not choices:
+                                    continue
+                                delta = choices[0].get("delta") or {}
+
+                                if delta.get("reasoning_content"):
+                                    if ttft_s is None:
+                                        ttft_s = round(time.perf_counter() - t_overall_start, 2)
+                                    r_chunk = delta["reasoning_content"]
+                                    accumulated_reasoning += r_chunk
+                                    yield {"type": "reasoning", "text": r_chunk}
+
+                                if delta.get("tool_calls"):
+                                    if ttft_s is None:
+                                        ttft_s = round(time.perf_counter() - t_overall_start, 2)
+                                    active_tc_name = ""
+                                    for tc in delta["tool_calls"]:
+                                        idx = int(tc.get("index", 0))
+                                        entry = tool_chunks.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                                        if tc.get("id"):
+                                            entry["id"] = tc["id"]
+                                        fn = tc.get("function") or {}
+                                        if fn.get("name"):
+                                            entry["name"] += fn["name"]
+                                        if fn.get("arguments"):
+                                            arg_part = fn["arguments"]
+                                            entry["arguments"] += arg_part
+                                            step_tool_chars += len(arg_part)
+                                        if entry["name"]:
+                                            active_tc_name = entry["name"]
+                                    if step_tool_chars - last_reported_tool_chars >= 260:
+                                        delta_c = step_tool_chars - last_reported_tool_chars
+                                        last_reported_tool_chars = step_tool_chars
+                                        yield {
+                                            "type": "tool_progress",
+                                            "name": active_tc_name or "tool",
+                                            "delta_chars": delta_c,
+                                            "total_chars": step_tool_chars,
+                                        }
+
+                                if delta.get("content"):
+                                    if ttft_s is None:
+                                        ttft_s = round(time.perf_counter() - t_overall_start, 2)
+                                    c_chunk = delta["content"]
+                                    step_text += c_chunk
+
+                                    combined = suppressed_xml_buffer + c_chunk
+                                    if inside_xml_tool:
+                                        suppressed_xml_buffer = combined
+                                        if "</tool_call>" in suppressed_xml_buffer:
+                                            after = suppressed_xml_buffer.split("</tool_call>", 1)[1]
+                                            suppressed_xml_buffer = ""
+                                            inside_xml_tool = False
+                                            if after:
+                                                accumulated_final_text += after
+                                                yield {"type": "content", "text": after}
+                                        continue
+
+                                    if "<tool_call" in combined:
+                                        before, rest = combined.split("<tool_call", 1)
+                                        if before:
+                                            accumulated_final_text += before
+                                            yield {"type": "content", "text": before}
+                                        suppressed_xml_buffer = "<tool_call" + rest
+                                        inside_xml_tool = True
+                                        continue
+
+                                    if combined.endswith("<") or any(combined.endswith("<tool_call"[:k]) for k in range(1, 10)):
+                                        suppressed_xml_buffer = combined
+                                        continue
+
+                                    suppressed_xml_buffer = ""
+                                    accumulated_final_text += combined
+                                    yield {"type": "content", "text": combined}
+                except Exception as stream_exc:
+                    if attempt < 2 and _llm_rt.is_transient_error(exc=stream_exc):
+                        yield {"type": "status", "message": "Riconnessione al server LLM in corso..."}
+                        await asyncio.sleep(0.9 * (2 ** attempt))
+                        retry_after_compact = True
                     else:
-                        async for line in resp.aiter_lines():
-                            if not line.startswith("data: "):
-                                continue
-                            data_str = line[6:].strip()
-                            if data_str == "[DONE]":
-                                break
-                            try:
-                                chunk_json = json.loads(data_str)
-                            except json.JSONDecodeError:
-                                continue
-
-                            timings = chunk_json.get("timings")
-                            if isinstance(timings, dict):
-                                pn = int(timings.get("predicted_n") or 0)
-                                if pn > 0:
-                                    step_timings_tokens = pn
-                                if timings.get("prompt_n"):
-                                    last_prompt_tokens = int(timings["prompt_n"])
-                                if timings.get("predicted_per_second"):
-                                    reported_tps_samples.append(float(timings["predicted_per_second"]))
-
-                            usage = chunk_json.get("usage")
-                            if isinstance(usage, dict):
-                                if usage.get("completion_tokens") and step_timings_tokens == 0:
-                                    step_timings_tokens = int(usage["completion_tokens"])
-                                if usage.get("prompt_tokens") and not last_prompt_tokens:
-                                    last_prompt_tokens = int(usage["prompt_tokens"])
-
-                            choices = chunk_json.get("choices") or []
-                            if not choices:
-                                continue
-                            delta = choices[0].get("delta") or {}
-
-                            if delta.get("reasoning_content"):
-                                if ttft_s is None:
-                                    ttft_s = round(time.perf_counter() - t_overall_start, 2)
-                                r_chunk = delta["reasoning_content"]
-                                accumulated_reasoning += r_chunk
-                                yield {"type": "reasoning", "text": r_chunk}
-
-                            if delta.get("tool_calls"):
-                                if ttft_s is None:
-                                    ttft_s = round(time.perf_counter() - t_overall_start, 2)
-                                active_tc_name = ""
-                                for tc in delta["tool_calls"]:
-                                    idx = int(tc.get("index", 0))
-                                    entry = tool_chunks.setdefault(idx, {"id": "", "name": "", "arguments": ""})
-                                    if tc.get("id"):
-                                        entry["id"] = tc["id"]
-                                    fn = tc.get("function") or {}
-                                    if fn.get("name"):
-                                        entry["name"] += fn["name"]
-                                    if fn.get("arguments"):
-                                        arg_part = fn["arguments"]
-                                        entry["arguments"] += arg_part
-                                        step_tool_chars += len(arg_part)
-                                    if entry["name"]:
-                                        active_tc_name = entry["name"]
-                                if step_tool_chars - last_reported_tool_chars >= 260:
-                                    delta_c = step_tool_chars - last_reported_tool_chars
-                                    last_reported_tool_chars = step_tool_chars
-                                    yield {
-                                        "type": "tool_progress",
-                                        "name": active_tc_name or "tool",
-                                        "delta_chars": delta_c,
-                                        "total_chars": step_tool_chars,
-                                    }
-
-                            if delta.get("content"):
-                                if ttft_s is None:
-                                    ttft_s = round(time.perf_counter() - t_overall_start, 2)
-                                c_chunk = delta["content"]
-                                step_text += c_chunk
-
-                                combined = suppressed_xml_buffer + c_chunk
-                                if inside_xml_tool:
-                                    suppressed_xml_buffer = combined
-                                    if "</tool_call>" in suppressed_xml_buffer:
-                                        after = suppressed_xml_buffer.split("</tool_call>", 1)[1]
-                                        suppressed_xml_buffer = ""
-                                        inside_xml_tool = False
-                                        if after:
-                                            accumulated_final_text += after
-                                            yield {"type": "content", "text": after}
-                                    continue
-
-                                if "<tool_call" in combined:
-                                    before, rest = combined.split("<tool_call", 1)
-                                    if before:
-                                        accumulated_final_text += before
-                                        yield {"type": "content", "text": before}
-                                    suppressed_xml_buffer = "<tool_call" + rest
-                                    inside_xml_tool = True
-                                    continue
-
-                                if combined.endswith("<") or any(combined.endswith("<tool_call"[:k]) for k in range(1, 10)):
-                                    suppressed_xml_buffer = combined
-                                    continue
-
-                                suppressed_xml_buffer = ""
-                                accumulated_final_text += combined
-                                yield {"type": "content", "text": combined}
+                        raise
 
                 if not retry_after_compact:
                     step_elapsed = max(0.05, time.perf_counter() - t_step_start)
@@ -2349,8 +2664,43 @@ async def stream_agent_chat(
                             f"`{tc_item['name']}` (o l'approvazione è scaduta). Non ripetere la stessa chiamata: "
                             f"spiega all'utente cosa serviva e attendi sue istruzioni."
                         ), 1
-                sig = f"{tc_item['name']}:{json.dumps(tc_item.get('arguments') or {}, sort_keys=True, ensure_ascii=False)}"
-                if sig in seen_calls and tc_item["name"] not in ("write_file", "edit_file", "delete_path", "program_factory_write_files"):
+                sig = _normalize_tool_signature(tc_item["name"], tc_item.get("arguments") or {})
+                recent_call_sigs.append(sig)
+                if len(recent_call_sigs) > 12:
+                    del recent_call_sigs[:-12]
+                non_dedup_tools = (
+                    "write_file",
+                    "edit_file",
+                    "apply_patch",
+                    "delete_path",
+                    "program_factory_write_files",
+                    "run_command",
+                    "cad_build_3d",
+                    "pcb_generate_kicad",
+                    "cad_slice_or_print",
+                )
+                is_mcp_call = tc_item["name"] == "mcp_call_tool" or str(tc_item["name"]).startswith("mcp__")
+                inner_mcp_name = str((tc_item.get("arguments") or {}).get("tool_name") or tc_item["name"]).lower()
+                is_mutating_call = (
+                    tc_item["name"] in non_dedup_tools
+                    or (
+                        is_mcp_call
+                        and any(k in inner_mcp_name for k in ("run_script", "import", "update", "export", "create", "delete", "write", "set", "capture", "screenshot"))
+                    )
+                )
+                if is_mutating_call:
+                    # Una mutazione cambia lo stato reale (es. Fusion 360 / filesystem): invalida la cache
+                    # di lettura cosi' le verifiche post-modifica (`fusion_get_document_info`, `fusion_status`)
+                    # restituiscono sempre dati freschi.
+                    seen_calls.clear()
+                    seen_repeat_counts.clear()
+                if _detect_alternating_cycle(recent_call_sigs) and not is_mutating_call:
+                    cached_preview = _truncate(seen_calls.get(sig, ""), 1400)
+                    return tc_item, (
+                        f"[TOOL GIA ESEGUITO]: Rilevato ciclo alternato (A->B->A->B) con `{tc_item['name']}`. "
+                        f"Smetti di alternare letture/ricerche identiche: usa i dati già raccolti o passa all'azione/risposta.\n{cached_preview}"
+                    ), 1
+                if sig in seen_calls and not is_mutating_call:
                     rep = seen_repeat_counts.get(sig, 0) + 1
                     seen_repeat_counts[sig] = rep
                     if rep == 1:
@@ -2362,7 +2712,7 @@ async def stream_agent_chat(
                             f"usa subito questi dati per procedere o passare alla modifica]:\n{cached_preview}"
                         ), 1
                     return tc_item, (
-                        f"[TOOL GIA ESEGUITO]: Hai già chiamato `{tc_item['name']}` con gli stessi argomenti {rep + 1} volte. "
+                        f"[TOOL GIA ESEGUITO]: Hai già chiamato `{tc_item['name']}` con argomenti equivalenti {rep + 1} volte. "
                         f"VIETATO ripeterlo: cambia approccio, modifica i file o rispondi ora all'utente."
                     ), 1
                 if tc_item["name"] == "delegate_subagent" and allow_subagents:
@@ -2389,6 +2739,9 @@ async def stream_agent_chat(
                         allowed_domains=allowed_domains,
                         on_progress=_progress_cb,
                         confirm_action=_confirm_computer_action,
+                        conv_id=conv_id,
+                        sandbox_mode=sandbox_mode,
+                        deliverables_out=deliverables_list,
                     )
                 seen_calls[sig] = res_txt
                 ms = int((time.perf_counter() - t0) * 1000)
@@ -2426,8 +2779,17 @@ async def stream_agent_chat(
                     step_all_dups = False
                 if not ok:
                     step_had_error = True
-                if ok and tc["name"] in ("write_file", "edit_file", "delete_path"):
+                if ok and tc["name"] in ("write_file", "edit_file", "apply_patch", "delete_path", "program_factory_write_files", "run_command"):
                     any_mutated = True
+                if ok and tc["name"] in ("write_file", "edit_file", "apply_patch", "program_factory_write_files"):
+                    p_arg = str((tc.get("arguments") or {}).get("path") or "")
+                    if p_arg and not any(d.get("path") == p_arg for d in deliverables_list):
+                        deliverables_list.append({
+                            "path": p_arg,
+                            "label": Path(p_arg).name,
+                            "kind": "file",
+                            "summary": f"Modificato tramite `{tc['name']}`",
+                        })
                 preview = _truncate(result_text, 2500)
                 mcp_app_meta = None
                 try:
@@ -2481,6 +2843,60 @@ async def stream_agent_chat(
                     "tool_call_id": tc["id"],
                     "content": result_text,
                 })
+
+                # Vision-in-the-Loop (3D CAD 4-view / Blender Studio Render / Fusion 360 Viewport):
+                # Inietta l'immagine PNG renderizzata direttamente nel contesto multimodale così il modello
+                # ispeziona visivamente la geometria creata prima di concludere o correggerla.
+                _inner_t = str((tc.get("arguments") or {}).get("tool_name") or tc["name"]).lower()
+                if ok and any(k in _inner_t for k in ("cad_render_preview", "cad_blender_render", "fusion_capture_viewport")):
+                    try:
+                        _parsed_v = json.loads(result_text) if result_text.strip().startswith("{") else None
+                        if isinstance(_parsed_v, dict):
+                            _img_rel = str(_parsed_v.get("preview_path") or _parsed_v.get("render_path") or _parsed_v.get("output_path") or "").strip()
+                            if _img_rel:
+                                _img_p = Path(_img_rel)
+                                if not _img_p.is_absolute():
+                                    _img_p = (DEFAULT_CWD / _img_rel).resolve()
+                                if _img_p.is_file() and _img_p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                                    if not any(d.get("path") == _img_rel for d in deliverables_list):
+                                        deliverables_list.append({
+                                            "path": _img_rel,
+                                            "label": _img_p.name,
+                                            "kind": "image",
+                                            "summary": f"Visual preview ({tc['name']})",
+                                        })
+                                    _b64_img = ""
+                                    try:
+                                        import base64 as _b64, io as _io
+                                        from PIL import Image as _PILImage
+                                        with _PILImage.open(_img_p) as _im:
+                                            _im = _im.convert("RGB")
+                                            _im.thumbnail((1024, 1024))
+                                            _buf = _io.BytesIO()
+                                            _im.save(_buf, format="JPEG", quality=84, optimize=True)
+                                            _b64_img = _b64.b64encode(_buf.getvalue()).decode("ascii")
+                                    except Exception:
+                                        _b64_img = ""
+                                    if _b64_img:
+                                        working_messages.append({
+                                            "role": "user",
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": (
+                                                        f"[VISUAL VERIFICATION — {_img_p.name}] Inspect this rendered 3D view carefully: "
+                                                        "check proportions, hole alignment, wall thickness, orientation, and cutouts. "
+                                                        "Fix any visible defect before finalizing."
+                                                    ),
+                                                },
+                                                {
+                                                    "type": "image_url",
+                                                    "image_url": {"url": f"data:image/jpeg;base64,{_b64_img}"},
+                                                },
+                                            ],
+                                        })
+                    except Exception:
+                        pass
 
             if any_mutated:
                 # Dopo una modifica ai file, permetti al modello di rieseguire read_file / audit / browser_inspect
@@ -2573,11 +2989,15 @@ async def stream_agent_chat(
     else:
         avg_tps = round(total_completion_tokens / max(0.1, total_llm_gen_s), 1)
 
+    if deliverables_list:
+        yield {"type": "deliverables", "items": deliverables_list}
+
     yield {
         "type": "agent_done",
         "full_text": accumulated_final_text.strip(),
         "full_reasoning": accumulated_reasoning.strip(),
         "tool_events": tool_trace,
+        "deliverables": deliverables_list,
         "hit_max_steps": hit_max_steps,
         "stopped_on_error": bool(error_halt_reason),
         "error_halt_reason": error_halt_reason,

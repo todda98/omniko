@@ -36,6 +36,7 @@ import { PantryView } from './views/PantryView';
 import { HealthView } from './views/HealthView';
 import { DashboardView } from './views/DashboardView';
 import { ProgramsView } from './views/ProgramsView';
+import { CadStudioView } from './views/CadStudioView';
 import { ProFeatureGate } from './components/ProFeatureGate';
 import { useI18n } from './lib/i18n';
 
@@ -43,7 +44,15 @@ export { DEFAULT_SLASH_COMMANDS };
 
 export default function App() {
   const { lang } = useI18n();
-  const [activeTab, setActiveTab] = useState<AppTab>('chat');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    try {
+      const saved = localStorage.getItem('omnilocal_last_tab');
+      if (saved && ['chat', 'apps', 'hub', 'media', 'cad', 'projects', 'agents', 'pantry', 'health', 'dashboard', 'programs', 'settings'].includes(saved)) {
+        return saved as AppTab;
+      }
+    } catch {}
+    return 'chat';
+  });
   const [navNotice, setNavNotice] = useState('');
   const [modelSheetOpen, setModelSheetOpen] = useState(false);
   const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
@@ -774,7 +783,28 @@ export default function App() {
   }, [conversations]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem('omnilocal_last_tab', activeTab);
+    } catch {}
+  }, [activeTab]);
+
+  const autoResumedConvRef = useRef(false);
+  useEffect(() => {
+    if (isDetached || autoResumedConvRef.current || activeConvId || conversations.length === 0) return;
+    autoResumedConvRef.current = true;
+    try {
+      const lastId = localStorage.getItem('omnilocal_last_conv_id');
+      if (lastId && conversations.some(c => c.id === lastId)) {
+        void loadConversation(lastId);
+      }
+    } catch {}
+  }, [isDetached, activeConvId, conversations, loadConversation]);
+
+  useEffect(() => {
     if (!activeConvId) return;
+    try {
+      localStorage.setItem('omnilocal_last_conv_id', activeConvId);
+    } catch {}
     const conv = conversations.find(c => c.id === activeConvId);
     const ts = conv?.updated_at || new Date().toISOString();
     setConvReadMap(prev => {
@@ -1122,6 +1152,8 @@ export default function App() {
             onRegenerate={handleRegenerate}
             onEditMessage={handleEditMessage}
             onDeleteMessage={handleDeleteMessage}
+            onFeedbackMessage={chatState.handleFeedbackMessage}
+            onForkMessage={chatState.handleForkFromMessage}
             onExportChat={handleExportChat}
             routePreview={chatState.routePreview}
             pendingRouteConfirm={chatState.pendingRouteConfirm}
@@ -1161,6 +1193,14 @@ export default function App() {
               onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
               onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
             />
+          )
+        )}
+
+        {activeTab === 'cad' && (
+          status?.pro && !status.pro.modules?.cad ? (
+            <ProFeatureGate feature="cad" onBackToChat={() => navigateToTab('chat')} />
+          ) : (
+            <CadStudioView getApi={getApi} />
           )
         )}
 

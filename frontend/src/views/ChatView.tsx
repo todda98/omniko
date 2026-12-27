@@ -93,6 +93,8 @@ interface ChatViewProps {
   onRegenerate: () => void;
   onEditMessage: (msg: Message) => void;
   onDeleteMessage: (msg: Message) => void;
+  onFeedbackMessage?: (msgId: string, rating: 'up' | 'down' | 'none') => void;
+  onForkMessage?: (msgId: string) => void;
   onExportChat: () => void;
   routePreview?: ChatRouteDecision | null;
   pendingRouteConfirm?: { decision: ChatRouteDecision } | null;
@@ -168,6 +170,8 @@ export function ChatView(props: ChatViewProps) {
     onRegenerate,
     onEditMessage,
     onDeleteMessage,
+    onFeedbackMessage,
+    onForkMessage,
     onExportChat,
     routePreview,
     pendingRouteConfirm,
@@ -184,6 +188,14 @@ export function ChatView(props: ChatViewProps) {
   const [homeCfg, setHomeCfg] = useState<HomeAppearanceConfig>(() => getHomeAppearance());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState(40);
+
+  useEffect(() => {
+    setVisibleLimit(40);
+  }, [activeConvId]);
+
+  const hiddenCount = Math.max(0, messages.length - visibleLimit);
+  const visibleMessages = hiddenCount > 0 ? messages.slice(hiddenCount) : messages;
 
   // --- Scroll intelligente: segue il fondo solo se l'utente è già in fondo ---
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -290,7 +302,8 @@ export function ChatView(props: ChatViewProps) {
         getApi={getApi}
         isStreaming={isStreaming}
         hasLoopInChat={messages.some(m =>
-          m.content.includes('/loop') || m.content.includes('Loop Supervisionato') || m.content.includes('Cord.md'),
+          (m.role === 'user' && /^\s*\/loop\b/i.test(m.content)) ||
+          (m.role === 'assistant' && m.content.includes('### Loop Supervisionato avviato')),
         )}
       />
 
@@ -359,7 +372,19 @@ export function ChatView(props: ChatViewProps) {
           </div>
         )}
 
-        {messages.map((msg, idx) => (
+        {hiddenCount > 0 && (
+          <div className="max-w-3xl mx-auto w-full flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit(prev => prev + 40)}
+              className="px-4 py-1.5 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] shadow-2xs text-xs font-medium text-zinc-700 cursor-pointer transition-colors"
+            >
+              Carica messaggi precedenti ({hiddenCount} nascosti)
+            </button>
+          </div>
+        )}
+
+        {visibleMessages.map((msg, idx) => (
           <MessageBubble
             key={msg.id}
             msg={msg}
@@ -374,10 +399,12 @@ export function ChatView(props: ChatViewProps) {
             onSpeakText={onSpeakText}
             getApi={getApi}
             onPreviewPath={openPreview}
-            canRegenerate={msg.role === 'assistant' && idx === messages.length - 1 && !isStreaming}
+            canRegenerate={msg.role === 'assistant' && idx === visibleMessages.length - 1 && !isStreaming}
             onRegenerate={onRegenerate}
             onEdit={msg.role === 'user' ? () => onEditMessage(msg) : undefined}
             onDelete={() => onDeleteMessage(msg)}
+            onFeedback={msg.role === 'assistant' ? onFeedbackMessage : undefined}
+            onFork={onForkMessage}
           />
         ))}
 
