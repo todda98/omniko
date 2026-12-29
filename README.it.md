@@ -36,11 +36,11 @@ Demo registrate su un'installazione pulita con dati di esempio (provider compati
 
 ![Agenti e App Factory: elenco agenti, programmi e creazione di un nuovo programma](docs/media/agenti-app-factory.gif)
 
-| Home (tema scuro) | Home (tema chiaro) | API e provider |
+| Onboarding a 6 passaggi | Home & Chat (Dark Forest) | App Personal Trainer (`@coach`) |
 |---|---|---|
-| ![Home con tema scuro](docs/screenshots/01-home-dark-ocean.png) | ![Home con tema chiaro](docs/screenshots/02-home-light-forest.png) | ![Impostazioni API e provider](docs/screenshots/03-settings-providers.png) |
-| **Plugin e skill** | **Agenti** | **Programmi e App Factory** |
-| ![Impostazioni plugin e skill](docs/screenshots/04-plugins-skills.png) | ![Agenti di dominio](docs/screenshots/05-agents-studio.png) | ![Programmi e App Factory](docs/screenshots/06-programs-app-factory.png) |
+| ![Guida rapida a 6 passaggi](docs/screenshots/01-onboarding-guide.png) | ![Home e chat tema scuro](docs/screenshots/02-home-chat.png) | ![App Personal Trainer integrata](docs/screenshots/03-personal-trainer.png) |
+| **API e provider** | **Agenti** | **Programmi e App Factory** |
+| ![Impostazioni API e provider](docs/screenshots/03-settings-providers.png) | ![Agenti di dominio](docs/screenshots/05-agents-studio.png) | ![Programmi e App Factory](docs/screenshots/06-programs-app-factory.png) |
 
 ## Avvio rapido (Open-Source Core)
 

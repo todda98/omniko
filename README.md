@@ -39,11 +39,11 @@ Recorded on a clean install with sample data (mock OpenAI-compatible provider, n
 
 ![Agents and App Factory](docs/media/agenti-app-factory.gif)
 
-| Home (Dark) | Home (Light) | API & Providers |
+| 6-Step Onboarding | Home & Chat (Dark Forest) | Built-in Personal Trainer (`@coach`) |
 |---|---|---|
-| ![Home dark theme](docs/screenshots/01-home-dark-ocean.png) | ![Home light theme](docs/screenshots/02-home-light-forest.png) | ![Settings API and providers](docs/screenshots/03-settings-providers.png) |
-| **Plugins & Skills** | **Agents** | **Programs & App Factory** |
-| ![Settings plugins and skills](docs/screenshots/04-plugins-skills.png) | ![Domain agents](docs/screenshots/05-agents-studio.png) | ![Programs and App Factory](docs/screenshots/06-programs-app-factory.png) |
+| ![6-step Quick Start Guide](docs/screenshots/01-onboarding-guide.png) | ![Home and chat dark theme](docs/screenshots/02-home-chat.png) | ![Built-in Personal Trainer app](docs/screenshots/03-personal-trainer.png) |
+| **API & Providers** | **Agents** | **Programs & App Factory** |
+| ![Settings API and providers](docs/screenshots/03-settings-providers.png) | ![Domain agents](docs/screenshots/05-agents-studio.png) | ![Programs and App Factory](docs/screenshots/06-programs-app-factory.png) |
 
 ## Run Open-Source Core from Source
 
