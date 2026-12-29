@@ -1204,6 +1204,7 @@ export default function App() {
               autoOpenWebApp={autoOpenWebApp}
               onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
               onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
+              onOpenPersonalTrainer={() => setShowPersonalTrainer(true)}
             />
           )
         )}

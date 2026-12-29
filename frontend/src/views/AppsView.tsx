@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Receipt, Settings, ShieldAlert, ShoppingBag, Sparkles, XCircle } from 'lucide-react';
+import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Receipt, Settings, ShieldAlert, Sparkles, XCircle } from 'lucide-react';
 import type { AppTab, McpAppMeta } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
@@ -16,13 +16,14 @@ interface Props {
   autoOpenWebApp?: any;
   onAutoOpenWebAppConsumed?: () => void;
   onEditWithJarvis?: (program: any) => void;
+  onOpenPersonalTrainer?: () => void;
 }
 
 /**
  * Vista "App" (OL-15): raccoglie Dashboard, Spese (app web integrata),
  * Dispensa, Programmi e gli accessi rapidi a Modelli e Impostazioni.
  */
-export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsumed, autoOpenWebApp, onAutoOpenWebAppConsumed, onEditWithJarvis }: Props) {
+export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsumed, autoOpenWebApp, onAutoOpenWebAppConsumed, onEditWithJarvis, onOpenPersonalTrainer }: Props) {
   const { t, L } = useI18n();
   const [programs, setPrograms] = useState<any[]>([]);
   const [mcpApps, setMcpApps] = useState<McpAppMeta[]>([]);
@@ -173,18 +174,11 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
       },
     },
     {
-      id: 'vinted-radar',
-      title: 'Vinted Radar',
-      desc: L('Dashboard Vinted Bot: feed live, affari e watchlist — il server si avvia da solo', 'Vinted Bot dashboard: live feed, deals and watchlist — server auto-starts'),
-      Icon: ShoppingBag,
-      onClick: () => {
-        setNotice('');
-        setActiveWebApp({
-          id: 'builtin-vinted-radar',
-          name: 'Vinted Radar',
-          target_url: '/vinted/',
-        });
-      },
+      id: 'personal-trainer',
+      title: L('Personal Trainer', 'Personal Trainer'),
+      desc: L('Schede allenamento locali (Push / Pull / Legs) con pulsante Ask @coach', 'Local workout tracker (Push / Pull / Legs) with Ask @coach button'),
+      Icon: Dumbbell,
+      onClick: () => onOpenPersonalTrainer?.(),
     },
     {
       id: 'expense-tracker',
