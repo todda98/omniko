@@ -122,7 +122,11 @@ def main() -> None:
         print(f"Avvio OmniLocal AI HTTP su http://{args.host}:{args.port} ...")
 
     import uvicorn
-    uvicorn.run("main:app", **kwargs)
+    if getattr(sys, "frozen", False):
+        import main as _app_main
+        uvicorn.run(_app_main.app, **kwargs)
+    else:
+        uvicorn.run("main:app", **kwargs)
 
 
 if __name__ == "__main__":
