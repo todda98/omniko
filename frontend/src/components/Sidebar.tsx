@@ -5,6 +5,7 @@ import {
   Box,
   Boxes,
   ChevronDown,
+  Dumbbell,
   Edit2,
   FolderGit2,
   HeartPulse,
@@ -68,6 +69,7 @@ interface SidebarProps {
   onOpenSettingsModal?: () => void;
   onManagePersona?: (personaId: string) => void;
   onOpenExpenseTracker?: () => void;
+  onOpenPersonalTrainer?: () => void;
   onOpenWebApp?: (prog: any) => void;
   onNavigationWarning?: (message: string) => void;
   onOpenSearch?: () => void;
@@ -123,6 +125,7 @@ export function Sidebar({
   onOpenSettingsModal,
   onManagePersona,
   onOpenExpenseTracker,
+  onOpenPersonalTrainer,
   onOpenWebApp,
   onNavigationWarning,
   onOpenSearch,
@@ -427,6 +430,16 @@ export function Sidebar({
                 </button>
                 <button type="button" className={subItemCls} onClick={() => { setActiveTab('health'); setSidebarOpen(false); }}>
                   <HeartPulse className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navHealth')}
+                </button>
+                <button
+                  type="button"
+                  className={subItemCls}
+                  onClick={() => {
+                    onOpenPersonalTrainer?.();
+                    setSidebarOpen(false);
+                  }}
+                >
+                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Personal Trainer', 'Personal Trainer')}
                 </button>
                 <button
                   type="button"

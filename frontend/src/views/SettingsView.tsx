@@ -114,6 +114,7 @@ interface SettingsViewProps {
   onAutoDetectServer: (manualTarget?: string) => void;
   onLoadModelToGpu: (modelId: string, modelPath?: string) => void;
   onOpenModelHub?: () => void;
+  onOpenOnboarding?: () => void;
   imageModels: ImageModel[];
   selectedImageModel: string;
   setSelectedImageModel: (id: string) => void;
@@ -224,6 +225,7 @@ export function SettingsView(props: SettingsViewProps) {
     onAutoDetectServer,
     onLoadModelToGpu,
     onOpenModelHub,
+    onOpenOnboarding,
     imageModels,
     selectedImageModel,
     setSelectedImageModel,
@@ -1613,6 +1615,29 @@ export function SettingsView(props: SettingsViewProps) {
           {showSec('sec-provider') && (
             <div className="space-y-4">
               <LicenseAccountCard getApi={getApi} />
+              {onOpenOnboarding && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-900">
+                      {L('Guida rapida all’avvio', 'Quick Start Guide')}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 truncate">
+                      {L(
+                        'Rivedi i 6 passaggi: privacy, motori, agenti, progetti, app e licenza.',
+                        'Review the 6 steps: privacy, engines, agents, projects, apps, and license.',
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenOnboarding}
+                    className="shrink-0 rounded-full border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    {L('Apri guida', 'Open Guide')}
+                  </button>
+                </div>
+              )}
               <LocalPhoneModelCard />
           {/* MOTORE LLM, GPU A RIPOSO & PROVIDER API */}
           <div id="sec-provider" className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
