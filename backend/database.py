@@ -96,6 +96,7 @@ def get_connection(*, _allow_during_maintenance: bool = False) -> sqlite3.Connec
             raise MaintenanceModeError(
                 "Database in manutenzione (ripristino in corso). Riprova tra poco."
             )
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(DB_PATH), factory=_TrackedConnection, check_same_thread=False)
     with _MAINTENANCE_LOCK:
         if _MAINTENANCE_MODE and not _allow_during_maintenance:
