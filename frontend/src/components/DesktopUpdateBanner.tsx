@@ -1,0 +1,125 @@
+import { useEffect, useState } from 'react';
+import { Download, X } from 'lucide-react';
+import { isNativeApp } from '../lib/apkUpdate';
+import { useI18n } from '../lib/i18n';
+
+const CURRENT_VERSION = '2.12.0';
+const RELEASES_API = 'https://api.github.com/repos/todda98/omnilocal-ai/releases?per_page=1';
+const DISMISS_KEY = 'omnilocal_release_dismissed_tag';
+
+interface ReleaseInfo {
+  tag: string;
+  url: string;
+}
+
+function parseSemver(tag: string): [number, number, number] {
+  const m = String(tag || '').match(/(\d+)\.(\d+)\.(\d+)/);
+  if (!m) return [0, 0, 0];
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+function isNewerVersion(latestTag: string, current: string): boolean {
+  const a = parseSemver(latestTag);
+  const b = parseSemver(current);
+  for (let i = 0; i < 3; i++) {
+    if (a[i] > b[i]) return true;
+    if (a[i] < b[i]) return false;
+  }
+  return false;
+}
+
+/**
+ * Read-only, zero-telemetry update banner for desktop/web clients.
+ * Checks the latest public GitHub Release tag (including beta prereleases).
+ */
+export function DesktopUpdateBanner() {
+  const { L } = useI18n();
+  const [release, setRelease] = useState<ReleaseInfo | null>(null);
+  const [dismissedTag, setDismissedTag] = useState<string>(() => {
+    try {
+      return localStorage.getItem(DISMISS_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  useEffect(() => {
+    if (isNativeApp()) return;
+    let cancelled = false;
+
+    const check = async () => {
+      try {
+        const res = await fetch(RELEASES_API, {
+          headers: { Accept: 'application/vnd.github+json' },
+        });
+        if (!res.ok) return;
+        const list = await res.json();
+        const latest = Array.isArray(list) ? list[0] : list;
+        const tag = String(latest?.tag_name || '').trim();
+        const url = String(latest?.html_url || '').trim();
+        if (!cancelled && tag && url && isNewerVersion(tag, CURRENT_VERSION)) {
+          setRelease({ tag, url });
+        }
+      } catch {
+        // Offline or rate-limited: fail silently
+      }
+    };
+
+    void check();
+    const timer = window.setInterval(check, 6 * 60 * 60 * 1000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  if (isNativeApp() || !release || release.tag === dismissedTag) return null;
+
+  return (
+    <div
+      className="fixed left-3 right-3 z-50 flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/95 border border-emerald-500/40 shadow-lg backdrop-blur-xl text-xs text-emerald-950 transition-all md:left-auto md:right-4 md:max-w-md"
+      style={{ top: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="relative flex h-2.5 w-2.5 shrink-0">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
+          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+        </span>
+        <span className="font-medium text-[11px] sm:text-xs truncate">
+          {L(
+            `Nuova versione disponibile: ${release.tag}`,
+            `New version available: ${release.tag}`,
+          )}
+        </span>
+      </div>
+
+      <div className="flex items-center gap-1.5 shrink-0">
+        <a
+          href={release.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition-all flex items-center gap-1"
+        >
+          <Download className="h-3 w-3" />
+          <span>{L('Scarica', 'Download')}</span>
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            setDismissedTag(release.tag);
+            try {
+              localStorage.setItem(DISMISS_KEY, release.tag);
+            } catch {
+              /* ignore */
+            }
+          }}
+          className="p-1 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-800 cursor-pointer"
+          title={L('Nascondi per questa versione', 'Dismiss for this version')}
+          aria-label={L('Chiudi avviso aggiornamento', 'Dismiss update notice')}
+        >
+          <X className="h-3 w-3" />
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -19,6 +19,7 @@ import { useChat } from './hooks/useChat';
 import { useProjects } from './hooks/useProjects';
 import { OfflineBanner } from './components/OfflineBanner';
 import { ApkUpdateBanner } from './components/ApkUpdateBanner';
+import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
 import { Sidebar } from './components/Sidebar';
 import { HeaderBar } from './components/HeaderBar';
 import { BottomNav } from './components/BottomNav';
@@ -951,6 +952,7 @@ export default function App() {
   return (
     <div className={`flex h-[100dvh] w-screen overflow-hidden bg-[#FBFAF7] text-[#18181B] font-sans select-none relative${isDetached ? ' detached-window' : ''}`}>
       <ApkUpdateBanner />
+      <DesktopUpdateBanner />
 
       <Sidebar
         sidebarOpen={sidebarOpen}
