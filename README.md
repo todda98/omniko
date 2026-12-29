@@ -39,10 +39,12 @@ Recorded on a clean install with sample data (mock OpenAI-compatible provider, n
 
 ![Agents and App Factory](docs/media/agenti-app-factory.gif)
 
-| 6-Step Onboarding | Home & Chat (Dark Forest) | Built-in Personal Trainer (`@coach`) |
+| 6-Step Onboarding | Home & Chat (Dark Forest) | Home & Chat (Light Forest) |
 |---|---|---|
-| ![6-step Quick Start Guide](docs/screenshots/01-onboarding-guide.png) | ![Home and chat dark theme](docs/screenshots/02-home-chat.png) | ![Built-in Personal Trainer app](docs/screenshots/03-personal-trainer.png) |
-| **API & Providers** | **Agents** | **Programs & App Factory** |
+| ![6-step Quick Start Guide](docs/screenshots/01-onboarding-guide.png) | ![Home and chat dark theme](docs/screenshots/02-home-chat.png) | ![Home and chat light theme](docs/screenshots/04-home-light.png) |
+| **Isolated Agent Memory** | **Apps Hub** | **Built-in Personal Trainer (`@coach`)** |
+| ![Agents and isolated memory onboarding](docs/screenshots/07-onboarding-agents.png) | ![Apps hub](docs/screenshots/06-apps-hub.png) | ![Built-in Personal Trainer app](docs/screenshots/03-personal-trainer.png) |
+| **API & Providers** | **Agents Studio** | **Programs & App Factory** |
 | ![Settings API and providers](docs/screenshots/03-settings-providers.png) | ![Domain agents](docs/screenshots/05-agents-studio.png) | ![Programs and App Factory](docs/screenshots/06-programs-app-factory.png) |
 
 ## Run Open-Source Core from Source

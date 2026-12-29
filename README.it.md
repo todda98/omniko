@@ -36,10 +36,12 @@ Demo registrate su un'installazione pulita con dati di esempio (provider compati
 
 ![Agenti e App Factory: elenco agenti, programmi e creazione di un nuovo programma](docs/media/agenti-app-factory.gif)
 
-| Onboarding a 6 passaggi | Home & Chat (Dark Forest) | App Personal Trainer (`@coach`) |
+| Onboarding a 6 passaggi | Home & Chat (Dark Forest) | Home & Chat (Light Forest) |
 |---|---|---|
-| ![Guida rapida a 6 passaggi](docs/screenshots/01-onboarding-guide.png) | ![Home e chat tema scuro](docs/screenshots/02-home-chat.png) | ![App Personal Trainer integrata](docs/screenshots/03-personal-trainer.png) |
-| **API e provider** | **Agenti** | **Programmi e App Factory** |
+| ![Guida rapida a 6 passaggi](docs/screenshots/01-onboarding-guide.png) | ![Home e chat tema scuro](docs/screenshots/02-home-chat.png) | ![Home e chat tema chiaro](docs/screenshots/04-home-light.png) |
+| **Memorie Isolate per Agente** | **Hub App** | **App Personal Trainer (`@coach`)** |
+| ![Agenti e memorie isolate](docs/screenshots/07-onboarding-agents.png) | ![Hub App](docs/screenshots/06-apps-hub.png) | ![App Personal Trainer integrata](docs/screenshots/03-personal-trainer.png) |
+| **API e provider** | **Agenti Studio** | **Programmi e App Factory** |
 | ![Impostazioni API e provider](docs/screenshots/03-settings-providers.png) | ![Agenti di dominio](docs/screenshots/05-agents-studio.png) | ![Programmi e App Factory](docs/screenshots/06-programs-app-factory.png) |
 
 ## Avvio rapido (Open-Source Core)
