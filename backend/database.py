@@ -609,6 +609,7 @@ def _init_db_on_connection(
             "llama_kv_cache": "auto",
             "llama_ple_mtp": "auto",
             "llama_extra_args": "",
+            "trusted_folders": "",
         }
         for k, v in defaults.items():
             cursor.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))

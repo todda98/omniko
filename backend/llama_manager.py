@@ -49,6 +49,7 @@ class LlamaServerManager:
         self.active_log: List[str] = []
         self._monitor_thread: Optional[threading.Thread] = None
         self._flags_cache: Dict[str, set] = {}
+        self._last_reattach_probe_ts: float = 0.0
         self._ensure_cuda_dlls_configured()
 
     def _ensure_cuda_dlls_configured(self):
@@ -317,7 +318,9 @@ class LlamaServerManager:
             "ple_shard_path": None,
             "ngram_path": None,
             "repair_lora_path": None,
+            "dflash_draft_path": None,
             "is_qwen4": "qwen4" in p.name.lower() or "qwen-4" in p.name.lower(),
+            "is_muse_glimmer": "muse-glimmer" in p.name.lower(),
         }
         try:
             shard1_mb = int(p.stat().st_size // (1024 * 1024))
@@ -354,6 +357,8 @@ class LlamaServerManager:
                     info["is_qwen4"] = True
                 elif "repair" in low and "lora" in low:
                     info["repair_lora_path"] = str(cand)
+                elif info["is_muse_glimmer"] and "dflash" in low and "muse-glimmer" in low:
+                    info["dflash_draft_path"] = str(cand)
         except OSError:
             pass
         return info
@@ -370,7 +375,9 @@ class LlamaServerManager:
             txt = res.stdout or ""
             for flag in (
                 "--fit", "-fitc", "--moe-cache-mib", "--load-mode", "--lazy-mode", "--cache-ram",
-                "-fa", "--flash-attn", "-ctk", "-ctv", "--ple", "--spec-type", "--spec-draft-n-max", "--lora",
+                "-fa", "--flash-attn", "-ctk", "-ctv", "--ple", "--spec-type", "--spec-draft-n-max",
+                "--spec-draft-model", "--spec-draft-ngl", "-ngld", "draft-dflash", "--lora",
+                "--reasoning-effort", "--parallel",
             ):
                 if flag in txt:
                     supported.add(flag)
@@ -496,6 +503,49 @@ class LlamaServerManager:
                     args.extend(["--spec-draft-n-max", "2"])
                 applied_mtp = True
 
+        applied_dflash = False
+        dflash_draft = layout_info.get("dflash_draft_path")
+        if (
+            not applied_mtp
+            and dflash_draft
+            and os.path.isfile(str(dflash_draft))
+            and ple_pref != "off"
+            and "--spec-type" in supported_flags
+            and "draft-dflash" in supported_flags
+            and "--spec-draft-model" in supported_flags
+            and "--spec-type" not in extra_raw
+            and free_mb >= (vram_model_mb + 4096)
+        ):
+            args.extend(["--spec-type", "draft-dflash", "--spec-draft-model", str(dflash_draft)])
+            if "--spec-draft-n-max" in supported_flags:
+                args.extend(["--spec-draft-n-max", "4"])
+            if "--spec-draft-ngl" in supported_flags:
+                args.extend(["--spec-draft-ngl", "99"])
+            elif "-ngld" in supported_flags:
+                args.extend(["-ngld", "99"])
+            applied_dflash = True
+
+        # Propaga reasoning_effort (es. low/medium) a llama-server per Muse-Glimmer (default nativo è xhigh)
+        applied_effort = ""
+        if (
+            layout_info.get("is_muse_glimmer")
+            and "--reasoning-effort" in supported_flags
+            and "--reasoning-effort" not in extra_raw
+        ):
+            effort_val = str(cfg.get("reasoning_effort") or "").strip().lower()
+            if effort_val in ("low", "medium", "high", "xhigh"):
+                args.extend(["--reasoning-effort", effort_val])
+                applied_effort = effort_val
+
+        # Riduce slot paralleli su modelli densi pesanti come Muse-Glimmer (evita contesa su 4 slot)
+        if (
+            layout_info.get("is_muse_glimmer")
+            and "--parallel" in supported_flags
+            and "--parallel" not in extra_raw
+            and not re.search(r"(^|\s)-np(\s|$)", extra_raw)
+        ):
+            args.extend(["--parallel", "2"])
+
         # Adapter LoRA personale (training mensile): caricato solo se il file esiste
         # e llama-server supporta --lora. Disattivabile svuotando personal_lora_path.
         personal_lora_applied = ""
@@ -535,6 +585,8 @@ class LlamaServerManager:
             "flash_attn": eff_fa,
             "kv_cache": eff_kv,
             "spec_mtp": applied_mtp,
+            "spec_dflash": applied_dflash,
+            "reasoning_effort": applied_effort,
             "compute_cap": cc_raw or backend,
             "personal_lora": personal_lora_applied,
         }
@@ -871,9 +923,73 @@ class LlamaServerManager:
             except Exception:
                 pass
 
+    def _detect_mmproj_for_port(self, port: int) -> Optional[str]:
+        """Legge eventuale --mmproj dal processo llama-server attivo sulla porta indicata."""
+        if sys.platform != "win32":
+            return None
+        try:
+            ps = (
+                f"Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | "
+                f"Where-Object {{ $_.CommandLine -match '--port\\s+{int(port)}\\b' }} | "
+                f"Select-Object -First 1 -ExpandProperty CommandLine"
+            )
+            res = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=4)
+            cmdline = (res.stdout or "").strip()
+            m = re.search(r'--mmproj\s+(?:"([^"]+)"|(\S+))', cmdline)
+            if m:
+                cand = (m.group(1) or m.group(2) or "").strip()
+                if cand and os.path.isfile(cand):
+                    return cand
+        except Exception:
+            pass
+        return None
+
+    def try_reattach_existing(self, force: bool = False) -> bool:
+        """Riaggancia automaticamente un llama-server già attivo su 8080..8088 (salta 8089 Vision Sidecar)."""
+        now = time.time()
+        if not force and (now - self._last_reattach_probe_ts) < 10.0:
+            return False
+        self._last_reattach_probe_ts = now
+        for probe_port in range(8080, 8089):
+            try:
+                with httpx.Client(timeout=0.5) as client:
+                    hr = client.get(f"http://127.0.0.1:{probe_port}/health")
+                    if hr.status_code != 200 or hr.json().get("status") != "ok":
+                        continue
+                    mr = client.get(f"http://127.0.0.1:{probe_port}/v1/models")
+                    if mr.status_code != 200:
+                        continue
+                    mdata = mr.json().get("data", [])
+                    if not mdata or mdata[0].get("owned_by") != "llamacpp":
+                        continue
+                    loaded_id = str(mdata[0].get("id") or "")
+                    if not loaded_id:
+                        continue
+                    loaded_ctx = int((mdata[0].get("meta") or {}).get("n_ctx") or 0)
+                    mmproj_found = self._detect_mmproj_for_port(probe_port)
+                    self.port = probe_port
+                    self.server_url = f"http://127.0.0.1:{probe_port}"
+                    self.status = "ready"
+                    self.status_message = "Pronto su GPU (riagganciato)"
+                    self.current_model_info = {
+                        "name": Path(loaded_id).stem,
+                        "path": loaded_id,
+                        "mmproj": mmproj_found,
+                        "ctx_size": loaded_ctx,
+                        "n_gpu_layers": 99,
+                        "started_at": now,
+                    }
+                    logger.info(f"Auto-riagganciato llama-server su {self.server_url} ({Path(loaded_id).name}, ctx={loaded_ctx}, mmproj={bool(mmproj_found)})")
+                    return True
+            except Exception:
+                continue
+        return False
+
     def get_status(self) -> Dict[str, Any]:
         """Restituisce lo stato operativo completo per l'interfaccia utente."""
         telemetry = self.get_gpu_telemetry()
+        if self.proc is None and self.status == "stopped":
+            self.try_reattach_existing()
         # Se lo status è ready verifichiamo la salute
         if self.status == "ready" and not self.check_health():
             if self.proc and self.proc.poll() is None:

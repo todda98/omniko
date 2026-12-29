@@ -74,6 +74,7 @@ interface SidebarProps {
   agentUnreadCount?: number;
   unreadConvIds?: Set<string>;
   onAddProject?: () => void;
+  onNewChatInProject?: (projectId: string, projectName: string) => void;
 }
 
 const AGENT_ICON_COLOR: Record<string, string> = {
@@ -128,6 +129,7 @@ export function Sidebar({
   agentUnreadCount = 0,
   unreadConvIds,
   onAddProject,
+  onNewChatInProject,
 }: SidebarProps) {
   const { t, lang, setLang, L } = useI18n();
   // In modalità Open-Source Core (senza `omnilocal_pro/`), nascondi le sezioni Pro.
@@ -600,9 +602,26 @@ export function Sidebar({
                 )}
                 {groups.map(g => (
                   <React.Fragment key={g.id}>
-                    <div className="px-2 pt-1.5 pb-1 text-[13px] font-medium text-zinc-700 flex items-center gap-1.5">
-                      <FolderGit2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                      <span className="truncate">{g.name}</span>
+                    <div className="group px-2 pt-1.5 pb-1 text-[13px] font-medium text-zinc-700 flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <FolderGit2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                        <span className="truncate">{g.name}</span>
+                      </div>
+                      {onNewChatInProject && (
+                        <button
+                          type="button"
+                          aria-label={L(`Nuova chat in ${g.name}`, `New chat in ${g.name}`)}
+                          title={L(`Nuova chat in ${g.name}`, `New chat in ${g.name}`)}
+                          onClick={e => {
+                            e.stopPropagation();
+                            onNewChatInProject(g.id, g.name);
+                            setSidebarOpen(false);
+                          }}
+                          className="p-0.5 rounded-md text-zinc-400 hover:text-zinc-900 hover:bg-[#ECE9E2] transition-colors cursor-pointer shrink-0"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                     {g.convs.map(renderConv)}
                   </React.Fragment>

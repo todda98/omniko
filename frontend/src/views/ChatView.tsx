@@ -468,24 +468,25 @@ export function ChatView(props: ChatViewProps) {
               />
 
               {pendingApprovals.length > 0 && (
-                <div className="mb-3 rounded-2xl border border-amber-400/70 bg-amber-50 p-3 space-y-2.5 shadow-2xs">
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-amber-900">
-                    <ShieldAlert className="h-3.5 w-3.5" />
+                <div className="mb-3 rounded-2xl border border-amber-500/45 bg-amber-500/10 p-3.5 space-y-2.5 shadow-sm">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-600">
+                    <ShieldAlert className="h-4 w-4 shrink-0" />
                     <span>Autorizzazione richiesta</span>
                   </div>
                   {pendingApprovals.map(ap => (
-                    <div key={ap.call_id} className="space-y-1.5">
-                      <div className="text-[11.5px] text-amber-900">
-                        L&apos;agente vuole eseguire <span className="font-mono font-semibold">{ap.tool}</span>
+                    <div key={ap.call_id} className="space-y-2">
+                      <div className="text-xs text-zinc-800">
+                        L&apos;agente vuole eseguire{' '}
+                        <span className="font-mono font-semibold text-amber-600">{ap.tool}</span>
                       </div>
-                      <pre className="max-h-28 overflow-auto rounded-lg bg-white/80 border border-amber-300/70 p-2 text-[10.5px] font-mono text-zinc-700 whitespace-pre-wrap break-all">
+                      <pre className="max-h-32 overflow-auto rounded-lg bg-zinc-950 border border-zinc-700/70 p-2.5 text-[11px] font-mono text-zinc-100 whitespace-pre-wrap break-all">
                         {JSON.stringify(ap.arguments, null, 2)}
                       </pre>
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
                           onClick={() => void resolveApproval(ap.call_id, true)}
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                         >
                           Approva
                         </button>
@@ -493,7 +494,7 @@ export function ChatView(props: ChatViewProps) {
                           <button
                             type="button"
                             onClick={() => void resolveApproval(ap.call_id, true, true)}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-600/40 text-emerald-800 hover:bg-emerald-600/10 text-[10.5px] font-semibold cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                           >
                             Approva per questa sessione
                           </button>
@@ -501,14 +502,14 @@ export function ChatView(props: ChatViewProps) {
                         <button
                           type="button"
                           onClick={() => void resolveApproval(ap.call_id, false)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white border border-red-500/40 text-red-700 hover:bg-red-500/10 text-[10.5px] font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                         >
                           Rifiuta
                         </button>
                       </div>
                     </div>
                   ))}
-                  <p className="text-[10px] text-amber-800/80">
+                  <p className="text-[10.5px] text-zinc-500">
                     Senza risposta entro 10 minuti l&apos;azione viene annullata automaticamente.
                   </p>
                 </div>

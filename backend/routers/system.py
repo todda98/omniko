@@ -492,6 +492,44 @@ async def api_improve_persona_prompt(req: ImprovePromptRequest):
 def api_get_licensing_status():
     return licensing.get_licensing_status()
 
+
+class LicenseActivateRequest(BaseModel):
+    key: str = Field(..., min_length=10, max_length=2048)
+
+
+@router.post("/api/licensing/activate")
+def api_activate_license(req: LicenseActivateRequest):
+    """Validates and persists an offline Ed25519 Pro license key (`OMNI1.<payload>.<sig>`)."""
+    import json as _json
+    token = (req.key or "").strip()
+    verified = licensing.verify_offline_license_key(token)
+    if not verified.get("valid"):
+        raise HTTPException(
+            status_code=400,
+            detail=verified.get("reason") or "Invalid license key.",
+        )
+    licensing.LICENSE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "key": token,
+        "holder": verified.get("holder") or "",
+        "tier": verified.get("tier") or "pro",
+        "features": verified.get("features") or [],
+        "activated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    licensing.LICENSE_FILE.write_text(_json.dumps(record, indent=2), encoding="utf-8")
+    return {"success": True, "verified": verified, "status": licensing.get_licensing_status()}
+
+
+@router.delete("/api/licensing/key")
+def api_remove_license():
+    """Removes the stored offline license key from disk."""
+    try:
+        if licensing.LICENSE_FILE.is_file():
+            licensing.LICENSE_FILE.unlink()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+    return {"success": True, "status": licensing.get_licensing_status()}
+
 @router.get("/api/settings")
 def api_get_settings():
     return _sanitize_settings_for_client(get_settings())

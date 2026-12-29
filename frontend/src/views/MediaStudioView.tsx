@@ -89,6 +89,13 @@ interface MediaStudioViewProps {
   requestError?: string | null;
   onDismissRequestError?: () => void;
   onDeleteGalleryItem: (imgId: string, e: React.MouseEvent) => void;
+  computeBackend: 'local' | 'colab';
+  setComputeBackend: (b: 'local' | 'colab') => void;
+  useDriveCache: boolean;
+  setUseDriveCache: (v: boolean) => void;
+  colabStatus: { daemon_listening: boolean; browser_connected: boolean; tools_count: number };
+  colabConnecting: boolean;
+  onConnectColab: () => void;
 }
 
 export function MediaStudioView(props: MediaStudioViewProps) {
@@ -154,6 +161,13 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     requestError,
     onDismissRequestError,
     onDeleteGalleryItem,
+    computeBackend,
+    setComputeBackend,
+    useDriveCache,
+    setUseDriveCache,
+    colabStatus,
+    colabConnecting,
+    onConnectColab,
   } = props;
 
   const { t } = useI18n();
@@ -187,6 +201,12 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     { label: t('paramPrompt'), a: a.prompt, b: b.prompt, changed: a.prompt !== b.prompt },
   ];
 
+  const selectedModelCfg = imageModels.find(m => m.id === selectedImageModel);
+  const is3dSelected = selectedModelCfg?.media_type === '3d' || selectedImageModel === 'Hunyuan3D-2';
+  const canSubmitMedia =
+    (Boolean(imagePrompt.trim()) || (is3dSelected && Boolean(inputImage))) &&
+    !isMediaJobBusyUi(mediaJob.status);
+
   return (
     <div className="flex-1 p-4 sm:p-6 safe-bottom-padding overflow-y-auto max-w-5xl mx-auto w-full space-y-6">
       {/* CARD 1: SELETTORE MODELLO DI IMMAGINE */}
@@ -198,26 +218,101 @@ export function MediaStudioView(props: MediaStudioViewProps) {
               Studio Generazione Immagini & Arte Locale
             </h3>
             <p className="text-xs text-zinc-600 mt-0.5">
-              Genera foto, illustrazioni e concept art con accelerazione nativa su {serverGpuName} ({serverGpuVram}).
+              {computeBackend === 'colab'
+                ? 'Genera foto e video su Google Colab Pro (L4/A100/T4) con cache modelli salvata su Google Drive — senza scaricare Qwen dalla tua GPU locale.'
+                : `Genera foto, illustrazioni e concept art con accelerazione nativa su ${serverGpuName} (${serverGpuVram}).`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-              GPU Arbiter Attivo
-            </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-0.5">
+              <button
+                type="button"
+                onClick={() => setComputeBackend('local')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                  computeBackend === 'local'
+                    ? 'bg-white text-zinc-900 shadow-sm border border-[#ECE9E2]'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                GPU Locale
+              </button>
+              <button
+                type="button"
+                onClick={() => setComputeBackend('colab')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                  computeBackend === 'colab'
+                    ? 'bg-amber-500 text-white shadow-sm'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                Google Colab GPU (Drive)
+              </button>
+            </div>
+            {computeBackend === 'local' && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                GPU Arbiter Attivo
+              </span>
+            )}
           </div>
         </div>
+
+        {/* BARRA GOOGLE COLAB PRO + CACHE GOOGLE DRIVE */}
+        {computeBackend === 'colab' && (
+          <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-950">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    colabStatus.browser_connected ? 'bg-emerald-600' : 'bg-amber-500 animate-pulse'
+                  }`}
+                />
+                <span>
+                  {colabStatus.browser_connected
+                    ? `Google Colab GPU connesso (${colabStatus.tools_count} tool notebook attivi)`
+                    : 'Google Colab GPU pronto — collega la scheda browser per iniziare'}
+                </span>
+              </div>
+              <label className="inline-flex items-center gap-2 text-[11px] text-amber-900 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useDriveCache}
+                  onChange={e => setUseDriveCache(e.target.checked)}
+                />
+                <span>
+                  Salva modelli e output su Google Drive (
+                  <code className="font-mono text-[10px]">MyDrive/omnilocal_models</code>) — scarica ogni modello una volta sola
+                </span>
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={onConnectColab}
+              disabled={colabConnecting}
+              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              {colabConnecting
+                ? 'Pairing Colab (60s)...'
+                : colabStatus.browser_connected
+                  ? 'Ricollega Colab'
+                  : 'Apri Colab & Collega'}
+            </button>
+          </div>
+        )}
 
         {/* SELEZIONE MODELLO */}
         <div className="space-y-2">
           <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider flex items-center justify-between">
             <span>Scegli il Modello di Generazione:</span>
-            <span className="text-[11px] font-normal text-blue-700">{serverGpuName} ({serverGpuVram})</span>
+            <span className="text-[11px] font-normal text-blue-700">
+              {computeBackend === 'colab'
+                ? 'Google Colab Pro GPU • Modelli su Google Drive'
+                : `${serverGpuName} (${serverGpuVram})`}
+            </span>
           </label>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {imageModels.map(m => {
+            {imageModels.filter(m => computeBackend === 'colab' || !m.colab_only).map(m => {
               const isSelected = selectedImageModel === m.id;
               return (
                 <div
@@ -226,6 +321,9 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                     setSelectedImageModel(m.id);
                     setMediaSteps(m.default_steps);
                     setMediaGuidance(m.default_guidance);
+                    if (m.colab_only && computeBackend !== 'colab') {
+                      setComputeBackend('colab');
+                    }
                   }}
                   className={`relative rounded-xl p-3.5 border cursor-pointer transition-all duration-200 flex flex-col justify-between ${
                     isSelected
@@ -242,7 +340,11 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                       <span className="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-blue-600/10 text-blue-700 border border-blue-600/30">
                         {m.badge}
                       </span>
-                      {m.is_cached ? (
+                      {computeBackend === 'colab' || m.colab_only ? (
+                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-800 border border-amber-500/40">
+                          {useDriveCache ? '☁️ Cache su Google Drive' : '☁️ Esegui su Colab GPU'}
+                        </span>
+                      ) : m.is_cached ? (
                         <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-700 border border-emerald-500/40">
                           ⚡ Pronto Offline (0s attesa)
                         </span>
@@ -306,9 +408,27 @@ export function MediaStudioView(props: MediaStudioViewProps) {
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
                 <ImageIcon className="h-4 w-4 text-blue-700" />
-                <span>Foto di Partenza (Image Editing / Variazione):</span>
+                <span>
+                  {is3dSelected
+                    ? 'Foto di Partenza per Modello 3D (.GLB):'
+                    : 'Foto di Partenza (Image Editing / Variazione):'}
+                </span>
               </label>
-              <span className="text-[10px] text-zinc-500 font-medium">Opzionale (Qwen Multimodale)</span>
+              <span
+                className={`text-[10px] font-medium ${
+                  is3dSelected
+                    ? inputImage
+                      ? 'text-emerald-700 font-semibold'
+                      : 'text-amber-700 font-semibold'
+                    : 'text-zinc-500'
+                }`}
+              >
+                {is3dSelected
+                  ? inputImage
+                    ? '✓ Pronta per Hunyuan3D-2 (Foto → .GLB)'
+                    : 'Obbligatoria per Hunyuan3D-2 (Foto → .GLB)'
+                  : 'Opzionale (Qwen / Wan I2V / Hunyuan3D)'}
+              </span>
             </div>
 
             {!inputImage ? (
@@ -476,7 +596,9 @@ export function MediaStudioView(props: MediaStudioViewProps) {
               value={imagePrompt}
               onChange={e => setImagePrompt(e.target.value)}
               placeholder={
-                inputImage
+                is3dSelected
+                  ? "Opzionale per Hunyuan3D-2: carica una foto sopra (o clicca 'Modifica' su una foto in Galleria) e premi Genera. Puoi scrivere una breve etichetta (es. 'Lancia Delta Rally')."
+                  : inputImage
                   ? 'Descrivi le modifiche da applicare alla foto... es: Cambia il colore del vestito in verde smeraldo, aggiungi illuminazione soffusa da candele...'
                   : 'Descrivi nei dettagli cosa vuoi creare... es: Paesaggio montano al tramonto con lago cristallino che riflette le cime innevate, atmosfera mistica...'
               }
@@ -610,19 +732,30 @@ export function MediaStudioView(props: MediaStudioViewProps) {
           <div className="p-3 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] text-xs text-zinc-600 flex items-start gap-2.5">
             <Cpu className="h-4 w-4 text-blue-700 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
-              <span className="font-semibold text-zinc-800">Scambio Intelligente di Memoria: </span>
-              Dato che i modelli LLM occupano gran parte della VRAM della GPU, durante la generazione di immagini il motore esegue lo swap dinamico della VRAM per caricare il modello di diffusione (Qwen-Image / FLUX) e restituire la chat al termine, preservando l&apos;integrità del sistema.
+              {computeBackend === 'colab' ? (
+                <>
+                  <span className="font-semibold text-zinc-800">Modalità Google Colab GPU + Drive: </span>
+                  I pesi del modello vengono salvati sul tuo Google Drive (<code className="font-mono">MyDrive/omnilocal_models</code>) e girano sulla GPU cloud di Colab (A100/L4/T4). La tua GPU locale e la chat Qwen restano 100% libere; foto, video e modelli 3D <code className="font-mono">.glb</code> (salvati anche in <code className="font-mono">scratch/assets/</code> per Blender) compaiono subito nella Galleria qui sotto.
+                </>
+              ) : (
+                <>
+                  <span className="font-semibold text-zinc-800">Scambio Intelligente di Memoria: </span>
+                  Dato che i modelli LLM occupano gran parte della VRAM della GPU, durante la generazione di immagini il motore esegue lo swap dinamico della VRAM per caricare il modello di diffusione (Qwen-Image / FLUX) e restituire la chat al termine, preservando l&apos;integrità del sistema.
+                </>
+              )}
             </div>
           </div>
 
           <div className="pt-2">
             <button
               onClick={onGenerateImage}
-              disabled={!imagePrompt.trim() || isMediaJobBusyUi(mediaJob.status)}
+              disabled={!canSubmitMedia}
               className={`w-full py-3 px-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 shadow-lg transition-all ${
-                !imagePrompt.trim() || isMediaJobBusyUi(mediaJob.status)
+                !canSubmitMedia
                   ? 'bg-[#F3F1EA] text-zinc-500 cursor-not-allowed border border-[#ECE9E2]'
-                  : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white active:scale-[0.99] border border-purple-400/30'
+                  : computeBackend === 'colab'
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white active:scale-[0.99] border border-amber-400/30'
+                    : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white active:scale-[0.99] border border-purple-400/30'
               }`}
             >
               <Wand2 className="h-4 w-4" />
@@ -632,10 +765,20 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                   : mediaJob.status === 'cancelling'
                     ? t('mediaCancelling')
                     : isMediaJobGpuActive(mediaJob.status)
-                      ? 'Generazione / Download in corso sulla GPU...'
-                      : inputImage
-                        ? `Modifica Foto con ${imageModels.find(m => m.id === selectedImageModel)?.name || 'Qwen-Image 2.1'}`
-                        : `Genera Immagine con ${imageModels.find(m => m.id === selectedImageModel)?.name || 'Modello'}`}
+                      ? computeBackend === 'colab'
+                        ? 'Generazione su Google Colab GPU in corso...'
+                        : 'Generazione / Download in corso sulla GPU...'
+                      : is3dSelected
+                        ? inputImage
+                          ? 'Genera Modello 3D (.GLB) su Colab GPU (Hunyuan3D-2)'
+                          : 'Carica prima una Foto di Partenza per generare il 3D (.GLB)'
+                        : computeBackend === 'colab'
+                          ? selectedModelCfg?.media_type === 'video'
+                            ? `Genera Video 720p su Colab GPU (${selectedModelCfg?.name || 'Wan2.2'})`
+                            : `Genera su Google Colab GPU (${selectedModelCfg?.name || 'Modello'})`
+                          : inputImage
+                            ? `Modifica Foto con ${selectedModelCfg?.name || 'Qwen-Image 2.1'}`
+                            : `Genera Immagine con ${selectedModelCfg?.name || 'Modello'}`}
               </span>
             </button>
           </div>
@@ -961,11 +1104,11 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                       <Wand2 className="h-3 w-3" /> Modifica
                     </button>
                     <a
-                      href={withApiToken(getApi(item.url))}
-                      download={item.filename}
+                      href={withApiToken(getApi(item.glb_url || item.url))}
+                      download={item.glb_filename || item.filename}
                       onClick={e => e.stopPropagation()}
-                      className="p-1.5 rounded-lg bg-[#F3F1EA] text-zinc-900 hover:bg-[#2563EB] transition-colors"
-                      title="Scarica HD"
+                      className={`p-1.5 rounded-lg text-zinc-900 transition-colors ${item.glb_url ? 'bg-amber-300 hover:bg-amber-400' : 'bg-[#F3F1EA] hover:bg-[#2563EB]'}`}
+                      title={item.glb_url ? 'Scarica Modello 3D (.GLB)' : 'Scarica HD'}
                     >
                       <Download className="h-3.5 w-3.5" />
                     </a>
@@ -1072,12 +1215,12 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                     Copia Prompt
                   </button>
                   <a
-                    href={withApiToken(getApi(selectedGalleryItem.url))}
-                    download={selectedGalleryItem.filename}
-                    className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-xs text-white font-medium flex items-center gap-1.5 transition-colors shadow-md"
+                    href={withApiToken(getApi(selectedGalleryItem.glb_url || selectedGalleryItem.url))}
+                    download={selectedGalleryItem.glb_filename || selectedGalleryItem.filename}
+                    className={`px-3 py-1.5 rounded-lg text-xs text-white font-medium flex items-center gap-1.5 transition-colors shadow-md ${selectedGalleryItem.glb_url ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#2563EB] hover:bg-blue-700'}`}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    Scarica HD
+                    {selectedGalleryItem.glb_url ? 'Scarica .GLB' : 'Scarica HD'}
                   </a>
                 </div>
               </div>

@@ -789,7 +789,11 @@ def api_clear_memories(scope: Optional[str] = None, project_id: Optional[str] = 
 
 @router.post("/api/conversations")
 def api_create_conversation(req: CreateConvRequest):
-    return create_conversation(title=req.title, model=req.model)
+    real_model = req.model
+    info = getattr(llama_manager, "current_model_info", None)
+    if getattr(llama_manager, "status", "") == "ready" and isinstance(info, dict) and info.get("path"):
+        real_model = str(info["path"])
+    return create_conversation(title=req.title, model=real_model)
 
 @router.get("/api/conversations/{conv_id}")
 def api_get_conversation_detail(conv_id: str):
@@ -858,22 +862,29 @@ def api_delete_message(conv_id: str, msg_id: str):
     return {"success": True, "deleted": deleted}
 
 # --- Difesa da output degenerati (loop di ripetizione del modello) ---
-_DEGENERATE_REP_RE = re.compile(r"(.{16,200}?)\1{2,}", re.DOTALL)
+_DEGENERATE_REP_RE = re.compile(r"(.{24,220}?)\1{3,}", re.DOTALL)
+_ONLY_TABLE_SEP_RE = re.compile(r"^[\s|:=\-*_#]+$")
+
 
 def _trim_degenerate_output(text: str) -> str:
-    """Se il modello entra in loop (stesso frammento ripetuto 3+ volte) o
-    riverbera il footer interno "[Tool/file usati nel turno:…", tronca
-    l'output e aggiunge un avviso leggibile invece di spazzatura."""
+    """Se il modello entra in loop reale (stesso frammento >=24 char ripetuto 4+ volte,
+    escludendo separatori Markdown) o riverbera il footer interno "[Tool/file usati nel turno:…",
+    pulisce l'output e aggiunge l'avviso solo quando c'e' stata una vera ripetizione."""
     if not text:
         return text
     out = text
     marker = "[Tool/file usati nel turno:"
     if marker in out:
         out = out.split(marker)[0].rstrip()
-    m = _DEGENERATE_REP_RE.search(out)
-    if m:
+    loop_detected = False
+    for m in _DEGENERATE_REP_RE.finditer(out):
+        chunk = m.group(1)
+        if _ONLY_TABLE_SEP_RE.match(chunk):
+            continue
         out = out[: m.start()].rstrip()
-    if out != text:
+        loop_detected = True
+        break
+    if loop_detected:
         out += "\n\n_(risposta interrotta: il modello è entrato in un loop di ripetizione — riprova, o scegli un modello più grande)_"
     return out
 
@@ -933,6 +944,14 @@ _APP_FACTORY_INTENT_RE = re.compile(
 )
 
 
+_DEV_OR_TOOL_FOLLOWUP_RE = re.compile(
+    r"\b(browser_inspect|apply_patch|read_file|write_file|edit_file|run_command|read_skill|"
+    r"screenshot|righe|patch|rifinitur[ae]|codice|script|html|css|three\.js|webgl|shader|"
+    r"blender|scratch/|debug|build|pytest|npm|vite|git\s+|github|errore\s+console|gioco\s*3d)\b",
+    re.IGNORECASE,
+)
+
+
 def _resolve_turn_persona(
     raw_message: str,
     effective_prompt: str,
@@ -940,6 +959,7 @@ def _resolve_turn_persona(
     *,
     has_slash: bool = False,
     has_project: bool = False,
+    has_active_goal: bool = False,
     owner_id: str = "default",
     pc_control: bool = False,
 ) -> Tuple[Dict[str, Any], Optional[str]]:
@@ -952,15 +972,17 @@ def _resolve_turn_persona(
         mentioned = mentions[0]
         return personas_mod.get_persona_profile(mentioned), f"tag @{mentioned}"
 
-    if base_persona_id == "default" and not has_slash and not has_project:
-        # Un compito esplicito di controllo del PC, CAD/Fusion 360 o creazione App Factory non deve
-        # essere dirottato a uno specialista (es. coach/casa) che non espone quei tool.
+    if base_persona_id == "default" and not has_slash and not has_project and not has_active_goal:
+        # Un compito esplicito di controllo del PC, dev/coding, CAD/Fusion 360, Colab o App Factory
+        # non deve MAI essere dirottato a uno specialista (es. coach/casa) che non espone quei tool.
         check_txt = effective_prompt or raw_message
         if (
             pc_control
             or pc_agent.wants_computer_control(check_txt)
             or _APP_FACTORY_INTENT_RE.search(check_txt or "")
+            or _DEV_OR_TOOL_FOLLOWUP_RE.search(check_txt or "")
             or pc_agent_intent.has_cad_or_fusion_intent(check_txt or "")
+            or pc_agent_intent.has_colab_intent(check_txt or "")
         ):
             return personas_mod.get_persona_profile("default"), None
         mem_hit = (
@@ -1037,12 +1059,15 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 update_conversation_project(conv_id, proj_id)
                 break
 
+    _goal_row = database.get_session_goal(conv_id) if conv_id else None
+    _has_active_goal = bool(_goal_row and str(_goal_row.get("status") or "").lower() == "active")
     active_profile, handoff_reason = _resolve_turn_persona(
         req.message,
         effective_prompt,
         base_persona_id,
         has_slash=bool(slash_meta),
         has_project=bool(proj_id),
+        has_active_goal=_has_active_goal,
         owner_id=active_owner_id,
         pc_control=bool(req.pc_control),
     )
@@ -1704,6 +1729,42 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         )
         if slash_meta:
             final_system_prompt += f"\n\n{slash_meta['system_directive']}"
+        elif pc_agent_intent.has_colab_intent(effective_prompt or req.message):
+            final_system_prompt += (
+                "\n\n[GOOGLE COLAB GPU / MCP DIRECTIVE]\n"
+                "- PAIRING FIRST: If notebook tools are not yet listed under `mcp__google_colab__*`, call "
+                "`mcp_call_tool(tool_name='mcp__google_colab__open_colab_browser_connection', arguments={})` first. "
+                "It opens Google Colab in the user's browser and unlocks all notebook tools immediately in the tool output.\n"
+                "- GPU IMAGE GENERATION: Once unlocked, inspect the unlocked Colab tool schema with `mcp_get_tool_schema` "
+                "if needed, verify GPU (`torch.cuda.is_available()`), and run clean Python cells (e.g. `diffusers` with "
+                "SDXL-Turbo / FLUX / DreamShaper).\n"
+                "- INLINE IMAGE RETURN: To show generated photos directly inside OmniLocal chat, display the PIL image via "
+                "`IPython.display.display(img)` OR encode it as PNG base64 `print('data:image/png;base64,' + b64)` — "
+                "OmniLocal automatically saves returned images to `/api/media/file/...` so you MUST embed the returned "
+                "`![...](/api/media/file/...)` markdown link in your final reply."
+            )
+        elif pc_agent_intent.has_explicit_fusion_intent(effective_prompt or req.message):
+            final_system_prompt += (
+                "\n\n[AUTODESK FUSION 360 — DIRECT NATIVE MODELING DIRECTIVE]\n"
+                "- NATIVE FUSION ONLY (NO BUILD123D DETOUR): The user explicitly asked to model in Autodesk Fusion 360. "
+                "DO NOT call `cad_build_3d` or `cad_render_preview` — model DIRECTLY inside Autodesk Fusion 360's native "
+                "parametric timeline using `mcp__fusion360__fusion_run_script` (creating real Fusion Sketches, Extrudes, "
+                "Revolves, Holes, Fillets, and named Components/User Parameters visible live in Fusion!).\n"
+                "- STEP 1: Call `mcp__fusion360__fusion_status` to check connection & current document.\n"
+                "- STEP 2: Call `mcp__fusion360__fusion_run_script` with **top-level Python statements** (DO NOT wrap in `def run(context):`; "
+                "variables `adsk`, `app`, `ui`, `design` are already pre-injected; assign a summary dict to `result`).\n"
+                "  - If the active document already has unrelated bodies, create a fresh clean document via "
+                "`doc = app.documents.add(adsk.core.DocumentTypes.FusionDesignDocumentType); design = adsk.fusion.Design.cast(app.activeProduct)` "
+                "OR create a dedicated named sub-component (`occ = root.occurrences.addNewComponent(adsk.core.Matrix3D.create()); comp = occ.component; comp.name = '<name>'`).\n"
+                "  - CRITICAL UNITS: Fusion 360 API internal length unit is **CENTIMETERS (cm)**! Always define `MM = 0.1` "
+                "(e.g. `30 * MM` = 3.0 cm) or use `adsk.core.ValueInput.createByString('30 mm')`.\n"
+                "  - Fit the camera at the end (`app.activeViewport.fit(); app.activeViewport.refresh(); adsk.doEvents()`).\n"
+                "- STEP 3: Call `mcp__fusion360__fusion_capture_viewport` ONCE to visually inspect the real Fusion 360 viewport. "
+                "If a dimension or feature is visibly wrong, fix it directly in Fusion (max 2 refinement rounds — NEVER loop 5+ times!).\n"
+                "- COMMERCIAL PARTS: If modeling a mount/case for a commercial board (Arduino, ESP32, Raspberry Pi, NEMA motor), "
+                "call `cad_fetch_datasheet` first so your Fusion sketch uses exact official dimensions.\n"
+                "- Only fall back to `cad_build_3d` + `fusion_import_step` if the user explicitly asks for Build123d/STEP."
+            )
         elif pc_agent_intent.has_cad_or_fusion_intent(effective_prompt or req.message):
             final_system_prompt += (
                 "\n\n[CAD / FUSION 360 / 3D PRINT ENGINEERING DIRECTIVE]\n"
@@ -1830,6 +1891,8 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                 "[MEMORIA PERSISTENTE — usala come conoscenza reale acquisita; "
                 "ignora i ricordi non pertinenti alla domanda]\n"
                 f"{identity_guard}{memory_block}\n\n"
+                "[MESSAGGIO ATTUALE DELL'UTENTE — rispondi specificamente a QUESTO messaggio, "
+                "senza ripetere la risposta del turno precedente]\n"
                 f"{enriched_user_message}"
             )
 
@@ -2091,6 +2154,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
                     "max_tokens": max_tokens,
                 }
                 if llm_target["is_local_llama"]:
+                    payload["cache_prompt"] = True
                     payload["reasoning_effort"] = llama_reasoning_effort
                 if chat_kwargs:
                     payload["chat_template_kwargs"] = chat_kwargs

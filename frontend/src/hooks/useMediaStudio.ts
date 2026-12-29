@@ -53,6 +53,85 @@ export function useMediaStudio(
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busyNotice, setBusyNotice] = useState<MediaBusyNotice | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [computeBackend, setComputeBackendState] = useState<'local' | 'colab'>(() => {
+    try {
+      return localStorage.getItem('omnilocal_media_backend') === 'colab' ? 'colab' : 'local';
+    } catch {
+      return 'local';
+    }
+  });
+  const [useDriveCache, setUseDriveCacheState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('omnilocal_media_drive_cache') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [colabStatus, setColabStatus] = useState<{
+    daemon_listening: boolean;
+    browser_connected: boolean;
+    tools_count: number;
+  }>({ daemon_listening: false, browser_connected: false, tools_count: 0 });
+  const [colabConnecting, setColabConnecting] = useState(false);
+
+  const setComputeBackend = (next: 'local' | 'colab') => {
+    setComputeBackendState(next);
+    try {
+      localStorage.setItem('omnilocal_media_backend', next);
+    } catch {}
+  };
+
+  const setUseDriveCache = (next: boolean) => {
+    setUseDriveCacheState(next);
+    try {
+      localStorage.setItem('omnilocal_media_drive_cache', next ? 'on' : 'off');
+    } catch {}
+  };
+
+  const fetchColabStatus = async () => {
+    try {
+      const r = await fetch(getApi('/api/integrations/colab/status'));
+      if (r.ok) {
+        const d = await r.json();
+        setColabStatus({
+          daemon_listening: Boolean(d.daemon_listening),
+          browser_connected: Boolean(d.browser_connected),
+          tools_count: Number(d.tools_count || 0),
+        });
+      }
+    } catch {
+      // ignore on Core-only servers
+    }
+  };
+
+  const handleConnectColab = async () => {
+    if (colabConnecting) return;
+    setColabConnecting(true);
+    setRequestError(null);
+    try {
+      const r = await fetch(getApi('/api/integrations/colab/connect'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ open_browser: true }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+      setColabStatus({
+        daemon_listening: Boolean(d.daemon_listening),
+        browser_connected: Boolean(d.browser_connected),
+        tools_count: Number(d.tools_count || 0),
+      });
+      if (!d.browser_connected) {
+        setRequestError(
+          'Daemon Colab attivo, ma la scheda Google Colab non ha completato il collegamento entro 60s. Accedi a Google Colab nel browser (imposta GPU L4/A100/T4) e clicca di nuovo "Apri Colab & Collega".',
+        );
+      }
+    } catch (err: any) {
+      setRequestError(`Errore collegamento Google Colab: ${String(err?.message || err)}`);
+    } finally {
+      setColabConnecting(false);
+    }
+  };
 
   // Identita' richieste / protezione polling e risposte fuori ordine (OL-07).
   const notifiedJobIdsRef = useRef<Set<string>>(new Set());
@@ -110,6 +189,7 @@ export function useMediaStudio(
         const lData = await lRes.json();
         setLoras(lData.loras || []);
       }
+      void fetchColabStatus();
     } catch (e) {
       console.error('Errore caricamento modelli immagine:', e);
     }
@@ -279,7 +359,11 @@ export function useMediaStudio(
   };
 
   const handleGenerateImage = async () => {
-    if (!imagePrompt.trim() || isMediaJobBusyUi(mediaJob.status)) return;
+    const selectedCfg = imageModels.find(m => m.id === selectedImageModel);
+    const is3dModel = selectedCfg?.media_type === '3d' || selectedImageModel === 'Hunyuan3D-2';
+    const effectivePrompt =
+      imagePrompt.trim() || (is3dModel && inputImage ? 'Foto -> Modello 3D .GLB (Hunyuan3D-2)' : '');
+    if (!effectivePrompt || isMediaJobBusyUi(mediaJob.status)) return;
     void ensureNotificationPermission();
 
     const prevJob = mediaJob;
@@ -287,20 +371,25 @@ export function useMediaStudio(
     const reqSeq = ++pollSeqRef.current;
     setBusyNotice(null);
     setRequestError(null);
+    const effectiveBackend: 'local' | 'colab' = selectedCfg?.colab_only ? 'colab' : computeBackend;
+    const targetGpuLabel = effectiveBackend === 'colab' ? 'Google Colab GPU (Drive)' : serverGpuName;
+
     setMediaJob({
       job_id: null,
       status: 'submitting',
       progress_pct: 0,
-      message: maskImage && inputImage
-        ? `Invio richiesta inpainting su ${serverGpuName}...`
+      message: is3dModel
+        ? `Invio richiesta Foto -> 3D .GLB su ${targetGpuLabel}...`
+        : maskImage && inputImage
+        ? `Invio richiesta inpainting su ${targetGpuLabel}...`
         : inputImage
-        ? `Invio richiesta modifica immagine su ${serverGpuName}...`
-        : `Invio richiesta generazione su ${serverGpuName}...`,
+        ? `Invio richiesta modifica immagine su ${targetGpuLabel}...`
+        : `Invio richiesta generazione su ${targetGpuLabel}...`,
     });
 
     try {
       const payload = {
-        prompt: imagePrompt.trim(),
+        prompt: effectivePrompt,
         model_id: selectedImageModel,
         aspect_ratio: aspectRatio,
         steps: mediaSteps,
@@ -311,6 +400,8 @@ export function useMediaStudio(
         mask_image: inputImage && maskImage ? maskImage : null,
         lora: selectedLora || null,
         lora_scale: selectedLora ? loraScale : null,
+        compute_backend: effectiveBackend,
+        use_drive_cache: useDriveCache,
       };
 
       const res = await fetch(getApi('/api/media/generate'), {
@@ -492,5 +583,13 @@ export function useMediaStudio(
     requestError,
     setRequestError,
     handleDeleteGalleryItem,
+    computeBackend,
+    setComputeBackend,
+    useDriveCache,
+    setUseDriveCache,
+    colabStatus,
+    colabConnecting,
+    fetchColabStatus,
+    handleConnectColab,
   };
 }

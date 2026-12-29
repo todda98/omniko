@@ -379,6 +379,8 @@ export interface ImageModel {
   cached_gb?: number;
   total_gb?: number;
   cache_pct?: number;
+  media_type?: 'image' | 'video' | '3d' | string;
+  colab_only?: boolean;
 }
 
 export interface GalleryItem {
@@ -397,6 +399,8 @@ export interface GalleryItem {
   /** Ticket HMAC breve per aprire il file senza esporre il token API (spec Fase 1.4). */
   file_ticket?: string;
   file_ticket_expires_at?: number;
+  glb_filename?: string;
+  glb_url?: string;
 }
 
 export interface MediaJobStatus {

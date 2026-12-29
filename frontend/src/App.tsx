@@ -1005,6 +1005,9 @@ export default function App() {
           navigateToTab('projects');
           projectState.setConnectModalOpen(true);
         }}
+        onNewChatInProject={projectId => {
+          void projectState.handleNewProjectChat(projectId);
+        }}
         agentUnreadCount={agentUnreadCount}
         unreadConvIds={unreadConvIds}
       />
@@ -1270,6 +1273,13 @@ export default function App() {
             requestError={mediaState.requestError}
             onDismissRequestError={() => mediaState.setRequestError(null)}
             onDeleteGalleryItem={mediaState.handleDeleteGalleryItem}
+            computeBackend={mediaState.computeBackend}
+            setComputeBackend={mediaState.setComputeBackend}
+            useDriveCache={mediaState.useDriveCache}
+            setUseDriveCache={mediaState.setUseDriveCache}
+            colabStatus={mediaState.colabStatus}
+            colabConnecting={mediaState.colabConnecting}
+            onConnectColab={mediaState.handleConnectColab}
           />
           )
         )}

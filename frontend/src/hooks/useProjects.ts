@@ -211,6 +211,21 @@ export function useProjects(
     }
   };
 
+  const handleNewProjectChat = async (projectId: string) => {
+    try {
+      const res = await fetch(`${serverUrl}/api/projects/${projectId}/chat`, { method: 'POST' });
+      if (!res.ok) return;
+      const convId: string | null = (await res.json()).conversation_id || null;
+      if (!convId) return;
+      await callbacks.fetchConversations();
+      callbacks.loadConversation(convId);
+      callbacks.setActiveTab('chat');
+      setSelectedProject(null);
+    } catch (err) {
+      console.error('Errore creazione nuova chat nel progetto:', err);
+    }
+  };
+
   const handleDiscussFileWithAI = (proj: ProjectItem, file: { name: string; path: string }) => {
     handleStartProjectChat(proj);
     callbacks.setInputText(
@@ -256,6 +271,7 @@ export function useProjects(
     handleOpenProjectExplorer,
     handleSelectFile,
     handleStartProjectChat,
+    handleNewProjectChat,
     handleDiscussFileWithAI,
   };
 }

@@ -114,7 +114,7 @@ def test_llm_runtime_sampling_cjk_and_kv_context():
     assert params["top_p"] == 0.9
     assert params["min_p"] == 0.05
     assert params["repeat_penalty"] == 1.08
-    assert params["presence_penalty"] == 0.1
+    assert params["presence_penalty"] == 0.12
 
     # Auto-detection per altre famiglie locali (Gemma, DeepSeek, Llama/Mistral)
     gemma_p = llm_runtime.build_sampling_params({"sampling_preset": "auto", "temperature": "0.7"}, model_id="gemma4-27b-balanced", provider="strata")

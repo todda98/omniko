@@ -86,12 +86,13 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "write_file",
-            "description": "Create or overwrite a file on the host computer with exact content.",
+            "description": "Create, overwrite, or append to a file on the host computer. For long files (>120 lines), write the first chunk with append=false and subsequent chunks with append=true to avoid truncated JSON tool calls.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "path": {"type": "string", "description": "Destination file path."},
-                    "content": {"type": "string", "description": "Full text content to write."},
+                    "content": {"type": "string", "description": "Text content to write or append."},
+                    "append": {"type": "boolean", "description": "If true, append content to the end of the file instead of overwriting (default false)."},
                 },
                 "required": ["path", "content"],
             },
@@ -124,6 +125,68 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
                     "path": {"type": "string", "description": "Target file or directory path to delete."},
                 },
                 "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "make_dir",
+            "description": "Create a directory (including parent directories) on the host computer (100% local, safe).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Absolute or relative directory path to create."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "rename_file",
+            "description": "Safely rename or move a local file without deleting anything (refuses to overwrite unless overwrite=true).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "src_path": {"type": "string", "description": "Existing file path."},
+                    "dst_path": {"type": "string", "description": "New filename (keeps same folder) or full destination path."},
+                    "overwrite": {"type": "boolean", "description": "Allow replacing an existing file at destination (default false)."},
+                },
+                "required": ["src_path", "dst_path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_pdf_text",
+            "description": "Extract text locally from a PDF document using pypdf (100% offline). Returns a notice if the PDF is scanned/image-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Path to the PDF file."},
+                    "start_page": {"type": "integer", "description": "1-based start page (default 1)."},
+                    "max_pages": {"type": "integer", "description": "Max pages to read (default 15, max 40)."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "extract_documents",
+            "description": "Batch-extract all PDFs (pypdf) and scanned images (Windows OCR it-IT) in a local folder 100% offline, mathematically checking numeric lab reference ranges, detecting duplicates, writing extracted_reports.json, and returning a compact verified digest.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "folder": {"type": "string", "description": "Absolute path to folder containing PDF/JPG/PNG files."},
+                    "out_json": {"type": "string", "description": "Optional output JSON path (defaults to parent/extracted_reports.json)."},
+                    "lang": {"type": "string", "description": "OCR language tag (default 'it-IT')."},
+                },
+                "required": ["folder"],
             },
         },
     },

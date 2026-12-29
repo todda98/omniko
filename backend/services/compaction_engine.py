@@ -322,7 +322,8 @@ def compact_conversation_history_3level(
 
     est_tokens = estimate_messages_tokens(history)
     token_limit = max(2048, int(context_window * threshold_ratio))
-    needs_compact = force or (est_tokens > token_limit) or (len(history) > 24)
+    # Trigger compaction based on real token budget (not an arbitrary 24-message cutoff on 98k+ contexts)
+    needs_compact = force or (est_tokens > token_limit) or (len(history) > 80)
     if not needs_compact:
         return list(history), None
 

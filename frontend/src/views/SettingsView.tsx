@@ -1,4 +1,6 @@
 import React from 'react';
+import { LocalPhoneModelCard } from '../components/LocalPhoneModelCard';
+import { LicenseAccountCard } from '../components/LicenseAccountCard';
 import {
   AlertTriangle,
   Camera,
@@ -1610,6 +1612,8 @@ export function SettingsView(props: SettingsViewProps) {
 
           {showSec('sec-provider') && (
             <div className="space-y-4">
+              <LicenseAccountCard getApi={getApi} />
+              <LocalPhoneModelCard />
           {/* MOTORE LLM, GPU A RIPOSO & PROVIDER API */}
           <div id="sec-provider" className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
             <div className="flex items-center justify-between gap-2 flex-wrap">

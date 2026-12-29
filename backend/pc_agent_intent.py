@@ -78,6 +78,26 @@ def is_confirmation_reply(message: str) -> bool:
     ))
 
 
+def has_colab_intent(text: str) -> bool:
+    """True se il messaggio richiede Google Colab (notebook, GPU remota, colab-mcp)."""
+    return bool(re.search(
+        r"\b(google\s*colab|colab[\s_-]*mcp|su\s+colab|in\s+colab|con\s+colab|da\s+colab|"
+        r"usa\s+colab|collega\w*\s+colab|apri\s+colab|notebook\s+colab|colab\b|"
+        r"open_colab_browser_connection|mcp__google_colab__[a-z0-9_]+)\b",
+        (text or "").lower(),
+    ))
+
+
+def has_explicit_fusion_intent(text: str) -> bool:
+    """True se l'utente chiede esplicitamente di modellare/usare Autodesk Fusion 360."""
+    return bool(re.search(
+        r"\b(fusion\s*360|fusion_[a-z_]+|usa\s+fusion|in\s+fusion|su\s+fusion|con\s+fusion|"
+        r"tramite\s+fusion|da\s+fusion|a\s+fusion|apri\s+fusion|modella\w*\s+(?:in|su|con)\s+fusion|"
+        r"crea\w*\s+(?:in|su|con)\s+fusion)\b",
+        (text or "").lower(),
+    ))
+
+
 def has_cad_or_fusion_intent(text: str) -> bool:
     """True se il messaggio richiede modellazione 3D, CAD, PCB, SPICE, stampa 3D, datasheet o controllo Autodesk Fusion 360 / MCP."""
     return bool(re.search(
@@ -116,7 +136,11 @@ def classify_intent(
         r"\b(finanz[ae]|spes[ae] del mese|quanto ho speso|budget mensil|transazion[ei]|estratto conto|expense_tracker)\b",
         lower,
     ))
-    if agent_mode_enabled and (has_personal_os_keywords or has_cad_or_fusion_intent(lower)):
+    if agent_mode_enabled and (
+        has_personal_os_keywords
+        or has_cad_or_fusion_intent(lower)
+        or has_colab_intent(lower)
+    ):
         return "pc_agent"
 
     has_pc_keywords = bool(re.search(

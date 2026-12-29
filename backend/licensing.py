@@ -17,8 +17,8 @@ from typing import Any, Dict, List, Optional
 
 from config import DATA_DIR
 
-# Chiave pubblica Ed25519 placeholder per verifiche offline future (sostituibile via env)
-DEFAULT_PUBLIC_KEY_B64 = ""
+# Chiave pubblica Ed25519 ufficiale OmniLocal Pro (verifica offline delle licenze OMNI1.*)
+DEFAULT_PUBLIC_KEY_B64 = "sKFID7KEgl3E11A2iJGgyFBCn6LFZ_4FNB6Fdp6BYKM"
 LICENSE_FILE = DATA_DIR / "license.json"
 
 

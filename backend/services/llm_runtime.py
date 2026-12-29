@@ -98,38 +98,54 @@ def _auto_family_profile(model_id: str, local_engine: bool, is_qwen_quant: bool)
     if not local_engine:
         return {}
     fam = detect_model_family(model_id)
-    if fam == "qwen" or is_qwen_quant:
-        return {
-            "temperature": 0.55,
-            "top_p": 0.9,
-            "min_p": 0.05,
-            "repeat_penalty": 1.08,
-            "presence_penalty": 0.1,
-        }
-    if fam == "deepseek":
-        return {
-            "temperature": 0.6,
-            "top_p": 0.95,
-            "min_p": 0.05,
-            "repeat_penalty": 1.05,
-            "presence_penalty": 0.0,
-        }
     if fam == "gemma":
         return {
             "temperature": 0.7,
             "top_p": 0.95,
             "min_p": 0.05,
             "top_k": 64,
-            "repeat_penalty": 1.05,
-            "presence_penalty": 0.0,
+            "repeat_penalty": 1.08,
+            "presence_penalty": 0.15,
+            "dry_multiplier": 0.8,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 256,
+        }
+    if fam == "qwen" or is_qwen_quant:
+        return {
+            "temperature": 0.55,
+            "top_p": 0.9,
+            "min_p": 0.05,
+            "repeat_penalty": 1.08,
+            "presence_penalty": 0.12,
+            "dry_multiplier": 0.8,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 256,
+        }
+    if fam == "deepseek":
+        return {
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "min_p": 0.05,
+            "repeat_penalty": 1.06,
+            "presence_penalty": 0.08,
+            "dry_multiplier": 0.8,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 256,
         }
     if fam in ("llama", "generic_local"):
         return {
             "temperature": 0.65,
             "top_p": 0.92,
             "min_p": 0.05,
-            "repeat_penalty": 1.06,
-            "presence_penalty": 0.05,
+            "repeat_penalty": 1.07,
+            "presence_penalty": 0.1,
+            "dry_multiplier": 0.8,
+            "dry_base": 1.75,
+            "dry_allowed_length": 2,
+            "dry_penalty_last_n": 256,
         }
     return {}
 
@@ -194,6 +210,10 @@ def build_sampling_params(
     top_k = _parse_opt_int(cfg.get("top_k"))
     repeat_penalty = _parse_opt_float(cfg.get("repeat_penalty"))
     presence_penalty = _parse_opt_float(cfg.get("presence_penalty"))
+    dry_multiplier: Optional[float] = None
+    dry_base: Optional[float] = None
+    dry_allowed_length: Optional[int] = None
+    dry_penalty_last_n: Optional[int] = None
 
     if preset_key in SAMPLING_PRESETS:
         prof = SAMPLING_PRESETS[preset_key]
@@ -224,6 +244,11 @@ def build_sampling_params(
                 repeat_penalty = float(prof["repeat_penalty"])
             if presence_penalty is None and prof.get("presence_penalty") is not None:
                 presence_penalty = float(prof["presence_penalty"])
+            if prof.get("dry_multiplier") is not None:
+                dry_multiplier = float(prof["dry_multiplier"])
+                dry_base = float(prof.get("dry_base", 1.75))
+                dry_allowed_length = int(prof.get("dry_allowed_length", 2))
+                dry_penalty_last_n = int(prof.get("dry_penalty_last_n", 256))
 
     out: Dict[str, Any] = {
         "temperature": max(0.0, min(2.0, round(float(temp), 3))),
@@ -240,6 +265,14 @@ def build_sampling_params(
             out["top_k"] = int(top_k)
         if repeat_penalty is not None and 0.8 <= repeat_penalty <= 2.0:
             out["repeat_penalty"] = round(float(repeat_penalty), 3)
+        if dry_multiplier is not None and dry_multiplier > 0.0:
+            out["dry_multiplier"] = round(float(dry_multiplier), 3)
+            if dry_base is not None:
+                out["dry_base"] = round(float(dry_base), 3)
+            if dry_allowed_length is not None:
+                out["dry_allowed_length"] = int(dry_allowed_length)
+            if dry_penalty_last_n is not None:
+                out["dry_penalty_last_n"] = int(dry_penalty_last_n)
     return out
 
 

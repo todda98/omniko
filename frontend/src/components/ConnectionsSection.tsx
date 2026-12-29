@@ -236,6 +236,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
   const [mcpImportText, setMcpImportText] = useState('');
   const [mcpImportBusy, setMcpImportBusy] = useState(false);
   const [mcpSyncingId, setMcpSyncingId] = useState<string | null>(null);
+  const [colabConnecting, setColabConnecting] = useState(false);
   const [expandedMcpId, setExpandedMcpId] = useState<string | null>(null);
   const [mcpDraft, setMcpDraft] = useState({
     name: '',
@@ -763,6 +764,46 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
   const handleDeleteGoogle = async (id: string) => {
     await fetch(getApi(`/api/integrations/google/accounts/${encodeURIComponent(id)}`), { method: 'DELETE' });
     await loadOverview();
+  };
+
+  const handleConnectColab = async (openBrowser = true) => {
+    setColabConnecting(true);
+    setStatusBanner({
+      kind: 'ok',
+      text: openBrowser
+        ? 'Avvio Google Colab MCP… Si aprirà Google Colab nel browser sul PC: accetta la connessione entro 60 secondi.'
+        : 'Avvio daemon locale Google Colab MCP…',
+    });
+    try {
+      const res = await fetch(getApi('/api/integrations/colab/connect'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ open_browser: openBrowser }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+      if (d.browser_connected) {
+        setStatusBanner({
+          kind: 'ok',
+          text: `Google Colab GPU connesso! (${d.tools_count || 0} tool notebook sbloccati e pronti in chat)`,
+        });
+      } else if (openBrowser) {
+        setStatusBanner({
+          kind: 'err',
+          text: 'Daemon Colab attivo, ma il browser non ha completato il pairing entro 60s. Accedi a Google Colab nel browser e riprova.',
+        });
+      } else {
+        setStatusBanner({
+          kind: 'ok',
+          text: `Daemon Colab MCP pronto su 127.0.0.1:9105 (${d.tools_count || 1} tool).`,
+        });
+      }
+      await loadOverview();
+    } catch (err: any) {
+      setStatusBanner({ kind: 'err', text: `Errore Google Colab MCP: ${String(err?.message || err)}` });
+    } finally {
+      setColabConnecting(false);
+    }
   };
 
   const activeEmailHint = emailPresets.find(p => p.id === emailDraft.provider)?.hint || '';
@@ -1439,6 +1480,15 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
+                disabled={colabConnecting}
+                onClick={() => void handleConnectColab(true)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                {colabConnecting ? 'Pairing Colab...' : 'Collega Google Colab GPU'}
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowMcpImport(v => !v)}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium cursor-pointer"
               >
@@ -1666,6 +1716,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                       {srv.last_error && <div className="text-[11px] text-red-700 mt-0.5">{srv.last_error}</div>}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                      {srv.id === 'google_colab' && (
+                        <button
+                          type="button"
+                          onClick={() => void handleConnectColab(true)}
+                          disabled={colabConnecting}
+                          className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[11px] font-semibold text-amber-950 cursor-pointer disabled:opacity-50"
+                        >
+                          {colabConnecting ? 'Pairing...' : 'Apri Colab & Collega'}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => void handleSyncMcp(srv.id)}

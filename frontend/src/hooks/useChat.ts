@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { createStreamingTtsQueue, type StreamingTtsQueue, unlockSharedAudioSync } from '../lib/ttsPlayer';
 import { runWebLlmStream, type ClientHardwareInfo } from '../lib/webllm';
+import { getLocalLlmStatus, isLocalLlmSupported, runLocalLlmPrompt } from '../lib/localLlm';
 import { resolveWebLlmUiAction } from '../lib/webllmStream';
 import {
   createConversationApi,
@@ -766,6 +767,99 @@ export function useChat(deps: {
     }
     const text = rawTyped || 'Analizza questi allegati.';
     const chatSettings = getChatSettings ? getChatSettings(activeConvId) : settings;
+
+    // Android On-Device LiteRT-LM (.litertlm, es. MedGemma 2 E4B): funziona 100% offline sul telefono
+    const phoneLocalEnabled =
+      isLocalLlmSupported() &&
+      (() => {
+        try {
+          return localStorage.getItem('omnilocal_phone_local_llm') === '1';
+        } catch {
+          return false;
+        }
+      })();
+    if (phoneLocalEnabled) {
+      const llmStatus = getLocalLlmStatus();
+      if (!llmStatus.loaded) {
+        setRouteBlockedNotice(
+          'Modalità On-Device attiva, ma nessun file .litertlm è caricato. Vai in Impostazioni → Motore On-Device Telefono (LiteRT-LM) e carica il modello (es. MedGemma 2 E4B).',
+        );
+        return;
+      }
+      if (!textToSend) {
+        setInputText('');
+        setAttachments([]);
+      }
+      const targetConvIdLocal = activeConvId || 'local-phone';
+      const userMsgLocal: Message = {
+        id: `temp-${Date.now()}`,
+        conversation_id: targetConvIdLocal,
+        role: 'user',
+        content: text,
+        created_at: new Date().toISOString(),
+      };
+      setMessages(prev => [...prev, userMsgLocal]);
+      setIsStreaming(true);
+      setStreamingContent('');
+      setStreamingReasoning('');
+      setStreamingPlanSteps([]);
+      setStreamingAgentMeta(null);
+      setWebSearchProgress(`📱 ${llmStatus.modelName} (${llmStatus.backend || 'LiteRT-LM'} • offline)`);
+
+      let streamedTxt = '';
+      const controllerLocal = new AbortController();
+      abortControllerRef.current = controllerLocal;
+      const cancelNative = runLocalLlmPrompt(text, {
+        systemPrompt:
+          'Sei OmniLocal in esecuzione 100% offline sul telefono tramite LiteRT-LM. Rispondi in italiano in modo chiaro, conciso e preciso.',
+        resetConversation: messages.length === 0,
+        onChunk: delta => {
+          streamedTxt += delta;
+          setStreamingContent(streamedTxt);
+        },
+        onDone: meta => {
+          if (streamedTxt.trim()) {
+            const assistantMsg: Message = {
+              id: `asst-litert-${Date.now()}`,
+              conversation_id: targetConvIdLocal,
+              role: 'assistant',
+              content: streamedTxt,
+              reasoning_content: meta.elapsedMs
+                ? `LiteRT-LM • ${meta.backend || llmStatus.backend} • ${(meta.elapsedMs / 1000).toFixed(1)}s`
+                : undefined,
+              model: `${meta.modelName || llmStatus.modelName} (On-Device)`,
+              created_at: new Date().toISOString(),
+            };
+            setMessages(prev => [...prev, assistantMsg]);
+          }
+          setStreamingContent('');
+          setStreamingReasoning('');
+          setWebSearchProgress('');
+          setIsStreaming(false);
+          if (abortControllerRef.current === controllerLocal) abortControllerRef.current = null;
+        },
+        onError: errMsg => {
+          setMessages(prev => [
+            ...prev,
+            {
+              id: `err-litert-${Date.now()}`,
+              conversation_id: targetConvIdLocal,
+              role: 'assistant',
+              content: `⚠️ **Errore LiteRT-LM on-device:** ${errMsg}`,
+              model: llmStatus.modelName,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+          setStreamingContent('');
+          setStreamingReasoning('');
+          setWebSearchProgress('');
+          setIsStreaming(false);
+          if (abortControllerRef.current === controllerLocal) abortControllerRef.current = null;
+        },
+      });
+      controllerLocal.signal.addEventListener('abort', () => cancelNative(), { once: true });
+      return;
+    }
 
     // OL-10: decisione pura PRIMA di svuotare la bozza o fare chiamate di rete (es. createConversation).
     const routeDecision = decideChatRoute({

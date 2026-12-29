@@ -60,6 +60,7 @@ public class MainActivity extends BridgeActivity {
     // SAF: selettore documenti per il bridge JS (ACTION_OPEN_DOCUMENT).
     private static final int DOCUMENT_PICKER_REQUEST = 4104;
     private static final int WEB_MEDIA_PERMISSION_REQUEST = 4105;
+    private static final int PICK_LITERT_MODEL_REQUEST = 4106;
     private String mPendingDocumentMime = "*/*";
     private PermissionRequest mPendingWebPermissionRequest = null;
     private ActivityResultLauncher<Set<String>> mHealthPermissionLauncher;
@@ -451,6 +452,67 @@ public class MainActivity extends BridgeActivity {
             if (!isTrustedOrigin()) return;
             HealthSyncWorker.configure(MainActivity.this, serverUrl, apiToken, enabled, intervalMinutes);
         }
+
+        // --- On-Device LiteRT-LM (.litertlm) Bridge ---
+
+        @JavascriptInterface
+        public String localLlmStatus() {
+            if (!isTrustedOrigin()) return "{\"available\":false}";
+            return LocalLlmBridge.getStatusJson();
+        }
+
+        @JavascriptInterface
+        public String localLlmListModels() {
+            if (!isTrustedOrigin()) return "[]";
+            return LocalLlmBridge.listModelsJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void localLlmPickModel() {
+            if (!isTrustedOrigin()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(intent, PICK_LITERT_MODEL_REQUEST);
+                } catch (Exception e) {
+                    emitWindowEvent("omnilocal:local-llm-import", "{\"done\":false,\"error\":\"Impossibile aprire il selettore file.\"}");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void localLlmLoadModel(String fileName, String backend) {
+            if (!isTrustedOrigin()) return;
+            LocalLlmBridge.loadModel(MainActivity.this, fileName, backend != null ? backend : "gpu", MainActivity.this::emitWindowEvent);
+        }
+
+        @JavascriptInterface
+        public void localLlmUnloadModel() {
+            if (!isTrustedOrigin()) return;
+            LocalLlmBridge.unloadModel();
+            emitWindowEvent("omnilocal:local-llm-status", LocalLlmBridge.getStatusJson());
+        }
+
+        @JavascriptInterface
+        public boolean localLlmDeleteModel(String fileName) {
+            if (!isTrustedOrigin()) return false;
+            return LocalLlmBridge.deleteModel(MainActivity.this, fileName);
+        }
+
+        @JavascriptInterface
+        public void localLlmSendMessage(String prompt, String systemPrompt, boolean resetConversation) {
+            if (!isTrustedOrigin()) return;
+            LocalLlmBridge.sendMessage(prompt, systemPrompt, resetConversation, MainActivity.this::emitWindowEvent);
+        }
+
+        @JavascriptInterface
+        public void localLlmStop() {
+            if (!isTrustedOrigin()) return;
+            LocalLlmBridge.stopGeneration();
+        }
     }
 
     @Override
@@ -705,6 +767,12 @@ public class MainActivity extends BridgeActivity {
             if (mFilePathCallback != null) {
                 mFilePathCallback.onReceiveValue(results);
                 mFilePathCallback = null;
+            }
+            return;
+        }
+        if (requestCode == PICK_LITERT_MODEL_REQUEST) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                LocalLlmBridge.importModelFromUri(MainActivity.this, data.getData(), this::emitWindowEvent);
             }
             return;
         }

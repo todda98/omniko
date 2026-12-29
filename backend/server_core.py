@@ -144,6 +144,20 @@ _BLOCKED_WS_PARTS = {".git", ".venv", "venv", "node_modules", "__pycache__"}
 _BLOCKED_WS_FILES = {".env", "omnilocal.db", "omnilocal.db-wal", "omnilocal.db-shm"}
 
 
+def _get_allowed_preview_roots(primary_root: Path) -> list[Path]:
+    roots: list[Path] = [primary_root]
+    home = Path.home()
+    for rel in ("OmniLocalProjects", "Desktop", "Downloads"):
+        cand = home / rel
+        try:
+            resolved = cand.resolve()
+            if resolved not in roots:
+                roots.append(resolved)
+        except OSError:
+            pass
+    return roots
+
+
 def _resolve_workspace_safe(raw_path: str) -> tuple[Path, str]:
     cleaned = (raw_path or "").strip().strip('"').strip("'")
     if cleaned.lower().startswith("file:///"):
@@ -153,9 +167,11 @@ def _resolve_workspace_safe(raw_path: str) -> tuple[Path, str]:
     cleaned = cleaned.replace("\\", "/")
     root = pc_agent.DEFAULT_CWD.resolve()
     cand = Path(cleaned)
+    if not cand.is_absolute() and ".." in cand.parts:
+        raise HTTPException(status_code=403, detail="Percorso relativo fuori dal workspace non consentito.")
     target = cand.resolve() if cand.is_absolute() else (root / cleaned.lstrip("/")).resolve()
     # Consente percorsi brevi relativi a scratch/ (es. cad_projects/riva_hull_150/preview.png)
-    # mantenendo intatto il controllo sandbox `target.relative_to(root)` subito sotto.
+    # mantenendo intatto il controllo sandbox subito sotto.
     if (not target.exists() or not target.is_file()) and not cand.is_absolute() and ".." not in cand.parts:
         scratch_cand = (root / "scratch" / cleaned.lstrip("/")).resolve()
         if scratch_cand.exists() and scratch_cand.is_file():
@@ -171,6 +187,12 @@ def _resolve_workspace_safe(raw_path: str) -> tuple[Path, str]:
                 for csub in cad_root.iterdir():
                     if csub.is_dir():
                         search_dirs.append(csub)
+            projects_root = Path.home() / "OmniLocalProjects"
+            if projects_root.exists() and projects_root.is_dir():
+                search_dirs.append(projects_root)
+                for psub in projects_root.iterdir():
+                    if psub.is_dir():
+                        search_dirs.append(psub)
             matches = []
             for sdir in search_dirs:
                 if sdir.exists() and sdir.is_dir():
@@ -193,12 +215,20 @@ def _resolve_workspace_safe(raw_path: str) -> tuple[Path, str]:
             if matches:
                 matches.sort(key=lambda x: x[0], reverse=True)
                 target = matches[0][1].resolve()
-    try:
-        rel = target.relative_to(root).as_posix()
-    except ValueError:
+    rel: Optional[str] = None
+    in_primary_root = False
+    for allowed_root in _get_allowed_preview_roots(root):
+        try:
+            sub_rel = target.relative_to(allowed_root).as_posix()
+            in_primary_root = (allowed_root == root)
+            rel = sub_rel if in_primary_root else target.as_posix()
+            break
+        except ValueError:
+            continue
+    if rel is None:
         raise HTTPException(status_code=403, detail="Percorso fuori dal workspace OmniLocal.")
-    parts_lower = {p.lower() for p in Path(rel).parts}
-    if parts_lower & _BLOCKED_WS_PARTS or target.name.lower() in _BLOCKED_WS_FILES or target.suffix.lower() in (".pem", ".key", ".sqlite", ".db"):
+    check_parts = {p.lower() for p in (Path(rel).parts if in_primary_root else target.parts)}
+    if check_parts & _BLOCKED_WS_PARTS or target.name.lower() in _BLOCKED_WS_FILES or target.suffix.lower() in (".pem", ".key", ".sqlite", ".db"):
         raise HTTPException(status_code=403, detail="Accesso negato a file sensibile o di ambiente.")
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail=f"File non trovato: {rel}")

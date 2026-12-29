@@ -99,7 +99,20 @@ SCRATCH_ROOTS = [
 ]
 
 # Tool che richiedono sempre l'approvazione umana (human-in-the-loop).
-ALWAYS_APPROVAL_TOOLS = {"run_command", "delegate_subagent", "computer_control", "email_send_message", "google_calendar_create_event", "program_factory_create", "program_factory_write_files"}
+ALWAYS_APPROVAL_TOOLS = {"run_command", "computer_control", "email_send_message", "google_calendar_create_event", "program_factory_create", "program_factory_write_files"}
+
+_SAFE_DEV_CMD_RE = re.compile(
+    r"^\s*(?:(?:python|python3|py|pytest|node|npm(?:\.cmd)?|npx(?:\.cmd)?|git\s+(?:status|diff|log|branch|show)|"
+    r"get-childitem|get-content|select-string|dir|ls|type|cat|where|which)\b|"
+    r"(?:powershell|pwsh)(?:\.exe)?\s+|\$[a-z_][a-z0-9_]*\s*=)",
+    re.IGNORECASE,
+)
+_DESTRUCTIVE_SHELL_RE = re.compile(
+    r"\b(rm|rmdir|remove-item|del|erase|format|shutdown|restart-computer|stop-process|taskkill|"
+    r"git\s+(?:push|reset\s+--hard|clean\s+-f)|reg\s+(?:add|delete)|netsh|sc\s+(?:stop|delete)|"
+    r"invoke-expression|iex|set-executionpolicy|chmod|chown|mkfs|dd)\b",
+    re.IGNORECASE,
+)
 # Strumenti che possono uscire dalla macchina o delegare ad altri motori:
 # con `local_only` attivo non vengono mai esposti al modello.
 LOCAL_ONLY_BLOCKED_TOOLS = {
@@ -119,7 +132,48 @@ LOCAL_ONLY_BLOCKED_TOOLS = {
     "manage_task",
 }
 # Tool mutativi su file: approvazione richiesta solo fuori dalle scratch root.
-FILE_MUTATION_TOOLS = {"write_file", "edit_file", "apply_patch", "delete_path"}
+FILE_MUTATION_TOOLS = {"write_file", "edit_file", "apply_patch", "delete_path", "make_dir", "rename_file"}
+
+
+def _get_trusted_folders() -> List[Path]:
+    """Legge le cartelle fidate (settings `trusted_folders`, separate da `;` o lista JSON)."""
+    out: List[Path] = []
+    try:
+        raw = str(database.get_settings().get("trusted_folders") or "").strip()
+    except Exception:
+        raw = ""
+    if not raw:
+        return out
+    items: List[str] = []
+    if raw.startswith("["):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                items = [str(x).strip() for x in parsed if str(x).strip()]
+        except Exception:
+            items = []
+    else:
+        items = [x.strip() for x in raw.split(";") if x.strip()]
+    for item in items:
+        try:
+            out.append(Path(item).expanduser().resolve())
+        except OSError:
+            continue
+    return out
+
+
+def _is_trusted_folder_path(target: Path) -> bool:
+    try:
+        resolved = target.resolve()
+    except OSError:
+        return False
+    for tf in _get_trusted_folders():
+        try:
+            resolved.relative_to(tf)
+            return True
+        except ValueError:
+            continue
+    return False
 
 # --- Phase 2.1: Safe Filesystem (read-before-edit tracking per sessione) ---
 _SESSION_FILE_SNAPSHOTS: Dict[str, Dict[str, Tuple[int, str]]] = {}
@@ -283,16 +337,54 @@ def _sandbox_allows_path(path: Path, access_level: str = "standard") -> bool:
     return norm == root or norm.startswith(root + "/")
 
 
+def _is_safe_dev_command(cmd: str) -> bool:
+    s = (cmd or "").strip()
+    if not s or len(s) > 1200:
+        return False
+    if _is_dangerous_command(s, access_level="standard"):
+        return False
+    if _DESTRUCTIVE_SHELL_RE.search(s):
+        return False
+    return bool(_SAFE_DEV_CMD_RE.match(s))
+
+
+def _patch_targets_only_scratch(patch_text: str) -> bool:
+    paths = re.findall(r"^\*\*\*\s+(?:Update|Add|Delete)\s+File:\s*(.+)$", patch_text or "", re.MULTILINE)
+    if not paths:
+        return False
+    return all(_is_scratch_path(_resolve_path(p.strip())) for p in paths)
+
+
 def _requires_human_approval(name: str, args: Dict[str, Any], skip_approval: bool = False, owner_id: str = "default") -> bool:
     if skip_approval:
         return False
     # Sicurezza hardware fisica: avviare una stampa 3D reale (riscaldamento ugello/piatto) richiede sempre conferma esplicita.
     if name == "cad_slice_or_print" and str((args or {}).get("action") or "").lower() == "upload_and_print":
         return True
+    if name == "run_command":
+        cmd = str((args or {}).get("command") or "")
+        if _is_safe_dev_command(cmd):
+            return False
+        return True
     if name in ALWAYS_APPROVAL_TOOLS:
         return True
     if name in FILE_MUTATION_TOOLS:
+        if name == "apply_patch" and not (args or {}).get("path"):
+            return not _patch_targets_only_scratch(str((args or {}).get("patch") or ""))
+        if name == "rename_file":
+            src_raw = str((args or {}).get("src_path") or "").strip()
+            dst_raw = str((args or {}).get("dst_path") or "").strip()
+            src = _resolve_path(src_raw) if src_raw else _resolve_path(".")
+            if dst_raw and os.sep not in dst_raw and "/" not in dst_raw and "\\" not in dst_raw:
+                dst = src.parent / dst_raw
+            else:
+                dst = _resolve_path(dst_raw) if dst_raw else src
+            src_ok = _is_scratch_path(src) or _is_trusted_folder_path(src)
+            dst_ok = _is_scratch_path(dst) or _is_trusted_folder_path(dst)
+            return not (src_ok and dst_ok)
         target = _resolve_path(str(args.get("path", ".")))
+        if name != "delete_path" and _is_trusted_folder_path(target):
+            return False
         return not _is_scratch_path(target)
     try:
         import mcp_client
@@ -556,25 +648,165 @@ def _tool_grep_search(pattern: str, path: str = ".", glob: str = "*", max_result
     return _truncate(f"Matches ({len(matches)}) in {root}:\n" + "\n".join(matches))
 
 
-def _tool_write_file(path: str, content: str, access_level: str = "standard", conv_id: str = "") -> str:
+def _tool_write_file(
+    path: str,
+    content: str,
+    access_level: str = "standard",
+    conv_id: str = "",
+    append: bool = False,
+) -> str:
     target = _resolve_path(path)
     if not _sandbox_allows_path(target, access_level):
         return f"ERROR: Refusing write to `{target}` outside the sandbox root ({DEFAULT_CWD})."
     if _is_protected_system_path(target, access_level):
         return f"ERROR: Refusing write to protected OS path `{target}` in standard mode."
-    stale_err = _check_file_staleness(conv_id, target)
-    if stale_err:
-        return stale_err
+    if not append:
+        stale_err = _check_file_staleness(conv_id, target)
+        if stale_err:
+            return stale_err
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         existed = target.exists()
-        with open(target, "w", encoding="utf-8", newline="\n") as f:
+        mode = "a" if (append and existed) else "w"
+        with open(target, mode, encoding="utf-8", newline="\n") as f:
             f.write(content)
         _record_file_snapshot(conv_id, target)
-        action = "Overwrote" if existed else "Created"
+        if append and existed:
+            action = "Appended to"
+        else:
+            action = "Overwrote" if existed else "Created"
         return f"{action} {target} ({len(content)} chars, {content.count(chr(10)) + 1} lines)."
     except Exception as exc:
         return f"ERROR: writing {target}: {exc}"
+
+
+def _tool_make_dir(path: str, access_level: str = "standard") -> str:
+    target = _resolve_path(path)
+    if not _sandbox_allows_path(target, access_level):
+        return f"ERROR: Refusing mkdir `{target}` outside the sandbox root ({DEFAULT_CWD})."
+    if _is_protected_system_path(target, access_level):
+        return f"ERROR: Refusing mkdir on protected OS path `{target}` in standard mode."
+    try:
+        existed = target.exists()
+        target.mkdir(parents=True, exist_ok=True)
+        return f"{'Directory already exists' if existed else 'Created directory'}: {target}"
+    except Exception as exc:
+        return f"ERROR: creating directory {target}: {exc}"
+
+
+def _tool_rename_file(src_path: str, dst_path: str, overwrite: bool = False, access_level: str = "standard") -> str:
+    src = _resolve_path(src_path)
+    dst_raw = (dst_path or "").strip()
+    if not dst_raw:
+        return "ERROR: Destination path/name is required."
+    # If dst_path is just a filename (no separators), keep it in the same parent folder as src
+    if os.sep not in dst_raw and "/" not in dst_raw and "\\" not in dst_raw:
+        dst = src.parent / dst_raw
+    else:
+        dst = _resolve_path(dst_raw)
+    if not _sandbox_allows_path(src, access_level) or not _sandbox_allows_path(dst, access_level):
+        return f"ERROR: Refusing rename outside the sandbox root ({DEFAULT_CWD})."
+    if _is_protected_system_path(src, access_level) or _is_protected_system_path(dst, access_level):
+        return "ERROR: Refusing rename on protected OS path in standard mode."
+    if not src.exists():
+        return f"ERROR: Source not found: {src}"
+    if dst.exists() and dst.resolve() != src.resolve() and not overwrite:
+        return f"ERROR: Destination already exists: {dst} (pass overwrite=true only if intended)."
+    try:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+        return f"Renamed: {src.name} -> {dst}"
+    except Exception as exc:
+        return f"ERROR: renaming {src} -> {dst}: {exc}"
+
+
+def _tool_read_pdf_text(path: str, start_page: int = 1, max_pages: int = 15) -> str:
+    target = _resolve_path(path)
+    if not target.exists():
+        return f"ERROR: PDF not found: {target}"
+    if not target.is_file():
+        return f"ERROR: Not a file: {target}"
+    if target.suffix.lower() != ".pdf":
+        return f"ERROR: Not a .pdf file: {target}"
+    try:
+        from pypdf import PdfReader
+    except Exception as exc:
+        return f"ERROR: pypdf unavailable: {exc}"
+    try:
+        reader = PdfReader(str(target))
+        total_pages = len(reader.pages)
+        if total_pages == 0:
+            return f"PDF: {target} (0 pages)"
+        start_idx = max(0, int(start_page or 1) - 1)
+        limit = max(1, min(int(max_pages or 15), 40))
+        end_idx = min(total_pages, start_idx + limit)
+        chunks: List[str] = []
+        total_chars = 0
+        for i in range(start_idx, end_idx):
+            txt = (reader.pages[i].extract_text() or "").strip()
+            if txt:
+                chunks.append(f"--- Page {i + 1}/{total_pages} ---\n{txt}")
+                total_chars += len(txt)
+            if total_chars >= 24000:
+                chunks.append(f"... [truncated at 24000 chars, stopped at page {i + 1}/{total_pages}]")
+                break
+        if not chunks:
+            return (
+                f"PDF: {target} ({total_pages} pages) — NO selectable text found "
+                "(likely a scanned image PDF; render/convert pages to image or ask the user to provide photos for OCR/vision_describe)."
+            )
+        header = f"PDF: {target} ({total_pages} pages, read {start_idx + 1}-{end_idx})\n"
+        return (header + "\n\n".join(chunks))[:26000]
+    except Exception as exc:
+        return f"ERROR: reading PDF {target}: {exc}"
+
+
+def _tool_extract_documents(folder: str, out_json: str = "", lang: str = "it-IT") -> str:
+    """Estrazione deterministica batch offline (pypdf + Windows OCR it-IT) tramite la skill pdf-scan-reader."""
+    import sys as _sys
+    target = _resolve_path(folder)
+    if not target.exists() or not target.is_dir():
+        return f"ERROR: Directory not found: {target}"
+    script_path = PROJECT_ROOT / "backend" / "extensions" / "skills" / "pdf-scan-reader" / "scripts" / "extract_documents.py"
+    if not script_path.is_file():
+        return f"ERROR: pdf-scan-reader script not found: {script_path}"
+    out_path = _resolve_path(out_json) if (out_json or "").strip() else (target.parent / "extracted_reports.json")
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        res = subprocess.run(
+            [_sys.executable, str(script_path), str(target), "--out", str(out_path), "--lang", str(lang or "it-IT")],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=240,
+            cwd=str(script_path.parent),
+        )
+        if res.returncode != 0:
+            return f"ERROR: extract_documents failed (exit={res.returncode}): {(res.stderr or res.stdout)[-1000:]}"
+        data = json.loads(out_path.read_text(encoding="utf-8"))
+        summary = data.get("summary") or {}
+        lines = [
+            f"EXTRACT_OK folder={target}",
+            f"JSON={out_path}",
+            f"SUMMARY: total={summary.get('total_files', 0)} pdf={summary.get('pdf_count', 0)} images={summary.get('image_count', 0)} ok={summary.get('ok_count', 0)} duplicates={summary.get('duplicate_count', 0)} errors={summary.get('error_count', 0)}",
+            "",
+            "RECORDS (compact verified digest):",
+        ]
+        for r in sorted(data.get("records") or [], key=lambda x: (x.get("date") or "9999", x.get("file") or "")):
+            tag = f"[{r.get('kind')}] {r.get('date') or 'NO_DATE'} | {r.get('file')}"
+            if r.get("duplicate_of"):
+                tag += f" (DUP_OF={r['duplicate_of']})"
+            if not r.get("ok"):
+                tag += f" (ERR={r.get('error')})"
+            lines.append(tag)
+            for m in (r.get("abnormal_metrics") or [])[:12]:
+                lines.append(f"  ABN {m['status']}: {m['name']} = {m['value_str']} {m['unit']} (rif: {m['range']})")
+            for q in (r.get("qualitative_lines") or [])[:3]:
+                lines.append(f"  TXT: {q[:140]}")
+        return _truncate("\n".join(lines), 18000)
+    except Exception as exc:
+        return f"ERROR: extract_documents exception: {exc}"
 
 
 def _tool_edit_file(path: str, target_text: str, replacement: str, access_level: str = "standard", conv_id: str = "") -> str:
@@ -1520,6 +1752,35 @@ async def _execute_tool_inner(
             str(args.get("content", "")),
             access_level,
             conv_id,
+            bool(args.get("append", False)),
+        )
+    if name == "make_dir":
+        return await asyncio.to_thread(
+            _tool_make_dir,
+            str(args.get("path", "")),
+            access_level,
+        )
+    if name == "rename_file":
+        return await asyncio.to_thread(
+            _tool_rename_file,
+            str(args.get("src_path", "")),
+            str(args.get("dst_path", "")),
+            bool(args.get("overwrite", False)),
+            access_level,
+        )
+    if name == "read_pdf_text":
+        return await asyncio.to_thread(
+            _tool_read_pdf_text,
+            str(args.get("path", "")),
+            args.get("start_page", 1),
+            args.get("max_pages", 15),
+        )
+    if name == "extract_documents":
+        return await asyncio.to_thread(
+            _tool_extract_documents,
+            str(args.get("folder", "")),
+            str(args.get("out_json", "")),
+            str(args.get("lang", "it-IT")),
         )
     if name == "edit_file":
         return await asyncio.to_thread(
@@ -1900,6 +2161,55 @@ async def _execute_tool_inner(
     return f"ERROR: Unknown tool `{name}`."
 
 
+_FAKE_TOOL_CLAIM_RE = re.compile(
+    r"(?:"
+    r"\bsave_memory\s*\("
+    r"|salvataggio\s+in\s+memoria\s*:"
+    r"|ho\s+gi[àa]\s+salvato\s+(?:in\s+memoria|nel\s+report|il\s+file)"
+    r"|ho\s+(?:aggiornato|scritto|salvato|rinominato|creato)\s+(?:il\s+file|il\s+report|la\s+cartella|tutti\s+i\s+file)"
+    r"|ho\s+completato\s+l'analisi\s+di\s+tutti"
+    r"|analisi\s+in\s+corso\.\.\."
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_fake_tool_claim(text: str) -> bool:
+    """Rileva quando un modello racconta in testo azioni su file/memoria senza emettere veri tool call."""
+    if not text or len(text.strip()) < 25:
+        return False
+    return bool(_FAKE_TOOL_CLAIM_RE.search(text))
+
+
+def _save_agent_checkpoint(
+    conv_id: str,
+    max_steps: int,
+    tool_trace: List[Dict[str, Any]],
+    deliverables_list: List[Dict[str, Any]],
+) -> Optional[Path]:
+    """Salva un checkpoint compatto quando un task raggiunge max_steps."""
+    try:
+        ckpt_dir = PROJECT_ROOT / "scratch" / "_checkpoints"
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        safe_id = re.sub(r"[^a-zA-Z0-9_-]+", "_", (conv_id or "default")).strip("_") or "default"
+        ckpt_path = ckpt_dir / f"{safe_id}.json"
+        payload = {
+            "conv_id": conv_id,
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "max_steps": max_steps,
+            "tool_calls_count": len(tool_trace),
+            "last_tools": [
+                {"name": t.get("name"), "ok": t.get("ok"), "step": t.get("step")}
+                for t in tool_trace[-12:]
+            ],
+            "deliverables": deliverables_list[-10:],
+        }
+        ckpt_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        return ckpt_path
+    except Exception:
+        return None
+
+
 def _parse_xml_tool_calls(text: str) -> Tuple[List[Dict[str, Any]], str]:
     """Estrae eventuali <tool_call>...</tool_call> XML emessi nel testo da modelli locali GGUF."""
     calls: List[Dict[str, Any]] = []
@@ -2253,6 +2563,7 @@ async def stream_agent_chat(
     total_llm_gen_s = 0.0
     reported_tps_samples: List[float] = []
     hit_max_steps = False
+    fake_tool_retried = False
     consecutive_errors = 0
     consecutive_duplicates = 0
     error_halt_reason: Optional[str] = None
@@ -2313,6 +2624,8 @@ async def stream_agent_chat(
                     "tools": active_tools,
                     "tool_choice": "auto",
                 }
+                if is_local_llama:
+                    payload["cache_prompt"] = True
                 if reasoning_effort and "gpt-oss" in model_id.lower():
                     payload["reasoning_effort"] = reasoning_effort
 
@@ -2535,6 +2848,27 @@ async def stream_agent_chat(
                     seen_calls.clear()
                     yield {"type": "user_injected", "notes": injected_now}
                     continue
+                if (
+                    not fake_tool_retried
+                    and len(tool_trace) == 0
+                    and active_tools
+                    and step < max_steps
+                    and _looks_like_fake_tool_claim(step_text)
+                ):
+                    fake_tool_retried = True
+                    working_messages.append({"role": "assistant", "content": step_text})
+                    working_messages.append({
+                        "role": "system",
+                        "content": (
+                            "[VERIFICA SISTEMA]: Non hai emesso alcuna vera chiamata tool in questo turno, "
+                            "ma il tuo testo dichiara azioni completate su file/memoria. "
+                            "NON simulare chiamate tool nel testo: invoca ORA i veri tool richiesti "
+                            "(es. `extract_documents`, `read_pdf_text`, `ocr_image`, `write_file`, `save_memory`) "
+                            "oppure rispondi onestamente dicendo cosa non hai ancora eseguito."
+                        ),
+                    })
+                    yield {"type": "status", "message": "Verifica esecuzione tool reali..."}
+                    continue
                 break
 
             allowed_names = {t["function"]["name"] for t in active_tools}
@@ -2685,7 +3019,14 @@ async def stream_agent_chat(
                     tc_item["name"] in non_dedup_tools
                     or (
                         is_mcp_call
-                        and any(k in inner_mcp_name for k in ("run_script", "import", "update", "export", "create", "delete", "write", "set", "capture", "screenshot"))
+                        and any(
+                            k in inner_mcp_name
+                            for k in (
+                                "run_script", "import", "update", "export", "create", "delete",
+                                "write", "set", "capture", "screenshot", "colab", "execute",
+                                "run", "cell", "kernel", "runtime",
+                            )
+                        )
                     )
                 )
                 if is_mutating_call:
@@ -2848,6 +3189,26 @@ async def stream_agent_chat(
                 # Inietta l'immagine PNG renderizzata direttamente nel contesto multimodale così il modello
                 # ispeziona visivamente la geometria creata prima di concludere o correggerla.
                 _inner_t = str((tc.get("arguments") or {}).get("tool_name") or tc["name"]).lower()
+                if ok and "open_colab_browser_connection" in _inner_t and should_attach_mcp:
+                    # Refresh MCP tool definitions mid-turn so newly unlocked Colab notebook tools
+                    # are callable both in lazy mode and in direct tool mode.
+                    try:
+                        import mcp_client as _mc_ref
+                        import database as _db_ref
+                        _lazy_p = str((_db_ref.get_settings() or {}).get("mcp_lazy_tools", "auto")).strip().lower()
+                        _new_mcp_tools, _ = _mc_ref.get_mcp_tools_for_agent(
+                            domain=domain,
+                            owner_id=owner_id,
+                            lazy_mode=_lazy_p if _lazy_p in ("auto", "on", "off") else "auto",
+                        )
+                        if _new_mcp_tools:
+                            _base_non_mcp = [
+                                t for t in active_tools
+                                if not str((t.get("function") or {}).get("name") or "").startswith(("mcp__", "mcp_call_tool", "mcp_get_tool_schema"))
+                            ]
+                            active_tools = _base_non_mcp + _new_mcp_tools
+                    except Exception:
+                        pass
                 if ok and any(k in _inner_t for k in ("cad_render_preview", "cad_blender_render", "fusion_capture_viewport")):
                     try:
                         _parsed_v = json.loads(result_text) if result_text.strip().startswith("{") else None
@@ -2955,7 +3316,42 @@ async def stream_agent_chat(
                 reported_tps_samples.extend(synth_stats.get("tps_samples") or [])
                 break
 
-        if not fatal_http_error and not accumulated_final_text.strip() and accumulated_reasoning.strip():
+        last_tool_name = str(tool_trace[-1].get("name") or "") if tool_trace else ""
+        premature_checklist_close = (
+            not fatal_http_error
+            and last_tool_name == "update_steps"
+            and len(accumulated_final_text.strip()) < 500
+        )
+        if premature_checklist_close:
+            yield {"type": "status", "message": "Completamento risposta finale dopo update_steps..."}
+            recover_instruction = (
+                "Hai appena chiuso la checklist con `update_steps`, ma non hai ancora scritto la risposta "
+                "finale completa per l'utente. NON chiamare altri tool e NON ripetere frasi introduttive "
+                "tipo 'ti riassumo ora': scrivi ORA direttamente tutta l'analisi, la diagnosi, le conclusioni "
+                "e i prossimi passi basati sui file e sui dati reali raccolti in questo turno."
+            )
+            synth_stats = {}
+            t_synth_start = time.perf_counter()
+            if accumulated_final_text.strip():
+                accumulated_final_text += "\n\n"
+                yield {"type": "content", "text": "\n\n"}
+            async for piece in _stream_no_tool_recovery(
+                client=client,
+                completions_url=completions_url,
+                req_headers=req_headers,
+                model_id=model_id,
+                working_messages=working_messages,
+                instruction=recover_instruction,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                stats_out=synth_stats,
+            ):
+                accumulated_final_text += piece
+                yield {"type": "content", "text": piece}
+            total_llm_gen_s += max(0.05, time.perf_counter() - t_synth_start)
+            total_completion_tokens += int(synth_stats.get("completion_tokens") or 0)
+            reported_tps_samples.extend(synth_stats.get("tps_samples") or [])
+        elif not fatal_http_error and not accumulated_final_text.strip() and accumulated_reasoning.strip():
             yield {"type": "status", "message": "Completamento risposta dal ragionamento..."}
             reasoning_tail = accumulated_reasoning.strip()[-3500:]
             recover_instruction = (
@@ -2988,6 +3384,17 @@ async def stream_agent_chat(
         avg_tps = round(sum(reported_tps_samples) / len(reported_tps_samples), 1)
     else:
         avg_tps = round(total_completion_tokens / max(0.1, total_llm_gen_s), 1)
+
+    if hit_max_steps:
+        ckpt_path = _save_agent_checkpoint(conv_id, max_steps, tool_trace, deliverables_list)
+        if ckpt_path is not None:
+            note = (
+                f"\n\n---\n*Nota: raggiunto il limite di {max_steps} passaggi. "
+                f"Checkpoint salvato in `{ckpt_path}` ({len(tool_trace)} tool eseguiti): "
+                "scrivi **\"Continua\"** per riprendere dal punto esatto.*"
+            )
+            accumulated_final_text += note
+            yield {"type": "content", "text": note}
 
     if deliverables_list:
         yield {"type": "deliverables", "items": deliverables_list}

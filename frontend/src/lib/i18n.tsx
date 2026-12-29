@@ -153,7 +153,7 @@ function initialLang(): Lang {
   } catch {
     /* localStorage unavailable */
   }
-  return (navigator.language || 'en').toLowerCase().startsWith('it') ? 'it' : 'en';
+  return 'en';
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
