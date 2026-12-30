@@ -3,7 +3,7 @@ import { Download, X } from 'lucide-react';
 import { isNativeApp } from '../lib/apkUpdate';
 import { useI18n } from '../lib/i18n';
 
-const CURRENT_VERSION = '2.12.1';
+const CURRENT_VERSION = '2.12.2';
 const RELEASES_API = 'https://api.github.com/repos/todda98/omnilocal-ai/releases?per_page=1';
 const DISMISS_KEY = 'omnilocal_release_dismissed_tag';
 
