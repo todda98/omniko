@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { appendApiTokenQuery } from '../lib/token';
+import { useI18n } from '../lib/i18n';
 
 export interface WorkspaceFileInfo {
   ok: boolean;
@@ -50,6 +51,7 @@ export function WorkspacePreviewDrawer({
   onSelectPath,
   onClose,
 }: WorkspacePreviewDrawerProps) {
+  const { L } = useI18n();
   const [fileInfo, setFileInfo] = useState<WorkspaceFileInfo | null>(null);
   const [recentFiles, setRecentFiles] = useState<RecentWorkspaceItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -131,10 +133,10 @@ export function WorkspacePreviewDrawer({
           )}
           <div className="min-w-0">
             <div className="text-xs font-semibold text-zinc-900 truncate">
-              {fileInfo?.name || 'Anteprima File & Web'}
+              {fileInfo?.name || L('Anteprima File & Web', 'File & Web Preview')}
             </div>
             <div className="text-[11px] font-mono text-zinc-500 truncate">
-              {fileInfo?.rel_path || targetPath || 'Seleziona un file recente'}
+              {fileInfo?.rel_path || targetPath || L('Seleziona un file recente', 'Select a recent file')}
             </div>
           </div>
         </div>
@@ -148,7 +150,7 @@ export function WorkspacePreviewDrawer({
               title="Alterna anteprima live e codice sorgente"
             >
               {htmlMode === 'preview' ? <Code2 className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />}
-              <span>{htmlMode === 'preview' ? 'Codice' : 'Live'}</span>
+              <span>{htmlMode === 'preview' ? L('Codice', 'Code') : 'Live'}</span>
             </button>
           )}
 

@@ -106,7 +106,7 @@ export function ChatComposer({
   modelBadgeLabel = 'Modello',
   onOpenModelPicker,
 }: ChatComposerProps) {
-  const { t } = useI18n();
+  const { t, L } = useI18n();
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -669,7 +669,7 @@ export function ChatComposer({
           }}
           placeholder={
             isStreaming
-              ? 'Aggiungi info al turno in corso (o /btw per domanda a lato)...'
+              ? L('Aggiungi info al turno in corso (o /btw per domanda a lato)...', 'Add info to the current turn (or /btw for a side question)...')
               : t('composerPlaceholder')
           }
           rows={1}
