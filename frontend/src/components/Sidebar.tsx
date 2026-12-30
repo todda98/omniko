@@ -32,7 +32,7 @@ import { ProBadge } from './ProFeatureGate';
 
 type HouseProgram = { id: string; name: string; kind?: string; target_tab?: string; target_url?: string };
 const DEFAULT_HOUSE_PROGRAMS: HouseProgram[] = [
-  { id: 'builtin-pantry', name: 'Dispensa', kind: 'internal', target_tab: 'pantry' },
+  { id: 'builtin-pantry', name: 'Pantry', kind: 'internal', target_tab: 'pantry' },
 ];
 
 interface SidebarProps {

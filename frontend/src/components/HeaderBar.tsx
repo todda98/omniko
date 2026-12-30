@@ -141,7 +141,7 @@ export function HeaderBar({
       ? status.active_model.split(/[/\\]/).pop()?.replace(/\.gguf$/i, '')
       : '') ||
     models.find(m => m.id === selectedModel)?.name?.split('(')[0].trim() ||
-    (provider === 'strata' ? strataInstances[0]?.model_id || 'Strata' : settings.api_model || 'Nessun modello attivo');
+    (provider === 'strata' ? strataInstances[0]?.model_id || 'Strata' : settings.api_model || 'No active model');
 
   const ctxK = status?.context_size
     ? `${Math.round(status.context_size / 1024)}K`

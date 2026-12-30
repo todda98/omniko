@@ -92,18 +92,18 @@ const FEATURE_COPY: Record<
     titleIt: 'App Factory & Personal OS',
     titleEn: 'App Factory & Personal OS',
     descIt:
-      'App Factory, Expense Tracker, Allenamento Pro, Dispensa, Finanza, Salute e micro-app web interne con stato sincronizzato sono inclusi in OmniLocal Pro.',
+      'App Factory, Workout Pro, Dispensa, Finanza, Salute e micro-app web interne con stato sincronizzato sono inclusi in OmniLocal Pro.',
     descEn:
-      'App Factory, Expense Tracker, Workout Pro, Pantry, Finance, Health and internal web micro-apps with synced SQLite state are included in OmniLocal Pro.',
+      'App Factory, Workout Pro, Pantry, Finance, Health and internal web micro-apps with synced SQLite state are included in OmniLocal Pro.',
     bulletsIt: [
       'Crea e modifica micro-app web interne direttamente dalla chat',
       'Stato SQLite condiviso tra micro-app, browser e agenti AI',
-      'Suite Personal OS integrata (Spese, Dispensa, Allenamento, Dashboard)',
+      'Suite Personal OS integrata (Dispensa, Allenamento, Salute, Dashboard)',
     ],
     bulletsEn: [
       'Create and update internal web micro-apps directly from chat',
       'Shared SQLite state across micro-apps, browser and AI agents',
-      'Integrated Personal OS suite (Expenses, Pantry, Workouts, Dashboard)',
+      'Integrated Personal OS suite (Pantry, Workouts, Health, Dashboard)',
     ],
   },
   memory: {
