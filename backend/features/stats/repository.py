@@ -12,8 +12,41 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _ensure_stats_tables(conn: Any) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS llm_usage (
+            id TEXT PRIMARY KEY,
+            owner_id TEXT DEFAULT 'default',
+            conversation_id TEXT DEFAULT '',
+            message_id TEXT DEFAULT '',
+            agent_id TEXT DEFAULT '',
+            model TEXT DEFAULT '',
+            prompt_tokens INTEGER DEFAULT 0,
+            completion_tokens INTEGER DEFAULT 0,
+            duration_ms INTEGER DEFAULT 0,
+            created_at TEXT
+        )"""
+    )
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS resource_samples (
+            id TEXT PRIMARY KEY,
+            cpu_pct REAL DEFAULT 0,
+            ram_used_mb REAL DEFAULT 0,
+            ram_total_mb REAL DEFAULT 0,
+            disk_used_gb REAL DEFAULT 0,
+            disk_total_gb REAL DEFAULT 0,
+            gpu_used_mb REAL DEFAULT 0,
+            gpu_total_mb REAL DEFAULT 0,
+            gpu_temp_c REAL DEFAULT 0,
+            gpu_util_pct REAL DEFAULT 0,
+            created_at TEXT
+        )"""
+    )
+
+
 def list_usage(owner_id: str, since_date: str) -> List[Dict[str, Any]]:
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         rows = conn.execute(
             "SELECT * FROM llm_usage WHERE owner_id = ? AND substr(created_at, 1, 10) >= ? ORDER BY created_at",
             (owner_id, since_date),
@@ -24,6 +57,7 @@ def list_usage(owner_id: str, since_date: str) -> List[Dict[str, Any]]:
 def insert_usage(owner_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
     uid = uuid.uuid4().hex[:12]
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         conn.execute(
             """INSERT INTO llm_usage
             (id, owner_id, conversation_id, message_id, agent_id, model, prompt_tokens, completion_tokens, duration_ms, created_at)
@@ -63,6 +97,7 @@ def list_agent_runs(since_date: str) -> List[Dict[str, Any]]:
 
 def insert_resource_sample(sample: Dict[str, Any]) -> None:
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         conn.execute(
             """INSERT INTO resource_samples
             (id, cpu_pct, ram_used_mb, ram_total_mb, disk_used_gb, disk_total_gb,
@@ -82,6 +117,7 @@ def insert_resource_sample(sample: Dict[str, Any]) -> None:
 
 def list_resource_samples(since_iso: str) -> List[Dict[str, Any]]:
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         rows = conn.execute(
             "SELECT * FROM resource_samples WHERE created_at >= ? ORDER BY created_at ASC",
             (since_iso,),
@@ -91,6 +127,7 @@ def list_resource_samples(since_iso: str) -> List[Dict[str, Any]]:
 
 def latest_resource_sample() -> Optional[Dict[str, Any]]:
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         row = conn.execute(
             "SELECT * FROM resource_samples ORDER BY created_at DESC LIMIT 1"
         ).fetchone()
@@ -99,6 +136,7 @@ def latest_resource_sample() -> Optional[Dict[str, Any]]:
 
 def prune_resource_samples(older_than_iso: str) -> int:
     with database.get_connection() as conn:
+        _ensure_stats_tables(conn)
         cur = conn.execute("DELETE FROM resource_samples WHERE created_at < ?", (older_than_iso,))
         conn.commit()
         return cur.rowcount

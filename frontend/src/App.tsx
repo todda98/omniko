@@ -27,7 +27,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { ModelPickerSheet } from './components/ModelPickerSheet';
 import { SearchPaletteModal } from './components/SearchPaletteModal';
 import { FirstRunGuideModal, hasCompletedOnboarding } from './components/FirstRunGuideModal';
-import { PersonalTrainerAppModal } from './components/PersonalTrainerAppModal';
 import { ChatView } from './views/ChatView';
 import { AppsView } from './views/AppsView';
 import { ModelHubView } from './views/ModelHubView';
@@ -62,7 +61,6 @@ export default function App() {
   const [autoOpenExpense, setAutoOpenExpense] = useState(false);
   const [autoOpenWebApp, setAutoOpenWebApp] = useState<any>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !hasCompletedOnboarding());
-  const [showPersonalTrainer, setShowPersonalTrainer] = useState(false);
   const [settingsInitialCategory, setSettingsInitialCategory] = useState<string>('tutto');
   const [agentUnreadCount, setAgentUnreadCount] = useState<number>(0);
   const notifiedAgentRunsRef = useRef<Set<string> | null>(null);
@@ -997,9 +995,6 @@ export default function App() {
           setAutoOpenExpense(true);
           navigateToTab('apps');
         }}
-        onOpenPersonalTrainer={() => {
-          setShowPersonalTrainer(true);
-        }}
         onOpenWebApp={prog => {
           setAutoOpenWebApp(prog);
           navigateToTab('apps');
@@ -1204,7 +1199,6 @@ export default function App() {
               autoOpenWebApp={autoOpenWebApp}
               onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
               onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
-              onOpenPersonalTrainer={() => setShowPersonalTrainer(true)}
             />
           )
         )}
@@ -1636,17 +1630,6 @@ export default function App() {
         onOpenSettings={() => {
           setSettingsInitialCategory('connessione');
           navigateToTab('settings');
-        }}
-      />
-
-      <PersonalTrainerAppModal
-        open={showPersonalTrainer}
-        onClose={() => setShowPersonalTrainer(false)}
-        onAskCoach={prompt => {
-          setShowPersonalTrainer(false);
-          navigateToTab('chat');
-          setInputText(prompt);
-          window.setTimeout(() => chatInputRef.current?.focus(), 80);
         }}
       />
 

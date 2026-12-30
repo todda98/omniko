@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Receipt, Settings, ShieldAlert, Sparkles, XCircle } from 'lucide-react';
+import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Settings, ShieldAlert, Sparkles, XCircle } from 'lucide-react';
 import type { AppTab, McpAppMeta } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
@@ -16,14 +16,13 @@ interface Props {
   autoOpenWebApp?: any;
   onAutoOpenWebAppConsumed?: () => void;
   onEditWithJarvis?: (program: any) => void;
-  onOpenPersonalTrainer?: () => void;
 }
 
 /**
  * Vista "App" (OL-15): raccoglie Dashboard, Spese (app web integrata),
  * Dispensa, Programmi e gli accessi rapidi a Modelli e Impostazioni.
  */
-export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsumed, autoOpenWebApp, onAutoOpenWebAppConsumed, onEditWithJarvis, onOpenPersonalTrainer }: Props) {
+export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsumed, autoOpenWebApp, onAutoOpenWebAppConsumed, onEditWithJarvis }: Props) {
   const { t, L } = useI18n();
   const [programs, setPrograms] = useState<any[]>([]);
   const [mcpApps, setMcpApps] = useState<McpAppMeta[]>([]);
@@ -161,8 +160,11 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
     },
     {
       id: 'worldfin',
-      title: 'WorldFin',
-      desc: L('Terminale quantitativo locale: portafogli, watchlist, fair value e momentum', 'Local quantitative terminal: portfolios, watchlists, fair value and momentum'),
+      title: L('WorldFin (Web Link)', 'WorldFin (Web Link)'),
+      desc: L(
+        'Esempio di collegamento a una web app esterna locale — puoi collegare qualsiasi URL da Programmi',
+        'Example external web-app link — connect any self-hosted web app or URL from Programs',
+      ),
       Icon: LineChart,
       onClick: () => {
         setNotice('');
@@ -174,18 +176,21 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
       },
     },
     {
-      id: 'personal-trainer',
-      title: L('Personal Trainer', 'Personal Trainer'),
-      desc: L('Schede allenamento locali (Push / Pull / Legs) con pulsante Ask @coach', 'Local workout tracker (Push / Pull / Legs) with Ask @coach button'),
+      id: 'allenamento-pro',
+      title: L('Allenamento Pro', 'Allenamento Pro'),
+      desc: L(
+        'La tua app palestra completa integrata in OmniLocal (schede, serie, carichi, timer)',
+        'Built-in full gym & workout tracker app (plans, sets, loads, timer)',
+      ),
       Icon: Dumbbell,
-      onClick: () => onOpenPersonalTrainer?.(),
-    },
-    {
-      id: 'expense-tracker',
-      title: t('navExpenses'),
-      desc: L('Movimenti, budget, conti e investimenti sincronizzati', 'Synced transactions, budgets, accounts and investments'),
-      Icon: Receipt,
-      onClick: openExpenseTracker,
+      onClick: () => {
+        setNotice('');
+        setActiveWebApp({
+          id: 'allenamento-pro',
+          name: 'Allenamento Pro',
+          target_url: '/apps/allenamento-pro/',
+        });
+      },
     },
     {
       id: 'health',

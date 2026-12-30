@@ -18,7 +18,6 @@ import {
   MessageSquare,
   Package,
   Plus,
-  Receipt,
   Search,
   Settings,
   Trash2,
@@ -69,7 +68,6 @@ interface SidebarProps {
   onOpenSettingsModal?: () => void;
   onManagePersona?: (personaId: string) => void;
   onOpenExpenseTracker?: () => void;
-  onOpenPersonalTrainer?: () => void;
   onOpenWebApp?: (prog: any) => void;
   onNavigationWarning?: (message: string) => void;
   onOpenSearch?: () => void;
@@ -125,7 +123,6 @@ export function Sidebar({
   onOpenSettingsModal,
   onManagePersona,
   onOpenExpenseTracker,
-  onOpenPersonalTrainer,
   onOpenWebApp,
   onNavigationWarning,
   onOpenSearch,
@@ -141,6 +138,7 @@ export function Sidebar({
   // Sottomenu espandibili (stile Unsloth: "Immagini" / "Altro → Audio")
   const [agentsMenuOpen, setAgentsMenuOpen] = React.useState(false);
   void onOpenSettingsModal;
+  void onOpenExpenseTracker;
   const [homeMenuOpen, setHomeMenuOpen] = React.useState(false);
   const [housePrograms, setHousePrograms] = React.useState<HouseProgram[]>(DEFAULT_HOUSE_PROGRAMS);
 
@@ -435,11 +433,11 @@ export function Sidebar({
                   type="button"
                   className={subItemCls}
                   onClick={() => {
-                    onOpenPersonalTrainer?.();
+                    onOpenWebApp?.({ id: 'allenamento-pro', name: 'Allenamento Pro', target_url: '/apps/allenamento-pro/' });
                     setSidebarOpen(false);
                   }}
                 >
-                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Personal Trainer', 'Personal Trainer')}
+                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Allenamento Pro', 'Allenamento Pro')}
                 </button>
                 <button
                   type="button"
@@ -450,17 +448,6 @@ export function Sidebar({
                   }}
                 >
                   <LineChart className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> WorldFin
-                </button>
-                <button
-                  type="button"
-                  className={subItemCls}
-                  onClick={() => {
-                    if (onOpenExpenseTracker) onOpenExpenseTracker();
-                    else setActiveTab('apps');
-                    setSidebarOpen(false);
-                  }}
-                >
-                  <Receipt className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navExpenses')}
                 </button>
                 {housePrograms.map(p => {
                   const Icon = p.target_tab === 'pantry' ? Package : /luci|light/i.test(p.name) ? Lightbulb : /allarm|alarm/i.test(p.name) ? Bell : AppWindow;
