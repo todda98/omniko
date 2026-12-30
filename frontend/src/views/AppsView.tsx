@@ -177,7 +177,7 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
     },
     {
       id: 'allenamento-pro',
-      title: L('Allenamento Pro', 'Allenamento Pro'),
+      title: L('Allenamento Pro', 'Workout Pro'),
       desc: L(
         'La tua app palestra completa integrata in OmniLocal (schede, serie, carichi, timer)',
         'Built-in full gym & workout tracker app (plans, sets, loads, timer)',
@@ -187,7 +187,7 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
         setNotice('');
         setActiveWebApp({
           id: 'allenamento-pro',
-          name: 'Allenamento Pro',
+          name: L('Allenamento Pro', 'Workout Pro'),
           target_url: '/apps/allenamento-pro/',
         });
       },

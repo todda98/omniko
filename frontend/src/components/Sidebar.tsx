@@ -433,11 +433,11 @@ export function Sidebar({
                   type="button"
                   className={subItemCls}
                   onClick={() => {
-                    onOpenWebApp?.({ id: 'allenamento-pro', name: 'Allenamento Pro', target_url: '/apps/allenamento-pro/' });
+                    onOpenWebApp?.({ id: 'allenamento-pro', name: L('Allenamento Pro', 'Workout Pro'), target_url: '/apps/allenamento-pro/' });
                     setSidebarOpen(false);
                   }}
                 >
-                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Allenamento Pro', 'Allenamento Pro')}
+                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Allenamento Pro', 'Workout Pro')}
                 </button>
                 <button
                   type="button"
