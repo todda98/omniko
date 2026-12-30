@@ -2568,6 +2568,7 @@ async def stream_agent_chat(
     consecutive_duplicates = 0
     error_halt_reason: Optional[str] = None
 
+    is_local_llama = ":8080" in str(server_url or "") or "llama" in str(server_url or "").lower()
     from services import llm_runtime as _llm_rt
     eff_sampling = dict(sampling_params) if isinstance(sampling_params, dict) else {"temperature": temperature}
     if "temperature" not in eff_sampling:

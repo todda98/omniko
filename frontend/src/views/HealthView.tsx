@@ -15,6 +15,7 @@ import {
   Sparkles,
   Wind,
 } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   getApi: (path: string) => string;
@@ -198,6 +199,7 @@ function stageLevelY(stage: string): number {
 }
 
 export function HealthView({ getApi }: Props) {
+  const { L } = useI18n();
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<HealthDashboardData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -634,10 +636,10 @@ export function HealthView({ getApi }: Props) {
             <div>
               <h2 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
                 <Moon className="h-4 w-4 text-indigo-600" />
-                Analisi del Sonno &amp; Fasi
+                {L('Analisi del Sonno & Fasi', 'Sleep Analysis & Stages')}
               </h2>
               <p className="text-xs text-zinc-500">
-                Profondo, REM, Leggero, Risvegli ed efficienza notturna da Samsung Health / Galaxy Watch.
+                {L('Profondo, REM, Leggero, Risvegli ed efficienza notturna da Samsung Health / Galaxy Watch.', 'Deep, REM, Light, Awake stages and nightly efficiency from Samsung Health / Galaxy Watch.')}
               </p>
             </div>
             {sleepList.length > 0 && (
@@ -793,7 +795,7 @@ export function HealthView({ getApi }: Props) {
               )}
             </div>
           ) : (
-            <div className="text-xs text-zinc-500 py-4">Nessuna sessione di sonno registrata nel periodo.</div>
+            <div className="text-xs text-zinc-500 py-4">{L('Nessuna sessione di sonno registrata nel periodo.', 'No sleep sessions recorded in this period.')}</div>
           )}
         </div>
 

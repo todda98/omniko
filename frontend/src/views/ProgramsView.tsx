@@ -333,13 +333,12 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
         )}
 
         {loading ? (
-          <div className={`${CARD} p-8 text-sm text-zinc-500`}>Caricamento programmi…</div>
+          <div className={`${CARD} p-8 text-sm text-zinc-500`}>{L('Caricamento programmi…', 'Loading programs…')}</div>
         ) : (
           <div className="grid md:grid-cols-2 gap-4">
-            {programs.map((p: any) => {
+            {programs.filter((p: any) => p.id !== 'builtin-expense-tracker' && p.target_tab !== 'expense-tracker').map((p: any) => {
               const enBuiltins: Record<string, { name: string; desc: string }> = {
                 'builtin-pantry': { name: 'Pantry', desc: 'Home inventory, expiration alerts, low-stock thresholds, and shared shopping list with your agents.' },
-                'builtin-expense-tracker': { name: 'Expenses — Expense Tracker', desc: 'Full local Expense Tracker app: CSV/Excel import, dashboard, transactions, budgets, net worth, and investments.' },
               };
               const locProg = lang === 'en' ? enBuiltins[p.id] : undefined;
               return (
@@ -491,9 +490,9 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
         )}
 
         <div className={`${CARD} p-4`}>
-          <h3 className="font-semibold text-zinc-900 mb-3">Esecuzioni recenti</h3>
+          <h3 className="font-semibold text-zinc-900 mb-3">{L('Esecuzioni recenti', 'Recent runs')}</h3>
           {runs.length === 0 ? (
-            <div className="text-sm text-zinc-500">Nessuna esecuzione registrata.</div>
+            <div className="text-sm text-zinc-500">{L('Nessuna esecuzione registrata.', 'No runs recorded yet.')}</div>
           ) : (
             <div className="divide-y divide-[#ECE9E2]">
               {runs.map((r: any) => (

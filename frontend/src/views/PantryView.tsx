@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CalendarClock, Camera, Check, Loader2, Mic, Package, Plus, RefreshCw, ShoppingCart, Square, Trash2, X } from 'lucide-react';
 import { imageFileToResizedDataUrl } from '../lib/imageResize';
 import { ensureMicPermission, micBlockReason } from '../lib/micPermission';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   getApi: (path: string) => string;
@@ -42,6 +43,7 @@ function toDraftItem(raw: any): DraftItem {
 }
 
 export function PantryView({ getApi }: Props) {
+  const { L } = useI18n();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -309,8 +311,8 @@ export function PantryView({ getApi }: Props) {
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">Dispensa</h2>
-            <p className="text-sm text-zinc-500">Scorte di casa, scadenze e lista della spesa. Le quantità cambiano solo dopo la tua conferma.</p>
+            <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">{L('Dispensa', 'Pantry')}</h2>
+            <p className="text-sm text-zinc-500">{L('Scorte di casa, scadenze e lista della spesa. Le quantità cambiano solo dopo la tua conferma.', 'Home inventory, expiration dates, and shopping list. Quantities change only after your confirmation.')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input

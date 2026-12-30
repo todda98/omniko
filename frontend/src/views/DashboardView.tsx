@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, Cpu, Gauge, HardDrive, MemoryStick, RefreshCw, Sparkles, Thermometer, Wrench } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   getApi: (path: string) => string;
@@ -31,6 +32,7 @@ function Bar({ value, max, tone = 'emerald' }: { value: number; max: number; ton
 }
 
 export function DashboardView({ getApi }: Props) {
+  const { L } = useI18n();
   const [days, setDays] = useState(30);
   const [activity, setActivity] = useState<any>(null);
   const [resources, setResources] = useState<any>(null);
@@ -45,13 +47,13 @@ export function DashboardView({ getApi }: Props) {
         fetch(getApi(`/api/stats/activity?days=${days}`)),
         fetch(getApi('/api/stats/resources?hours=24')),
       ]);
-      if (!aRes.ok) throw new Error(`Attività: errore ${aRes.status}`);
-      if (!rRes.ok) throw new Error(`Risorse: errore ${rRes.status}`);
+      if (!aRes.ok) throw new Error(L(`Attività: errore ${aRes.status}`, `Activity: error ${aRes.status}`));
+      if (!rRes.ok) throw new Error(L(`Risorse: errore ${rRes.status}`, `Resources: error ${rRes.status}`));
       setActivity(await aRes.json());
       setResources(await rRes.json());
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Impossibile caricare la dashboard');
+      setError(e?.message || L('Impossibile caricare la dashboard', 'Unable to load dashboard'));
     } finally {
       setLoading(false);
       setTick(t => t + 1);
@@ -152,9 +154,9 @@ export function DashboardView({ getApi }: Props) {
               </div>
 
               <div className={`${CARD} p-4`}>
-                <h3 className="font-semibold text-zinc-900 mb-3">Modelli più usati</h3>
+                <h3 className="font-semibold text-zinc-900 mb-3">{L('Modelli più usati', 'Top models')}</h3>
                 {topModels.length === 0 ? (
-                  <div className="text-sm text-zinc-500">Nessun uso registrato nel periodo.</div>
+                  <div className="text-sm text-zinc-500">{L('Nessun uso registrato nel periodo.', 'No usage recorded in this period.')}</div>
                 ) : (
                   <div className="space-y-3">
                     {topModels.map(m => (
@@ -173,8 +175,8 @@ export function DashboardView({ getApi }: Props) {
 
             <div className={`${CARD} p-4`}>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-zinc-900">Risorse del server</h3>
-                <span className="text-xs text-zinc-500">ultime 24h · storico {resources?.retention_days || 30} giorni</span>
+                <h3 className="font-semibold text-zinc-900">{L('Risorse del server', 'Server resources')}</h3>
+                <span className="text-xs text-zinc-500">{L(`ultime 24h · storico ${resources?.retention_days || 30} giorni`, `last 24h · ${resources?.retention_days || 30}-day retention`)}</span>
               </div>
               <div className="grid md:grid-cols-4 gap-4">
                 <div>
@@ -200,7 +202,7 @@ export function DashboardView({ getApi }: Props) {
                       <div className="text-[11px] text-zinc-500 mt-1">{cur.gpu_temp_c || 0}°C · {cur.gpu_util_pct || 0}% util · {((cur.gpu_total_mb || 0) / 1024).toFixed(0)} GB totali</div>
                     </>
                   ) : (
-                    <div className="text-[11px] text-zinc-500 mt-1">Nessuna GPU rilevata</div>
+                    <div className="text-[11px] text-zinc-500 mt-1">{L('Nessuna GPU rilevata', 'No GPU detected')}</div>
                   )}
                 </div>
               </div>
