@@ -162,12 +162,30 @@ def is_pro_available() -> bool:
 
 
 def get_programs_root() -> Path:
-    """Return the active internal web-apps directory (`omnilocal_pro/programs` when Pro is active)."""
+    """Return the built-in internal web-apps directory (`omnilocal_pro/programs` when Pro is active)."""
     if not is_pro_disabled():
         pro_programs = PRO_DIR / "programs"
         if pro_programs.is_dir():
             return pro_programs.resolve()
     return (REPO_ROOT / "programs").resolve()
+
+
+def get_user_programs_root() -> Path:
+    """Return a writable directory for user/agent-created App Factory web apps.
+
+    When `OMNILOCAL_DATA_DIR` is set (frozen Windows installer), store generated
+    apps under `<OMNILOCAL_DATA_DIR>/programs` so writes succeed even when the
+    app is installed under a read-only folder (e.g. `Program Files`).
+    """
+    data_dir = os.environ.get("OMNILOCAL_DATA_DIR", "").strip()
+    if data_dir:
+        p = Path(data_dir).expanduser().resolve() / "programs"
+        try:
+            p.mkdir(parents=True, exist_ok=True)
+            return p
+        except Exception:
+            pass
+    return get_programs_root()
 
 
 def install_pro_aliases() -> bool:
