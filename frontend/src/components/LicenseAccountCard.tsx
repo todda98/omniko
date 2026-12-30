@@ -47,7 +47,9 @@ export function LicenseAccountCard({ getApi }: { getApi: ApiUrlResolver }) {
       if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
       setKeyInput('');
       setStatus(d.status || null);
-      setMsg({ ok: true, text: L('Licenza Pro attivata e verificata offline!', 'Pro license activated & verified offline!') });
+      window.dispatchEvent(new Event('omnilocal:license-changed'));
+      setMsg({ ok: true, text: L('Licenza Pro attivata e verificata offline! Ricarico i moduli...', 'Pro license activated & verified offline! Unlocking modules...') });
+      window.setTimeout(() => window.location.reload(), 650);
     } catch (e: any) {
       setMsg({ ok: false, text: String(e?.message || e) });
     } finally {

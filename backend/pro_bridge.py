@@ -22,6 +22,7 @@ False and the Core starts cleanly with zero errors.
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -96,6 +97,14 @@ def list_capabilities() -> Dict[str, bool]:
     """Return a boolean map of all known capability seams (registered + discoverable Pro probes)."""
     if is_pro_disabled():
         return {cap: False for cap in PRO_CAPABILITY_PROBES}
+    if getattr(sys, "frozen", False):
+        try:
+            from licensing import get_licensing_status
+            st = get_licensing_status()
+            if st.get("mode") == "strict" and not st.get("license_valid"):
+                return {cap: False for cap in PRO_CAPABILITY_PROBES}
+        except Exception:
+            pass
     caps: Dict[str, bool] = {cap: has_pro_module(probe) for cap, probe in PRO_CAPABILITY_PROBES.items()}
     for key in _CAPABILITY_REGISTRY:
         caps[key] = True
@@ -114,18 +123,40 @@ def _module_file_exists(base_dir: Path, dotted_name: str) -> bool:
     return as_file.is_file() or as_pkg.is_file()
 
 
+def _module_importable_when_frozen(dotted_name: str) -> bool:
+    if not getattr(sys, "frozen", False):
+        return False
+    try:
+        return importlib.util.find_spec(dotted_name) is not None
+    except Exception:
+        return False
+
+
 def has_pro_module(name: str) -> bool:
-    """Return True if the named module exists in `omnilocal_pro/backend/` (or locally in Core)."""
+    """Return True if the named module exists in `omnilocal_pro/backend/` (or locally in Core/frozen)."""
     if is_pro_disabled():
         return _module_file_exists(BACKEND_DIR, name)
     if PRO_BACKEND_DIR.is_dir() and _module_file_exists(PRO_BACKEND_DIR, name):
         return True
-    return _module_file_exists(BACKEND_DIR, name)
+    if _module_file_exists(BACKEND_DIR, name):
+        return True
+    return _module_importable_when_frozen(name)
 
 
 def is_pro_available() -> bool:
     """Return True if the private `omnilocal_pro/` bundle is installed and enabled."""
-    if is_pro_disabled() or not PRO_BACKEND_DIR.is_dir():
+    if is_pro_disabled():
+        return False
+    if getattr(sys, "frozen", False):
+        try:
+            from licensing import get_licensing_status
+            st = get_licensing_status()
+            if st.get("mode") == "strict" and not st.get("license_valid"):
+                return False
+        except Exception:
+            pass
+        return any(_module_importable_when_frozen(probe) for probe in PRO_CAPABILITY_PROBES.values())
+    if not PRO_BACKEND_DIR.is_dir():
         return False
     return any(_module_file_exists(PRO_BACKEND_DIR, probe) for probe in PRO_CAPABILITY_PROBES.values())
 
