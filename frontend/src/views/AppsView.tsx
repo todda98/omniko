@@ -179,7 +179,7 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
       id: 'allenamento-pro',
       title: L('Allenamento Pro', 'Workout Pro'),
       desc: L(
-        'La tua app palestra completa integrata in OmniLocal (schede, serie, carichi, timer)',
+        'La tua app palestra completa integrata in Omniko (schede, serie, carichi, timer)',
         'Built-in full gym & workout tracker app (plans, sets, loads, timer)',
       ),
       Icon: Dumbbell,
@@ -262,7 +262,7 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
                 <Sparkles className="h-4 w-4 text-emerald-600" />
                 <div>
                   <h2 className="text-sm font-semibold text-zinc-900">{L('Le tue App interne', 'Your Internal Apps')}</h2>
-                  <p className="text-xs text-zinc-500">{L('App web create con OmniLocal, sincronizzate con i tuoi agenti.', 'Web apps built with OmniLocal, synced with your agents.')}</p>
+                  <p className="text-xs text-zinc-500">{L('App web create con Omniko, sincronizzate con i tuoi agenti.', 'Web apps built with Omniko, synced with your agents.')}</p>
                 </div>
               </div>
               <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700">
@@ -276,8 +276,8 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
                   <div className="font-semibold">{L('App Factory: codice same-origin', 'App Factory: same-origin code')}</div>
                   <p className="mt-0.5 text-[11px] text-amber-800">
                     {L(
-                      "Le app generate eseguono HTML/JS nel tuo browser con l'origine di OmniLocal e possono leggere il token API locale. Non sono un sandbox: aprile solo se ti fidi del codice. Dettagli in docs/APP_FACTORY_SECURITY.md.",
-                      "Generated apps run HTML/JS in your browser with OmniLocal's origin and can read the local API token. They are not a sandbox: open them only if you trust the code. Details in docs/APP_FACTORY_SECURITY.md.",
+                      "Le app generate eseguono HTML/JS nel tuo browser con l'origine di Omniko e possono leggere il token API locale. Non sono un sandbox: aprile solo se ti fidi del codice. Dettagli in docs/APP_FACTORY_SECURITY.md.",
+                      "Generated apps run HTML/JS in your browser with Omniko's origin and can read the local API token. They are not a sandbox: open them only if you trust the code. Details in docs/APP_FACTORY_SECURITY.md.",
                     )}
                   </p>
                 </div>

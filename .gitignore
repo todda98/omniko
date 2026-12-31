@@ -125,3 +125,12 @@ desktop/.venv-desktop/
 desktop/build/
 desktop/dist/
 desktop/*.spec
+
+# Local Pro release builds, Cloudflare cache, manuals & issuer helpers
+dist_pro/
+dist_velopack/
+.wrangler/
+.dev.vars
+*.pem
+OMNILOCAL_COMPLETE_MANUAL.*
+avvia-gestore-licenze.bat

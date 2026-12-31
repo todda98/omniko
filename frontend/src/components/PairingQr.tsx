@@ -74,7 +74,7 @@ export function PairingQr({ open, onClose, serverUrl }: PairingQrProps) {
 
         <div className="flex items-center justify-center min-h-[200px]">
           {dataUrl ? (
-            <img src={dataUrl} alt="QR di pairing OmniLocal" className="w-64 h-64 rounded-xl border border-[#ECE9E2]" />
+            <img src={dataUrl} alt="QR di pairing Omniko" className="w-64 h-64 rounded-xl border border-[#ECE9E2]" />
           ) : error ? (
             <p className="text-xs text-red-700 text-center px-4">{error}</p>
           ) : (
@@ -83,7 +83,7 @@ export function PairingQr({ open, onClose, serverUrl }: PairingQrProps) {
         </div>
 
         <p className="text-[11px] text-zinc-600">
-          Inquadra questo QR dall&apos;app OmniLocal sullo smartphone (Impostazioni → &quot;Scansiona QR&quot;):
+          Inquadra questo QR dall&apos;app Omniko sullo smartphone (Impostazioni → &quot;Scansiona QR&quot;):
           compilerà automaticamente indirizzo del server{getApiToken() ? ' e token API' : ''}.
         </p>
         <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-500/30 rounded-lg px-3 py-2 flex items-start gap-1.5">

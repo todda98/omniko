@@ -43,8 +43,8 @@ export function AppFactoryConsentDialog({ appName, onCancel, onConfirm }: Props)
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900 space-y-2">
           <p>
             {L(
-              'Questa app esegue codice HTML e JavaScript sul tuo dispositivo con la stessa origine di OmniLocal (same-origin).',
-              'This app runs HTML and JavaScript on your device with the same origin as OmniLocal (same-origin).',
+              'Questa app esegue codice HTML e JavaScript sul tuo dispositivo con la stessa origine di Omniko (same-origin).',
+              'This app runs HTML and JavaScript on your device with the same origin as Omniko (same-origin).',
             )}
           </p>
           <p>

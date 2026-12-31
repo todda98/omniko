@@ -1,25 +1,25 @@
-# OmniLocal AI
+# Omniko — Your Personal Assistant
 
-**English** | [Italiano](README.it.md)
+**English** | [Italiano](README.it.md) | [Official Website (omniko.space)](https://omniko.space)
 
-Privacy-first, local & self-hosted AI workspace for Windows, Linux, web, and Android under an **Open-Core model (AGPL-3.0 + Commercial License)**:
-- **Open-Source Core** (this repo, [AGPL-3.0](LICENSE)): local chat, engine-agnostic model selection (`llama.cpp` / GGUF / Strata / Ollama / LM Studio / vLLM) and optional external APIs, SSE streaming, voice (STT/TTS), OpenAI-compatible gateway (`/v1/chat/completions`), settings, and backups.
-- **OmniLocal Pro** (optional closed modules in `omnilocal_pro/`, [Commercial License](LICENSE-COMMERCIAL.md)): Media Studio (image/video/3D), domain agents & isolated memory, multi-device Projects, CAD/PCB integrations, App Factory & built-in apps, semantic memory v2 / RAG, and external integrations (Email, Google, Health, MCP, Device Bridge).
+Privacy-first, 100% local personal assistant workspace for Windows, Linux, web, and Android under an **Open-Core model (AGPL-3.0 + Commercial License)**:
+- **Open-Source Core** (this repo, [AGPL-3.0](LICENSE)): local chat, engine-agnostic model selection (`llama.cpp` / GGUF / Strata / Ollama / LM Studio / vLLM) and optional external APIs, SSE streaming, voice (STT/TTS), OpenAI-compatible gateway (`/v1/chat/completions`), Smart Setup Wizard, atmospheric themes (**Cosmos**, **Linear Aurora**, Dark Forest, Dark Ocean, Light Forest), settings, and backups.
+- **Omniko Pro** (optional closed modules in `omnilocal_pro/`, [Commercial License](LICENSE-COMMERCIAL.md)): Media Studio (image/video/3D), domain agents & proactive local scheduler, Local Accounts & Teams, multi-device Projects, CAD/PCB integrations, App Factory & built-in apps, semantic memory v2 / RAG, and external integrations (Email, Google, Health Connect + Apple Health XML, MCP, Device Bridge).
 
 [![CI](https://github.com/todda98/omnilocal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/todda98/omnilocal-ai/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/todda98/omnilocal-ai)](https://github.com/todda98/omnilocal-ai/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Commercial License](https://img.shields.io/badge/license-Commercial%20%2F%20Pro-amber.svg)](LICENSE-COMMERCIAL.md)
 
-## Quick Download (Standalone Beta)
+## Quick Download (Standalone v3.0 Beta)
 
-Grab the prebuilt packages from [Releases](https://github.com/todda98/omnilocal-ai/releases/tag/v2.12.0-pro-beta) — **no Git clone and no Python setup required**:
+Download directly from **[omniko.space](https://omniko.space)** or [GitHub Releases](https://github.com/todda98/omnilocal-ai/releases/latest) — **no Git clone and no Python setup required**:
 
-- **Windows (x64)**: `OmniLocal-Pro-Windows-2.12.0-pro-beta.zip` — extract and launch **`OmniLocal-Pro.exe`** (includes standalone `omnilocal-server.exe` and `omnilocal-ai.apk`).
-- **Linux (x64, untested CI build)**: `OmniLocal-Pro-Linux-2.12.0-pro-beta.tar.gz` — extract and run `./start-omnilocal-pro.sh`.
-- **Android**: `OmniLocal-Android-2.12.0-beta.apk` (includes offline LiteRT-LM engine), also downloadable directly from your PC via `/api/download-apk`.
+- **Windows (x64)**: [Direct Setup Installer (.exe)](https://omniko.space/download/windows) (`Omniko-Pro-Setup-3.0.0.exe`).
+- **Linux (x64, CI beta)**: `Omniko-Pro-Linux-3.0.0.tar.gz` — extract and run `./start-omnilocal-pro.sh`.
+- **Android**: [Direct APK (.apk)](https://omniko.space/download/android) (includes offline LiteRT-LM engine), also downloadable directly from your PC via `/api/download-apk`.
 
-Activate a Pro beta key under **Settings → License / Account** (zero telemetry, offline Ed25519 verification).
+Request a free 180-day Pro Beta key directly at **[omniko.space/#pro-beta](https://omniko.space/#pro-beta)** and activate offline under **Settings → License / Account** (zero telemetry, offline Ed25519 verification).
 
 ## What It Does
 
@@ -28,7 +28,7 @@ Activate a Pro beta key under **Settings → License / Account** (zero telemetry
 - **6-step First-Run Onboarding**: guided setup for privacy, engines, agents, projects, apps, and licensing (English default, Italian selectable).
 - **Extensions & MCP**: `SKILL.md` skills, rules, hooks, plugins, and stdio/HTTP/SSE MCP servers with lazy schemas. See [MCP](docs/MCP.md).
 - **Voice & Media**: local/Edge TTS & STT, Qwen3-TTS, Live Voice, and Diffusers/Colab image/video/3D generation.
-- **Built-in Apps & App Factory**: **Personal Trainer** (with **Ask @coach**), **WorldFin**, **Pantry**, **Health**, **Dashboard**, **Expense Tracker**, and local HTML/JS micro-apps. See [APP_FACTORY_SECURITY](docs/APP_FACTORY_SECURITY.md).
+- **Built-in Apps & App Factory**: **Workout Pro** (with **Ask @coach**), **WorldFin**, **Pantry**, **Health & Sleep**, **CAD & PCB Studio**, and local HTML/JS micro-apps. See [APP_FACTORY_SECURITY](docs/APP_FACTORY_SECURITY.md).
 - **Desktop & Mobile**: Windows WebView2 launcher (`OmniLocal-Pro.exe`), web UI, and Android APK (LAN / Tailscale HTTPS / offline LiteRT-LM `.litertlm`).
 
 ## Screenshots & GIFs

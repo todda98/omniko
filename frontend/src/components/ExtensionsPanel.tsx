@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -25,6 +25,8 @@ type ExtTab = 'plugins' | 'skills' | 'rules' | 'hooks';
 
 export function ExtensionsPanel({ getApi }: Props) {
   const { L } = useI18n();
+  const lRef = useRef(L);
+  lRef.current = L;
   const [tab, setTab] = useState<ExtTab>('plugins');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -80,7 +82,13 @@ export function ExtensionsPanel({ getApi }: Props) {
         });
       }
     } catch {
-      setNotice({ kind: 'err', text: 'Impossibile caricare Plugin e Skills dal server.' });
+      setNotice({
+        kind: 'err',
+        text: lRef.current(
+          'Impossibile caricare Plugin e Skills dal server.',
+          'Unable to load Plugins and Skills from the server.'
+        ),
+      });
     } finally {
       setLoading(false);
     }
@@ -104,10 +112,10 @@ export function ExtensionsPanel({ getApi }: Props) {
         body: JSON.stringify({ dir }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      flash('ok', `Plugin "${dir}" installato e attivato.`);
+      flash('ok', L(`Plugin "${dir}" installato e attivato.`, `Plugin "${dir}" installed and enabled.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore installazione: ${e?.message || e}`);
+      flash('err', L(`Errore installazione: ${e?.message || e}`, `Install error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -124,7 +132,7 @@ export function ExtensionsPanel({ getApi }: Props) {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore aggiornamento plugin: ${e?.message || e}`);
+      flash('err', L(`Errore aggiornamento plugin: ${e?.message || e}`, `Plugin update error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -135,10 +143,10 @@ export function ExtensionsPanel({ getApi }: Props) {
     try {
       const res = await fetch(getApi(`/api/extensions/plugins/${encodeURIComponent(dir)}`), { method: 'DELETE' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      flash('ok', `Plugin "${dir}" rimosso.`);
+      flash('ok', L(`Plugin "${dir}" rimosso.`, `Plugin "${dir}" removed.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore rimozione: ${e?.message || e}`);
+      flash('err', L(`Errore rimozione: ${e?.message || e}`, `Removal error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -162,10 +170,10 @@ export function ExtensionsPanel({ getApi }: Props) {
       setSkillDesc('');
       setSkillBody('');
       setShowNewSkill(false);
-      flash('ok', 'Skill SKILL.md salvata.');
+      flash('ok', L('Skill SKILL.md salvata.', 'SKILL.md saved.'));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore salvataggio skill: ${e?.message || e}`);
+      flash('err', L(`Errore salvataggio skill: ${e?.message || e}`, `Error saving skill: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -185,10 +193,10 @@ export function ExtensionsPanel({ getApi }: Props) {
       const names = (json?.imported || []).map((s: any) => s.name).join(', ');
       setImportSkillSource('');
       setShowImportSkill(false);
-      flash('ok', `Importate ${json?.count ?? 1} skill: ${names || 'ok'}.`);
+      flash('ok', L(`Importate ${json?.count ?? 1} skill: ${names || 'ok'}.`, `Imported ${json?.count ?? 1} skill(s): ${names || 'ok'}.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Importazione fallita: ${e?.message || e}`);
+      flash('err', L(`Importazione fallita: ${e?.message || e}`, `Import failed: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -199,10 +207,10 @@ export function ExtensionsPanel({ getApi }: Props) {
     try {
       const res = await fetch(getApi(`/api/extensions/skills/${encodeURIComponent(name)}`), { method: 'DELETE' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      flash('ok', `Skill "${name}" eliminata.`);
+      flash('ok', L(`Skill "${name}" eliminata.`, `Skill "${name}" deleted.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore eliminazione: ${e?.message || e}`);
+      flash('err', L(`Errore eliminazione: ${e?.message || e}`, `Delete error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -227,10 +235,10 @@ export function ExtensionsPanel({ getApi }: Props) {
       setRuleDesc('');
       setRuleBody('');
       setShowNewRule(false);
-      flash('ok', 'Regola salvata.');
+      flash('ok', L('Regola salvata.', 'Rule saved.'));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore salvataggio regola: ${e?.message || e}`);
+      flash('err', L(`Errore salvataggio regola: ${e?.message || e}`, `Error saving rule: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -241,10 +249,10 @@ export function ExtensionsPanel({ getApi }: Props) {
     try {
       const res = await fetch(getApi(`/api/extensions/rules/${encodeURIComponent(filename)}`), { method: 'DELETE' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      flash('ok', `Regola "${filename}" eliminata.`);
+      flash('ok', L(`Regola "${filename}" eliminata.`, `Rule "${filename}" deleted.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore eliminazione: ${e?.message || e}`);
+      flash('err', L(`Errore eliminazione: ${e?.message || e}`, `Delete error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -272,10 +280,10 @@ export function ExtensionsPanel({ getApi }: Props) {
       setHookArgPat('');
       setHookMsg('');
       setShowNewHook(false);
-      flash('ok', 'Hook registrato.');
+      flash('ok', L('Hook registrato.', 'Hook registered.'));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore salvataggio hook: ${e?.message || e}`);
+      flash('err', L(`Errore salvataggio hook: ${e?.message || e}`, `Error saving hook: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -286,10 +294,10 @@ export function ExtensionsPanel({ getApi }: Props) {
     try {
       const res = await fetch(getApi(`/api/extensions/hooks/${encodeURIComponent(id)}`), { method: 'DELETE' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      flash('ok', `Hook "${id}" eliminato.`);
+      flash('ok', L(`Hook "${id}" eliminato.`, `Hook "${id}" deleted.`));
       await loadOverview();
     } catch (e: any) {
-      flash('err', `Errore eliminazione: ${e?.message || e}`);
+      flash('err', L(`Errore eliminazione: ${e?.message || e}`, `Delete error: ${e?.message || e}`));
     } finally {
       setBusyId(null);
     }
@@ -306,7 +314,7 @@ export function ExtensionsPanel({ getApi }: Props) {
               {L('Ecosistema Plugin, Skills (SKILL.md), Regole e Hooks', 'Plugins, Skills (SKILL.md), Rules & Hooks Ecosystem')}
               <HelpPopover
                 title={L('Plugin, Skills, Regole e Hooks', 'Plugins, Skills, Rules & Hooks')}
-                summary={L('Estendi OmniLocal con pacchetti modulari attivabili in 1 click, senza appesantire il contesto dei modelli locali.', 'Extend OmniLocal with 1-click modular bundles without bloating local model context windows.')}
+                summary={L('Estendi Omniko con pacchetti modulari attivabili in 1 click, senza appesantire il contesto dei modelli locali.', 'Extend Omniko with 1-click modular bundles without bloating local model context windows.')}
                 steps={L('it', 'en') === 'en' ? [
                   'Plugins: toggleable bundles grouping skills, rules, hooks, and optional MCP servers.',
                   'Skills (SKILL.md): only name + short description (~40 tokens) enter the prompt; full instructions load on demand via read_skill.',
@@ -535,16 +543,23 @@ export function ExtensionsPanel({ getApi }: Props) {
             {showImportSkill && (
               <div className="rounded-2xl border border-[#ECE9E2] bg-[#FBFAF7] p-3.5 space-y-2.5">
                 <div className="text-xs font-semibold text-zinc-900">
-                  Importa una o più skill standard (<code className="font-mono">SKILL.md</code>)
+                  {L('Importa una o più skill standard (', 'Import one or more standard skills (')}<code className="font-mono">SKILL.md</code>)
                 </div>
                 <p className="text-[11px] text-zinc-600 leading-relaxed">
-                  Incolla il percorso di una cartella locale (es. <code className="font-mono">C:\...\mio-repo</code> o <code className="font-mono">...\skills\nome-skill</code>) oppure l&apos;URL di un repository o file GitHub (es. <code className="font-mono">https://github.com/morluto/rea</code>). Se la skill richiede anche tool esterni (come REA), collega il relativo server MCP in <strong>Connessioni → Server MCP</strong>.
+                  {L('Incolla il percorso di una cartella locale (es. ', 'Paste a local folder path (e.g. ')}
+                  <code className="font-mono">C:\...\mio-repo</code>
+                  {L(' o ', ' or ')}
+                  <code className="font-mono">...\skills\nome-skill</code>
+                  {L(") oppure l'URL di un repository o file GitHub (es. ", ') or a GitHub repository/file URL (e.g. ')}
+                  <code className="font-mono">https://github.com/morluto/rea</code>
+                  {L('). Se la skill richiede anche tool esterni (come REA), collega il relativo server MCP in ', '). If the skill also requires external tools (like REA), connect its MCP server in ')}
+                  <strong>{L('Connessioni → Server MCP', 'Connections → MCP Servers')}</strong>.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     value={importSkillSource}
                     onChange={e => setImportSkillSource(e.target.value)}
-                    placeholder="Percorso locale o URL GitHub (es. https://github.com/owner/repo)"
+                    placeholder={L('Percorso locale o URL GitHub (es. https://github.com/owner/repo)', 'Local path or GitHub URL (e.g. https://github.com/owner/repo)')}
                     className="flex-1 rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs font-mono text-zinc-900 outline-none"
                   />
                   <div className="flex gap-1.5 shrink-0">
@@ -553,7 +568,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                       onClick={() => setShowImportSkill(false)}
                       className="px-3 py-1.5 rounded-xl bg-white border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer"
                     >
-                      Annulla
+                      {L('Annulla', 'Cancel')}
                     </button>
                     <button
                       type="button"
@@ -562,7 +577,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
                       {busyId === 'import-skill' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                      Importa Skill
+                      {L('Importa Skill', 'Import Skill')}
                     </button>
                   </div>
                 </div>
@@ -575,13 +590,13 @@ export function ExtensionsPanel({ getApi }: Props) {
                   <input
                     value={skillName}
                     onChange={e => setSkillName(e.target.value)}
-                    placeholder="Nome slug (es. analisi-referti)"
+                    placeholder={L('Nome slug (es. analisi-referti)', 'Slug name (e.g. medical-reports)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   />
                   <input
                     value={skillDesc}
                     onChange={e => setSkillDesc(e.target.value)}
-                    placeholder="Descrizione breve (quando attivarla)"
+                    placeholder={L('Descrizione breve (quando attivarla)', 'Short description (when to activate)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   />
                 </div>
@@ -589,7 +604,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                   value={skillBody}
                   onChange={e => setSkillBody(e.target.value)}
                   rows={5}
-                  placeholder="# Procedura Markdown (SKILL.md)&#10;1. Primo passo...&#10;2. Secondo passo..."
+                  placeholder={L('# Procedura Markdown (SKILL.md)\n1. Primo passo...\n2. Secondo passo...', '# Markdown Procedure (SKILL.md)\n1. First step...\n2. Second step...')}
                   className="w-full rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs font-mono text-zinc-900 outline-none"
                 />
                 <div className="flex justify-end gap-2">
@@ -598,7 +613,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => setShowNewSkill(false)}
                     className="px-3 py-1.5 rounded-xl bg-white border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer"
                   >
-                    Annulla
+                    {L('Annulla', 'Cancel')}
                   </button>
                   <button
                     type="button"
@@ -606,7 +621,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => void handleSaveSkill()}
                     className="px-3.5 py-1.5 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer"
                   >
-                    Salva SKILL.md
+                    {L('Salva SKILL.md', 'Save SKILL.md')}
                   </button>
                 </div>
               </div>
@@ -614,7 +629,7 @@ export function ExtensionsPanel({ getApi }: Props) {
 
             {data.skills.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#ECE9E2] p-6 text-center text-xs text-zinc-500">
-                Nessuna skill installata. Installa un Plugin Starter o crea la tua prima <code className="font-mono">SKILL.md</code>.
+                {L('Nessuna skill installata. Installa un Plugin Starter o crea la tua prima ', 'No skills installed. Install a Starter Plugin or create your first ')}<code className="font-mono">SKILL.md</code>.
               </div>
             ) : (
               <div className="space-y-2">
@@ -624,7 +639,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-semibold font-mono text-zinc-900">{sk.name}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-white border border-[#ECE9E2] text-zinc-600">{sk.source}</span>
-                        <span className="text-[10px] text-zinc-500">{sk.size_chars} caratteri (lazy)</span>
+                        <span className="text-[10px] text-zinc-500">{sk.size_chars} {L('caratteri (lazy)', 'chars (lazy)')}</span>
                       </div>
                       <p className="text-xs text-zinc-600 mt-1">{sk.description}</p>
                     </div>
@@ -633,7 +648,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                         type="button"
                         onClick={() => void handleDeleteSkill(sk.name)}
                         className="p-1.5 rounded-full text-zinc-400 hover:text-red-600 cursor-pointer"
-                        title="Elimina skill"
+                        title={L('Elimina skill', 'Delete skill')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -650,7 +665,7 @@ export function ExtensionsPanel({ getApi }: Props) {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-zinc-600">
-                Regole caricate automaticamente da <code className="font-mono">AGENTS.md</code>, <code className="font-mono">OMNILOCAL.md</code> e plugin attivi.
+                {L('Regole caricate automaticamente da ', 'Rules loaded automatically from ')}<code className="font-mono">AGENTS.md</code>, <code className="font-mono">OMNILOCAL.md</code>{L(' e plugin attivi.', ' and enabled plugins.')}
               </p>
               <button
                 type="button"
@@ -658,7 +673,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full ol-btn-primary text-xs font-semibold cursor-pointer shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Nuova Regola
+                {L('Nuova Regola', 'New Rule')}
               </button>
             </div>
 
@@ -668,7 +683,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                   <input
                     value={ruleFile}
                     onChange={e => setRuleFile(e.target.value)}
-                    placeholder="Nome file (es. stile-risposte.md)"
+                    placeholder={L('Nome file (es. stile-risposte.md)', 'Filename (e.g. response-style.md)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   />
                   <select
@@ -676,13 +691,13 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onChange={e => setRuleTrigger(e.target.value as any)}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   >
-                    <option value="always_on">Sempre attiva (always_on)</option>
-                    <option value="model_decision">Contestuale (model_decision)</option>
+                    <option value="always_on">{L('Sempre attiva (always_on)', 'Always on (always_on)')}</option>
+                    <option value="model_decision">{L('Contestuale (model_decision)', 'Contextual (model_decision)')}</option>
                   </select>
                   <input
                     value={ruleDesc}
                     onChange={e => setRuleDesc(e.target.value)}
-                    placeholder="Breve descrizione"
+                    placeholder={L('Breve descrizione', 'Short description')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   />
                 </div>
@@ -690,7 +705,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                   value={ruleBody}
                   onChange={e => setRuleBody(e.target.value)}
                   rows={4}
-                  placeholder="Scrivi qui le linee guida da rispettare sempre..."
+                  placeholder={L('Scrivi qui le linee guida da rispettare sempre...', 'Write guidelines to follow consistently here...')}
                   className="w-full rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs font-mono text-zinc-900 outline-none"
                 />
                 <div className="flex justify-end gap-2">
@@ -699,7 +714,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => setShowNewRule(false)}
                     className="px-3 py-1.5 rounded-xl bg-white border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer"
                   >
-                    Annulla
+                    {L('Annulla', 'Cancel')}
                   </button>
                   <button
                     type="button"
@@ -707,7 +722,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => void handleSaveRule()}
                     className="px-3.5 py-1.5 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer"
                   >
-                    Salva Regola
+                    {L('Salva Regola', 'Save Rule')}
                   </button>
                 </div>
               </div>
@@ -715,7 +730,7 @@ export function ExtensionsPanel({ getApi }: Props) {
 
             {data.rules.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#ECE9E2] p-6 text-center text-xs text-zinc-500">
-                Nessuna regola globale o da plugin attiva.
+                {L('Nessuna regola globale o da plugin attiva.', 'No global or plugin rules active.')}
               </div>
             ) : (
               <div className="space-y-2">
@@ -735,7 +750,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                         type="button"
                         onClick={() => void handleDeleteRule(r.name)}
                         className="p-1.5 rounded-full text-zinc-400 hover:text-red-600 cursor-pointer"
-                        title="Elimina regola"
+                        title={L('Elimina regola', 'Delete rule')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -752,7 +767,7 @@ export function ExtensionsPanel({ getApi }: Props) {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-zinc-600">
-                Intercettano eventi <code className="font-mono">pre_tool</code>, <code className="font-mono">post_tool</code> e <code className="font-mono">on_message</code> per sicurezza e audit.
+                {L('Intercettano eventi ', 'Intercept ')}<code className="font-mono">pre_tool</code>, <code className="font-mono">post_tool</code>{L(' e ', ' and ')}<code className="font-mono">on_message</code>{L(' per sicurezza e audit.', ' events for security and auditing.')}
               </p>
               <button
                 type="button"
@@ -760,7 +775,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full ol-btn-primary text-xs font-semibold cursor-pointer shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Nuovo Hook
+                {L('Nuovo Hook', 'New Hook')}
               </button>
             </div>
 
@@ -770,7 +785,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                   <input
                     value={hookId}
                     onChange={e => setHookId(e.target.value)}
-                    placeholder="ID hook (es. block-prod-db)"
+                    placeholder={L('ID hook (es. block-prod-db)', 'Hook ID (e.g. block-prod-db)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   />
                   <select
@@ -778,38 +793,38 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onChange={e => setHookEvent(e.target.value as any)}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   >
-                    <option value="pre_tool">pre_tool (prima del tool)</option>
-                    <option value="post_tool">post_tool (dopo il tool)</option>
-                    <option value="on_message">on_message (ogni messaggio)</option>
+                    <option value="pre_tool">{L('pre_tool (prima del tool)', 'pre_tool (before tool)')}</option>
+                    <option value="post_tool">{L('post_tool (dopo il tool)', 'post_tool (after tool)')}</option>
+                    <option value="on_message">{L('on_message (ogni messaggio)', 'on_message (every message)')}</option>
                   </select>
                   <select
                     value={hookAction}
                     onChange={e => setHookAction(e.target.value as any)}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                   >
-                    <option value="block">Blocca (block)</option>
-                    <option value="warn">Avvisa (warn)</option>
-                    <option value="log">Registra log (log)</option>
+                    <option value="block">{L('Blocca (block)', 'Block (block)')}</option>
+                    <option value="warn">{L('Avvisa (warn)', 'Warn (warn)')}</option>
+                    <option value="log">{L('Registra log (log)', 'Log (log)')}</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     value={hookToolPat}
                     onChange={e => setHookToolPat(e.target.value)}
-                    placeholder="Regex tool (es. ^(run_command|delete_path)$)"
+                    placeholder={L('Regex tool (es. ^(run_command|delete_path)$)', 'Tool regex (e.g. ^(run_command|delete_path)$)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs font-mono text-zinc-900 outline-none"
                   />
                   <input
                     value={hookArgPat}
                     onChange={e => setHookArgPat(e.target.value)}
-                    placeholder="Regex argomenti opzionale (es. drop table)"
+                    placeholder={L('Regex argomenti opzionale (es. drop table)', 'Optional arguments regex (e.g. drop table)')}
                     className="rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs font-mono text-zinc-900 outline-none"
                   />
                 </div>
                 <input
                   value={hookMsg}
                   onChange={e => setHookMsg(e.target.value)}
-                  placeholder="Messaggio mostrato quando l'hook scatta"
+                  placeholder={L("Messaggio mostrato quando l'hook scatta", 'Message shown when the hook triggers')}
                   className="w-full rounded-xl border border-[#ECE9E2] bg-white px-3 py-2 text-xs text-zinc-900 outline-none"
                 />
                 <div className="flex justify-end gap-2">
@@ -818,7 +833,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => setShowNewHook(false)}
                     className="px-3 py-1.5 rounded-xl bg-white border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer"
                   >
-                    Annulla
+                    {L('Annulla', 'Cancel')}
                   </button>
                   <button
                     type="button"
@@ -826,7 +841,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                     onClick={() => void handleSaveHook()}
                     className="px-3.5 py-1.5 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer"
                   >
-                    Salva Hook
+                    {L('Salva Hook', 'Save Hook')}
                   </button>
                 </div>
               </div>
@@ -834,7 +849,7 @@ export function ExtensionsPanel({ getApi }: Props) {
 
             {data.hooks.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#ECE9E2] p-6 text-center text-xs text-zinc-500">
-                Nessun hook configurato. Prova il plugin starter <strong>Safe Shell Guard</strong> o aggiungine uno sopra.
+                {L('Nessun hook configurato. Prova il plugin starter ', 'No hooks configured. Try the ')}<strong>Safe Shell Guard</strong>{L(' o aggiungine uno sopra.', ' starter plugin or add one above.')}
               </div>
             ) : (
               <div className="space-y-2">
@@ -862,7 +877,7 @@ export function ExtensionsPanel({ getApi }: Props) {
                         type="button"
                         onClick={() => void handleDeleteHook(h.id)}
                         className="p-1.5 rounded-full text-zinc-400 hover:text-red-600 cursor-pointer"
-                        title="Elimina hook"
+                        title={L('Elimina hook', 'Delete hook')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -875,7 +890,7 @@ export function ExtensionsPanel({ getApi }: Props) {
             {data.recent_hook_events.length > 0 && (
               <div className="pt-2 space-y-1.5">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                  Ultimi eventi hook ({data.recent_hook_events.length})
+                  {L('Ultimi eventi hook', 'Recent hook events')} ({data.recent_hook_events.length})
                 </div>
                 <div className="rounded-2xl border border-[#ECE9E2] bg-white divide-y divide-[#F3F1EA] max-h-40 overflow-y-auto">
                   {data.recent_hook_events.slice().reverse().map((ev, i) => (

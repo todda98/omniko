@@ -3,13 +3,14 @@ import { Download, X } from 'lucide-react';
 import { isNativeApp } from '../lib/apkUpdate';
 import { useI18n } from '../lib/i18n';
 
-const CURRENT_VERSION = '2.12.8';
+const CURRENT_VERSION = '3.0.0';
 const RELEASES_API = 'https://api.github.com/repos/todda98/omnilocal-ai/releases?per_page=1';
 const DISMISS_KEY = 'omnilocal_release_dismissed_tag';
 
 interface ReleaseInfo {
   tag: string;
   url: string;
+  patchSizeMb?: number | null;
 }
 
 function parseSemver(tag: string): [number, number, number] {
@@ -35,6 +36,7 @@ function isNewerVersion(latestTag: string, current: string): boolean {
 export function DesktopUpdateBanner() {
   const { L } = useI18n();
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
+  const [downloadHint, setDownloadHint] = useState(false);
   const [dismissedTag, setDismissedTag] = useState<string>(() => {
     try {
       return localStorage.getItem(DISMISS_KEY) || '';
@@ -57,8 +59,11 @@ export function DesktopUpdateBanner() {
         const latest = Array.isArray(list) ? list[0] : list;
         const tag = String(latest?.tag_name || '').trim();
         const url = String(latest?.html_url || '').trim();
+        const assets = Array.isArray(latest?.assets) ? latest.assets : [];
+        const patchAsset = assets.find((a: any) => String(a?.name || '').endsWith('.zip') && String(a?.name || '').includes('Patch'));
+        const patchSizeMb = patchAsset?.size ? Math.round((Number(patchAsset.size) / (1024 * 1024)) * 10) / 10 : null;
         if (!cancelled && tag && url && isNewerVersion(tag, CURRENT_VERSION)) {
-          setRelease({ tag, url });
+          setRelease({ tag, url, patchSizeMb });
         }
       } catch {
         // Offline or rate-limited: fail silently
@@ -77,8 +82,7 @@ export function DesktopUpdateBanner() {
 
   return (
     <div
-      className="fixed left-3 right-3 z-50 flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/95 border border-emerald-500/40 shadow-lg backdrop-blur-xl text-xs text-emerald-950 transition-all md:left-auto md:right-4 md:max-w-md"
-      style={{ top: 'max(env(safe-area-inset-top, 0px), 12px)' }}
+      className="fixed left-3 right-3 bottom-20 z-50 flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/95 border border-emerald-500/40 shadow-lg backdrop-blur-xl text-xs text-emerald-950 transition-all md:left-auto md:right-4 md:bottom-4 md:max-w-sm"
     >
       <div className="flex items-center gap-2 min-w-0">
         <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -86,10 +90,15 @@ export function DesktopUpdateBanner() {
           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
         </span>
         <span className="font-medium text-[11px] sm:text-xs truncate">
-          {L(
-            `Nuova versione disponibile: ${release.tag}`,
-            `New version available: ${release.tag}`,
-          )}
+          {downloadHint
+            ? L(
+                'Apertura release... al riavvio la patch viene applicata in automatico.',
+                'Opening release... the patch is applied automatically on restart.',
+              )
+            : L(
+                `Nuova versione: ${release.tag}${release.patchSizeMb ? ` (${release.patchSizeMb} MB)` : ''}`,
+                `New version: ${release.tag}${release.patchSizeMb ? ` (${release.patchSizeMb} MB)` : ''}`,
+              )}
         </span>
       </div>
 
@@ -98,10 +107,11 @@ export function DesktopUpdateBanner() {
           href={release.url}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => setDownloadHint(true)}
           className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold transition-all flex items-center gap-1"
         >
           <Download className="h-3 w-3" />
-          <span>{L('Scarica', 'Download')}</span>
+          <span>{L('Aggiorna', 'Update')}</span>
         </a>
         <button
           type="button"

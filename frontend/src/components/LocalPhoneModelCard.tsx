@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Cpu, Download, Loader2, Play, Square, Trash2, Upload } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import {
   deleteLocalLlmModel,
   getLocalLlmStatus,
@@ -19,6 +20,7 @@ interface LocalPhoneModelCardProps {
 }
 
 export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: LocalPhoneModelCardProps) {
+  const { L } = useI18n();
   const supported = isLocalLlmSupported();
   const [status, setStatus] = useState<LocalLlmStatus>(() => getLocalLlmStatus());
   const [models, setModels] = useState<LocalLlmModelItem[]>(() => listLocalLlmModels());
@@ -75,7 +77,11 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
       <div className="rounded-2xl border border-[#ECE9E2] bg-white p-4 text-xs text-zinc-600 flex items-center gap-2.5">
         <Cpu className="h-4 w-4 text-zinc-500 shrink-0" />
         <span>
-          <strong>Modelli On-Device (LiteRT-LM):</strong> disponibile dentro l&apos;APK Android di OmniLocal (es. <strong>MedGemma 2 E4B .litertlm</strong> su Galaxy S25 Ultra, 100% offline).
+          <strong>{L('Modelli On-Device (LiteRT-LM):', 'On-Device Models (LiteRT-LM):')}</strong>{' '}
+          {L(
+            "disponibile dentro l'APK Android di Omniko (es. MedGemma 2 E4B .litertlm su Galaxy S25 Ultra, 100% offline).",
+            'available inside the Omniko Android APK (e.g. MedGemma 2 E4B .litertlm on Galaxy S25 Ultra, 100% offline).',
+          )}
         </span>
       </div>
     );

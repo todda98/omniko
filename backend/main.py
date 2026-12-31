@@ -57,6 +57,7 @@ _PRO_ROUTERS = [
     ("features.apps.router", "router", "App"),
     ("features.training.router", "router", "Formazione"),
     ("routers.device_bridge", "router", "Device Bridge"),
+    ("routers.teams", "router", "Teams"),
     ("routers.worldfin", "router", "WorldFin"),
     ("routers.vinted", "router", "Vinted Radar"),
     ("features.cad.router", "router", "CAD & Elettronica"),
@@ -248,7 +249,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="OmniLocal AI Server",
+    title="Omniko Server",
     version=PRODUCT_VERSION,
     description=APP_DESCRIPTION,
     openapi_tags=OPENAPI_TAGS,
@@ -287,6 +288,20 @@ async def api_token_auth_middleware(request: Request, call_next):
     if token and path.startswith("/api/") and path not in PUBLIC_API_PATHS:
         if request.method == "OPTIONS":
             return await call_next(request)
+        # Team Hub (Model B1): remote teammates joining via cryptographic invite code
+        # or holding a team-scoped HMAC token (`X-Omniko-Team-Token`) may ONLY access
+        # `/api/teams*` for their invited team — never the host's private PC/chat/health APIs.
+        if path == "/api/teams/join" and request.method == "POST":
+            return await call_next(request)
+        if path == "/api/teams" or path.startswith("/api/teams/"):
+            team_tok = request.headers.get("X-Omniko-Team-Token", "").strip()
+            if team_tok:
+                _tm = pro_bridge.optional_import("teams_manager")
+                claims = _tm.verify_team_hub_token(team_tok) if _tm is not None else None
+                if claims is not None:
+                    request.state.team_hub_claims = claims
+                    return await call_next(request)
+                return JSONResponse(status_code=401, content={"detail": "Invalid or expired Team Hub token."})
         auth_header = request.headers.get("Authorization", "")
         bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
         provided = bearer or request.headers.get("X-OmniLocal-Token", "").strip()
@@ -424,7 +439,7 @@ def _internal_app_headers(ext: str = "") -> dict[str, str]:
 @app.get("/apps/{slug}/{subpath:path}", include_in_schema=False)
 async def serve_internal_app(slug: str, subpath: str = ""):
     if _apps_factory_mod is None:
-        raise HTTPException(status_code=404, detail="App interne disponibili solo in OmniLocal Pro.")
+        raise HTTPException(status_code=404, detail="App interne disponibili solo in Omniko Pro.")
     root = _apps_factory_mod.app_root_for(slug)
     if not root:
         raise HTTPException(status_code=404, detail="App non trovata.")

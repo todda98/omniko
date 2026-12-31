@@ -20,6 +20,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { ApiUrlResolver } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { HelpPopover } from './HelpPopover';
 
 interface EmailPreset {
@@ -131,14 +132,14 @@ interface GoogleAccountItem {
   last_error?: string;
 }
 
-const DOMAIN_OPTIONS: { id: string; label: string }[] = [
-  { id: '*', label: 'Tutti (*)' },
-  { id: 'mail', label: '📬 @mail' },
-  { id: 'home', label: '🏠 @casa' },
-  { id: 'health', label: '🩺 @salute' },
-  { id: 'fitness', label: '🏋️ @coach' },
-  { id: 'work', label: '💼 Lavoro' },
-  { id: 'dev', label: '💻 Dev' },
+const DOMAIN_OPTIONS: { id: string; labelIt: string; labelEn: string }[] = [
+  { id: '*', labelIt: 'Tutti (*)', labelEn: 'All (*)' },
+  { id: 'mail', labelIt: '📬 @mail', labelEn: '📬 @mail' },
+  { id: 'home', labelIt: '🏠 @casa', labelEn: '🏠 @casa' },
+  { id: 'health', labelIt: '🩺 @salute', labelEn: '🩺 @salute' },
+  { id: 'fitness', labelIt: '🏋️ @coach', labelEn: '🏋️ @coach' },
+  { id: 'work', labelIt: '💼 Lavoro', labelEn: '💼 Work' },
+  { id: 'dev', labelIt: '💻 Dev', labelEn: '💻 Dev' },
 ];
 
 function splitCommandArgs(raw: string): string[] {
@@ -160,6 +161,9 @@ function getDefaultGoogleRedirectUri(): string {
 }
 
 export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
+  const { L } = useI18n();
+  const lRef = useRef(L);
+  lRef.current = L;
   const [subTab, setSubTab] = useState<'google' | 'email' | 'health' | 'mcp'>('google');
   const [loading, setLoading] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -285,8 +289,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
       if (ev.data && ev.data.type === 'omnilocal-google-linked') {
-        const em = ev.data.account?.email || 'Account Google';
-        setStatusBanner({ kind: 'ok', text: `${em} collegato con Gmail + Google Calendar!` });
+        const em = ev.data.account?.email || lRef.current('Account Google', 'Google Account');
+        setStatusBanner({
+          kind: 'ok',
+          text: lRef.current(
+            `${em} collegato con Gmail + Google Calendar!`,
+            `${em} connected with Gmail + Google Calendar!`
+          ),
+        });
         setGoogleShowManualBox(false);
         setGoogleManualUrl('');
         void loadOverview();
@@ -328,8 +338,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       setStatusBanner({
         kind: ok ? 'ok' : 'err',
         text: ok
-          ? `Permessi Health Connect concessi (${det.grantedCount || ''} tipi dato). Ora puoi sincronizzare!`
-          : 'Permessi Health Connect non concessi o annullati.',
+          ? lRef.current(
+              `Permessi Health Connect concessi (${det.grantedCount || ''} tipi dato). Ora puoi sincronizzare!`,
+              `Health Connect permissions granted (${det.grantedCount || ''} data types). You can sync now!`
+            )
+          : lRef.current(
+              'Permessi Health Connect non concessi o annullati.',
+              'Health Connect permissions were not granted or were cancelled.'
+            ),
       });
     };
     const onHcData = async (e: any) => {
@@ -348,7 +364,10 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         setHealthBusy(false);
         setStatusBanner({
           kind: 'ok',
-          text: 'Nessun record recente trovato in Health Connect. Verifica in Samsung Health -> Impostazioni -> Health Connect che i permessi siano attivi.',
+          text: lRef.current(
+            'Nessun record recente trovato in Health Connect. Verifica in Samsung Health -> Impostazioni -> Health Connect che i permessi siano attivi.',
+            'No recent records found in Health Connect. Check Samsung Health -> Settings -> Health Connect to make sure permissions are enabled.'
+          ),
         });
         return;
       }
@@ -359,11 +378,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           body: JSON.stringify({ source: 'health_connect', records }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Errore salvataggio sync');
+        if (!res.ok) throw new Error(data.detail || lRef.current('Errore salvataggio sync', 'Failed to save sync data'));
         if (data.summary) setHealthSummary(data.summary);
         setStatusBanner({
           kind: 'ok',
-          text: `Sincronizzati ${data.saved} record da Android Health Connect!`,
+          text: lRef.current(
+            `Sincronizzati ${data.saved} record da Android Health Connect!`,
+            `Synced ${data.saved} records from Android Health Connect!`
+          ),
         });
       } catch (err: any) {
         setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -407,10 +429,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         body: JSON.stringify(emailDraft),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Errore salvataggio email');
+      if (!res.ok) throw new Error(d.detail || L('Errore salvataggio email', 'Failed to save email account'));
       setShowEmailForm(false);
       setEmailDraft(prev => ({ ...prev, label: '', email_address: '', username: '', password: '' }));
-      setStatusBanner({ kind: 'ok', text: `Casella ${d.account?.email_address} salvata con cifratura locale.` });
+      setStatusBanner({
+        kind: 'ok',
+        text: L(
+          `Casella ${d.account?.email_address} salvata con cifratura locale.`,
+          `Account ${d.account?.email_address} saved with local encryption.`
+        ),
+      });
       await loadOverview();
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -426,8 +454,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       setStatusBanner({
         kind: d.ok ? 'ok' : 'err',
         text: d.ok
-          ? `Connessione IMAP + SMTP riuscita! Messaggi in INBOX: ${d.inbox_count ?? 0}.`
-          : `Test fallito: ${d.error || d.detail || 'errore sconosciuto'}`,
+          ? L(
+              `Connessione IMAP + SMTP riuscita! Messaggi in INBOX: ${d.inbox_count ?? 0}.`,
+              `IMAP + SMTP connection succeeded! Messages in INBOX: ${d.inbox_count ?? 0}.`
+            )
+          : L(
+              `Test fallito: ${d.error || d.detail || 'errore sconosciuto'}`,
+              `Test failed: ${d.error || d.detail || 'unknown error'}`
+            ),
       });
       await loadOverview();
     } catch (err: any) {
@@ -459,11 +493,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       fd.append('file', file);
       const res = await fetch(getApi('/api/integrations/health/import'), { method: 'POST', body: fd });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Importazione fallita');
+      if (!res.ok) throw new Error(d.detail || L('Importazione fallita', 'Import failed'));
       if (d.summary) setHealthSummary(d.summary);
       setStatusBanner({
         kind: 'ok',
-        text: `Importati ${d.saved} record da '${file.name}' (${(d.files_parsed || []).length} file elaborati).`,
+        text: L(
+          `Importati ${d.saved} record da '${file.name}' (${(d.files_parsed || []).length} file elaborati).`,
+          `Imported ${d.saved} records from '${file.name}' (${(d.files_parsed || []).length} files processed).`
+        ),
       });
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -473,12 +510,20 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
   };
 
   const handleClearHealth = async () => {
-    if (!window.confirm('Vuoi eliminare tutti i dati Samsung Health / Health Connect importati dal database locale?')) return;
+    if (
+      !window.confirm(
+        L(
+          'Vuoi eliminare tutti i dati Samsung Health / Health Connect importati dal database locale?',
+          'Do you want to delete all imported Samsung Health / Health Connect data from the local database?'
+        )
+      )
+    )
+      return;
     setHealthBusy(true);
     try {
       await fetch(getApi('/api/integrations/health/records'), { method: 'DELETE' });
       await loadOverview();
-      setStatusBanner({ kind: 'ok', text: 'Dati salute locali rimossi.' });
+      setStatusBanner({ kind: 'ok', text: L('Dati salute locali rimossi.', 'Local health data cleared.') });
     } finally {
       setHealthBusy(false);
     }
@@ -518,13 +563,25 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
     try {
       if (mcpDraft.envJson.trim()) parsedEnv = JSON.parse(mcpDraft.envJson);
     } catch {
-      setStatusBanner({ kind: 'err', text: 'JSON Env non valido. Esempio: {"API_KEY": "xxx"}' });
+      setStatusBanner({
+        kind: 'err',
+        text: L(
+          'JSON Env non valido. Esempio: {"API_KEY": "xxx"}',
+          'Invalid Env JSON. Example: {"API_KEY": "xxx"}'
+        ),
+      });
       return;
     }
     try {
       if (mcpDraft.headersJson.trim()) parsedHeaders = JSON.parse(mcpDraft.headersJson);
     } catch {
-      setStatusBanner({ kind: 'err', text: 'JSON Headers non valido. Esempio: {"Authorization": "Bearer ..."}' });
+      setStatusBanner({
+        kind: 'err',
+        text: L(
+          'JSON Headers non valido. Esempio: {"Authorization": "Bearer ..."}',
+          'Invalid Headers JSON. Example: {"Authorization": "Bearer ..."}'
+        ),
+      });
       return;
     }
 
@@ -546,9 +603,15 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Errore salvataggio MCP');
+      if (!res.ok) throw new Error(d.detail || L('Errore salvataggio MCP', 'Failed to save MCP server'));
       setShowMcpForm(false);
-      setStatusBanner({ kind: 'ok', text: `Server MCP '${d.server?.name}' salvato! Clicca "Test & Scopri Tool" per collegarlo.` });
+      setStatusBanner({
+        kind: 'ok',
+        text: L(
+          `Server MCP '${d.server?.name}' salvato! Clicca "Test & Scopri Tool" per collegarlo.`,
+          `MCP server '${d.server?.name}' saved! Click "Test & Discover" to connect it.`
+        ),
+      });
       await loadOverview();
       if (d.server?.id) {
         void handleSyncMcp(d.server.id);
@@ -567,8 +630,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       setStatusBanner({
         kind: d.ok ? 'ok' : 'err',
         text: d.ok
-          ? `Server MCP sincronizzato: ${d.count} tool disponibili per gli agenti autorizzati!`
-          : `Sync MCP fallito: ${d.error || d.detail || 'impossibile connettersi'}`,
+          ? L(
+              `Server MCP sincronizzato: ${d.count} tool disponibili per gli agenti autorizzati!`,
+              `MCP server synced: ${d.count} tools available for authorized agents!`
+            )
+          : L(
+              `Sync MCP fallito: ${d.error || d.detail || 'impossibile connettersi'}`,
+              `MCP sync failed: ${d.error || d.detail || 'unable to connect'}`
+            ),
       });
       await loadOverview();
     } catch (err: any) {
@@ -603,13 +672,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         body: JSON.stringify({ raw_json: txt }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'JSON Google non valido');
+      if (!res.ok) throw new Error(d.detail || L('JSON Google non valido', 'Invalid Google JSON'));
       setGoogleClientConfig(d.client_config);
       if (d.client_config?.client_id) setGoogleClientIdDraft(d.client_config.client_id);
       if (d.client_config?.redirect_uri) setGoogleRedirectUri(d.client_config.redirect_uri);
       setStatusBanner({
         kind: d.warning ? 'err' : 'ok',
-        text: d.warning || 'Credenziali Google Cloud salvate! Ora clicca "Collega Account Google".',
+        text: d.warning || L(
+          'Credenziali Google Cloud salvate! Ora clicca "Collega Account Google".',
+          'Google Cloud credentials saved! Now click "Connect Google Account".'
+        ),
       });
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -633,10 +705,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Errore salvataggio Client Google');
+      if (!res.ok) throw new Error(d.detail || L('Errore salvataggio Client Google', 'Failed to save Google Client'));
       setGoogleClientConfig(d.client_config);
       setGoogleClientSecretDraft('');
-      setStatusBanner({ kind: 'ok', text: 'Client ID e Secret salvati in locale! Ora puoi collegare l’account Google.' });
+      setStatusBanner({
+        kind: 'ok',
+        text: L(
+          'Client ID e Secret salvati in locale! Ora puoi collegare l’account Google.',
+          'Client ID and Secret saved locally! You can now connect your Google account.'
+        ),
+      });
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
     } finally {
@@ -658,7 +736,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Impossibile avviare il login Google');
+      if (!res.ok) throw new Error(d.detail || L('Impossibile avviare il login Google', 'Unable to start Google sign-in'));
       setGoogleLastState(d.state || '');
       // Da APK/telefono il redirect di Google va su 127.0.0.1 del telefono e non
       // raggiunge il PC: il completamento manuale (incolla URL) e' la via reale.
@@ -691,7 +769,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
             }
             setGoogleAccounts(nextAccs);
             setGoogleShowManualBox(false);
-            setStatusBanner({ kind: 'ok', text: `${nextAccs[0]?.email || 'Account Google'} collegato con Gmail + Calendar!` });
+            const linkedEmail = nextAccs[0]?.email || lRef.current('Account Google', 'Google Account');
+            setStatusBanner({
+              kind: 'ok',
+              text: lRef.current(
+                `${linkedEmail} collegato con Gmail + Calendar!`,
+                `${linkedEmail} connected with Gmail + Calendar!`
+              ),
+            });
           }
         } catch {
           // ignore
@@ -699,7 +784,10 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       }, 2000);
       setStatusBanner({
         kind: 'ok',
-        text: 'Finestra Google aperta! Accetta i permessi. Dal telefono la pagina finale può non caricarsi: copia l’URL completo dalla barra degli indirizzi e incollalo nel box qui sotto (compare in automatico).',
+        text: L(
+          'Finestra Google aperta! Accetta i permessi. Dal telefono la pagina finale può non caricarsi: copia l’URL completo dalla barra degli indirizzi e incollalo nel box qui sotto (compare in automatico).',
+          'Google window opened! Approve the permissions. On mobile the final page may not load: copy the full URL from the address bar and paste it into the box below (it appears automatically).'
+        ),
       });
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -720,10 +808,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         body: JSON.stringify({ code_or_url: googleManualUrl, state: googleLastState }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.detail || 'Codice non valido o scaduto');
+      if (!res.ok) throw new Error(d.detail || L('Codice non valido o scaduto', 'Invalid or expired code'));
       setGoogleManualUrl('');
       setGoogleShowManualBox(false);
-      setStatusBanner({ kind: 'ok', text: `Account ${d.account?.email} collegato con Gmail + Calendar!` });
+      setStatusBanner({
+        kind: 'ok',
+        text: L(
+          `Account ${d.account?.email} collegato con Gmail + Calendar!`,
+          `Account ${d.account?.email} connected with Gmail + Calendar!`
+        ),
+      });
       await loadOverview();
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: String(err?.message || err) });
@@ -741,8 +835,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       setStatusBanner({
         kind: d.ok ? 'ok' : 'err',
         text: d.ok
-          ? `Google OK! Gmail: ${d.gmail_ok ? `attivo (${d.gmail_messages_total} msg)` : 'no'} · Calendar: ${d.calendar_ok ? 'attivo' : 'no'}`
-          : `Verifica fallita: ${d.error || d.detail || 'errore'}`,
+          ? L(
+              `Google OK! Gmail: ${d.gmail_ok ? `attivo (${d.gmail_messages_total} msg)` : 'no'} · Calendar: ${d.calendar_ok ? 'attivo' : 'no'}`,
+              `Google OK! Gmail: ${d.gmail_ok ? `active (${d.gmail_messages_total} msg)` : 'no'} · Calendar: ${d.calendar_ok ? 'active' : 'no'}`
+            )
+          : L(
+              `Verifica fallita: ${d.error || d.detail || 'errore'}`,
+              `Verification failed: ${d.error || d.detail || 'error'}`
+            ),
       });
       await loadOverview();
     } catch (err: any) {
@@ -771,8 +871,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
     setStatusBanner({
       kind: 'ok',
       text: openBrowser
-        ? 'Avvio Google Colab MCP… Si aprirà Google Colab nel browser sul PC: accetta la connessione entro 60 secondi.'
-        : 'Avvio daemon locale Google Colab MCP…',
+        ? L(
+            'Avvio Google Colab MCP… Si aprirà Google Colab nel browser sul PC: accetta la connessione entro 60 secondi.',
+            'Starting Google Colab MCP… Google Colab will open in your PC browser: accept the connection within 60 seconds.'
+          )
+        : L(
+            'Avvio daemon locale Google Colab MCP…',
+            'Starting local Google Colab MCP daemon…'
+          ),
     });
     try {
       const res = await fetch(getApi('/api/integrations/colab/connect'), {
@@ -785,22 +891,37 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
       if (d.browser_connected) {
         setStatusBanner({
           kind: 'ok',
-          text: `Google Colab GPU connesso! (${d.tools_count || 0} tool notebook sbloccati e pronti in chat)`,
+          text: L(
+            `Google Colab GPU connesso! (${d.tools_count || 0} tool notebook sbloccati e pronti in chat)`,
+            `Google Colab GPU connected! (${d.tools_count || 0} notebook tools unlocked and ready in chat)`
+          ),
         });
       } else if (openBrowser) {
         setStatusBanner({
           kind: 'err',
-          text: 'Daemon Colab attivo, ma il browser non ha completato il pairing entro 60s. Accedi a Google Colab nel browser e riprova.',
+          text: L(
+            'Daemon Colab attivo, ma il browser non ha completato il pairing entro 60s. Accedi a Google Colab nel browser e riprova.',
+            'Colab daemon is active, but the browser did not complete pairing within 60s. Sign in to Google Colab in your browser and try again.'
+          ),
         });
       } else {
         setStatusBanner({
           kind: 'ok',
-          text: `Daemon Colab MCP pronto su 127.0.0.1:9105 (${d.tools_count || 1} tool).`,
+          text: L(
+            `Daemon Colab MCP pronto su 127.0.0.1:9105 (${d.tools_count || 1} tool).`,
+            `Colab MCP daemon ready on 127.0.0.1:9105 (${d.tools_count || 1} tool).`
+          ),
         });
       }
       await loadOverview();
     } catch (err: any) {
-      setStatusBanner({ kind: 'err', text: `Errore Google Colab MCP: ${String(err?.message || err)}` });
+      setStatusBanner({
+        kind: 'err',
+        text: L(
+          `Errore Google Colab MCP: ${String(err?.message || err)}`,
+          `Google Colab MCP error: ${String(err?.message || err)}`
+        ),
+      });
     } finally {
       setColabConnecting(false);
     }
@@ -814,10 +935,15 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
             <Plug className="h-4 w-4 text-[var(--ol-accent)]" />
-            Hub Connessioni &amp; Connettori Universali
+            {L('Hub Connessioni & Connettori Universali', 'Connections Hub & Universal Connectors')}
           </div>
           <p className="text-[11px] text-zinc-600">
-            Collega account esterni (<code className="font-mono">@mail</code>), dati Salute &amp; Fitness da qualsiasi ecosistema (<code className="font-mono">@salute</code>, <code className="font-mono">@coach</code>) e qualunque app o servizio via <strong>MCP</strong>.
+            {L('Collega account esterni (', 'Connect external accounts (')}
+            <code className="font-mono">@mail</code>
+            {L('), dati Salute & Fitness da qualsiasi ecosistema (', '), Health & Fitness data from any ecosystem (')}
+            <code className="font-mono">@salute</code>, <code className="font-mono">@coach</code>
+            {L(') e qualunque app o servizio via ', ') and any app or service via ')}
+            <strong>MCP</strong>.
           </p>
         </div>
         <button
@@ -827,7 +953,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-700 cursor-pointer flex items-center gap-1"
         >
           <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`} />
-          Aggiorna
+          {L('Aggiorna', 'Refresh')}
         </button>
       </div>
 
@@ -841,7 +967,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           }`}
         >
           <Calendar className="h-3.5 w-3.5" />
-          Account &amp; Calendario ({googleAccounts.length})
+          {L('Account & Calendario', 'Accounts & Calendar')} ({googleAccounts.length})
         </button>
         <button
           type="button"
@@ -861,7 +987,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           }`}
         >
           <Activity className="h-3.5 w-3.5" />
-          Salute &amp; Fitness ({healthSummary.total_records})
+          {L('Salute & Fitness', 'Health & Fitness')} ({healthSummary.total_records})
         </button>
         <button
           type="button"
@@ -871,7 +997,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           }`}
         >
           <Wrench className="h-3.5 w-3.5" />
-          Server MCP &amp; App ({mcpServers.length})
+          {L('Server MCP & App', 'MCP Servers & Apps')} ({mcpServers.length})
         </button>
       </div>
 
@@ -893,28 +1019,40 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         <div className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-2xl p-3 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="text-[11px] text-zinc-600">
-              Collega direttamente <strong>Gmail + Google Calendar</strong> con OAuth2 ufficiale. I token sono cifrati in locale e usati da <code className="font-mono">@mail</code>.
+              {L('Collega direttamente ', 'Connect ')}<strong>Gmail + Google Calendar</strong>{L(' con OAuth2 ufficiale. I token sono cifrati in locale e usati da ', ' directly with official OAuth2. Tokens are encrypted locally and used by ')}<code className="font-mono">@mail</code>.
             </div>
             <button
               type="button"
               onClick={() => setGoogleGuideOpen(v => !v)}
               className="text-[11px] px-2.5 py-1 rounded-lg bg-white border border-[#ECE9E2] text-sky-700 hover:bg-sky-50 cursor-pointer flex items-center gap-1"
             >
-              {googleGuideOpen ? 'Nascondi guida' : 'Come ottenere Client ID (3 min)'}
+              {googleGuideOpen ? L('Nascondi guida', 'Hide guide') : L('Come ottenere Client ID (3 min)', 'How to get a Client ID (3 min)')}
               {googleGuideOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
           </div>
 
           {googleGuideOpen && (
             <div className="bg-white border border-sky-200 rounded-xl p-3 text-[11px] text-zinc-700 space-y-1.5">
-              <div className="font-semibold text-sky-900">Configurazione rapida Google Cloud Console (una sola volta, senza URL da copiare):</div>
-              <ol className="list-decimal pl-4 space-y-1">
-                <li>Apri <code className="font-mono">console.cloud.google.com</code> → crea un progetto (es. <em>OmniLocal</em>).</li>
-                <li>In <strong>API e servizi → Libreria</strong> attiva <strong>Gmail API</strong> e <strong>Google Calendar API</strong>.</li>
-                <li>In <strong>Schermata consenso OAuth / Pubblico</strong> scegli <em>Esterno</em> e aggiungi la tua Gmail in <strong>Utenti di test</strong>.</li>
-                <li>In <strong>Credenziali → Crea credenziali → ID client OAuth</strong> scegli <strong>App desktop (Applicazione desktop)</strong>: <em>non devi inserire nessun URI di reindirizzamento!</em></li>
-                <li>Scarica <code className="font-mono">client_secret_*.json</code> e caricalo qui sotto con <strong>Carica client_secret.json</strong>.</li>
-              </ol>
+              <div className="font-semibold text-sky-900">
+                {L('Configurazione rapida Google Cloud Console (una sola volta, senza URL da copiare):', 'Quick Google Cloud Console setup (one-time, no redirect URL needed):')}
+              </div>
+              {L('it', 'en') === 'en' ? (
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>Open <code className="font-mono">console.cloud.google.com</code> → create a project (e.g. <em>OmniLocal</em>).</li>
+                  <li>Under <strong>APIs &amp; Services → Library</strong>, enable <strong>Gmail API</strong> and <strong>Google Calendar API</strong>.</li>
+                  <li>Under <strong>OAuth consent screen / Audience</strong>, choose <em>External</em> and add your Gmail under <strong>Test users</strong>.</li>
+                  <li>Under <strong>Credentials → Create Credentials → OAuth client ID</strong>, select <strong>Desktop app</strong>: <em>you do not need to enter any redirect URI!</em></li>
+                  <li>Download <code className="font-mono">client_secret_*.json</code> and upload it below with <strong>Upload client_secret.json</strong>.</li>
+                </ol>
+              ) : (
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>Apri <code className="font-mono">console.cloud.google.com</code> → crea un progetto (es. <em>OmniLocal</em>).</li>
+                  <li>In <strong>API e servizi → Libreria</strong> attiva <strong>Gmail API</strong> e <strong>Google Calendar API</strong>.</li>
+                  <li>In <strong>Schermata consenso OAuth / Pubblico</strong> scegli <em>Esterno</em> e aggiungi la tua Gmail in <strong>Utenti di test</strong>.</li>
+                  <li>In <strong>Credenziali → Crea credenziali → ID client OAuth</strong> scegli <strong>App desktop (Applicazione desktop)</strong>: <em>non devi inserire nessun URI di reindirizzamento!</em></li>
+                  <li>Scarica <code className="font-mono">client_secret_*.json</code> e caricalo qui sotto con <strong>Carica client_secret.json</strong>.</li>
+                </ol>
+              )}
             </div>
           )}
 
@@ -922,9 +1060,11 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           <div className="bg-white border border-[#ECE9E2] rounded-xl p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
-                <span>Credenziali App Google Cloud</span>
+                <span>{L('Credenziali App Google Cloud', 'Google Cloud App Credentials')}</span>
                 <span className={`text-[10px] px-2 py-0.5 rounded-full ${googleClientConfig.configured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
-                  {googleClientConfig.configured ? `Configurato (${googleClientConfig.source})` : 'Da configurare'}
+                  {googleClientConfig.configured
+                    ? L(`Configurato (${googleClientConfig.source})`, `Configured (${googleClientConfig.source})`)
+                    : L('Da configurare', 'Not configured')}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -935,7 +1075,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] font-medium text-zinc-800 cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  Carica client_secret.json
+                  {L('Carica client_secret.json', 'Upload client_secret.json')}
                 </button>
                 <input
                   ref={googleJsonRef}
@@ -965,7 +1105,11 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     type="password"
                     value={googleClientSecretDraft}
                     onChange={e => setGoogleClientSecretDraft(e.target.value)}
-                    placeholder={googleClientConfig.client_secret_masked ? `Secret attuale: ${googleClientConfig.client_secret_masked}` : 'Google Client Secret'}
+                    placeholder={
+                      googleClientConfig.client_secret_masked
+                        ? L(`Secret attuale: ${googleClientConfig.client_secret_masked}`, `Current secret: ${googleClientConfig.client_secret_masked}`)
+                        : 'Google Client Secret'
+                    }
                     className="flex-1 min-w-0 bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <button
@@ -973,7 +1117,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     disabled={googleBusy || !googleClientIdDraft.trim()}
                     className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] disabled:opacity-40 text-xs font-medium text-zinc-800 cursor-pointer shrink-0"
                   >
-                    Salva
+                    {L('Salva', 'Save')}
                   </button>
                 </div>
               </div>
@@ -984,7 +1128,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     type="text"
                     value={googleRedirectUri}
                     onChange={e => setGoogleRedirectUri(e.target.value)}
-                    placeholder="Redirect URI (default loopback :8000)"
+                    placeholder={L('Redirect URI (default loopback :8000)', 'Redirect URI (default loopback :8000)')}
                     className="flex-1 min-w-[240px] bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-[11px] font-mono"
                   />
                   <button
@@ -992,7 +1136,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     onClick={() => setGoogleRedirectUri('http://127.0.0.1:8000/api/integrations/google/callback')}
                     className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-700 cursor-pointer"
                   >
-                    Usa default :8000
+                    {L('Usa default :8000', 'Use default :8000')}
                   </button>
                   <button
                     type="button"
@@ -1000,7 +1144,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-700 cursor-pointer inline-flex items-center gap-1"
                   >
                     <Copy className="h-3 w-3" />
-                    Copia URI
+                    {L('Copia URI', 'Copy URI')}
                   </button>
                 </div>
               )}
@@ -1014,7 +1158,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer shadow-xs"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                {googleBusy ? 'Apertura Google...' : 'Collega Account Google (Gmail + Calendar)'}
+                {googleBusy ? L('Apertura Google...', 'Opening Google...') : L('Collega Account Google (Gmail + Calendar)', 'Connect Google Account (Gmail + Calendar)')}
               </button>
               <div className="flex items-center gap-3">
                 <button
@@ -1022,14 +1166,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   onClick={() => setGoogleShowAdvanced(v => !v)}
                   className="text-[11px] text-zinc-500 hover:text-zinc-800 underline cursor-pointer"
                 >
-                  {googleShowAdvanced ? 'Nascondi Redirect URI' : 'Opzioni avanzate URI'}
+                  {googleShowAdvanced ? L('Nascondi Redirect URI', 'Hide Redirect URI') : L('Opzioni avanzate URI', 'Advanced URI options')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setGoogleShowManualBox(v => !v)}
                   className="text-[11px] text-zinc-500 hover:text-zinc-800 underline cursor-pointer"
                 >
-                  {googleShowManualBox ? 'Nascondi incolla manuale' : 'Usi l’APK? Completa manuale'}
+                  {googleShowManualBox ? L('Nascondi incolla manuale', 'Hide manual paste') : L('Usi l’APK? Completa manuale', 'Using the APK? Complete manually')}
                 </button>
               </div>
             </div>
@@ -1037,16 +1181,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
             {googleShowManualBox && (
               <div className="pt-2 border-t border-[#ECE9E2] space-y-2">
               <p className="text-[11px] text-zinc-600">
-                Dopo aver accettato i permessi Google, se la pagina non si carica (normale da APK/telefono):
-                copia l’URL completo dalla barra del browser — deve contenere <code className="font-mono">?code=...</code> —
-                e incollalo qui.
+                {L('Dopo aver accettato i permessi Google, se la pagina non si carica (normale da APK/telefono): copia l’URL completo dalla barra del browser — deve contenere ', 'After approving Google permissions, if the page fails to load (normal on APK/mobile): copy the full URL from the browser address bar — it must contain ')}<code className="font-mono">?code=...</code>{L(' — e incollalo qui.', ' — and paste it here.')}
               </p>
               <form onSubmit={handleCompleteManualGoogle} className="flex gap-2 flex-wrap">
                 <input
                   type="text"
                   value={googleManualUrl}
                   onChange={e => setGoogleManualUrl(e.target.value)}
-                  placeholder="Incolla l'URL completo http://127.0.0.1:8000/api/integrations/google/callback?code=..."
+                  placeholder={L("Incolla l'URL completo http://127.0.0.1:8000/api/integrations/google/callback?code=...", 'Paste full URL http://127.0.0.1:8000/api/integrations/google/callback?code=...')}
                   className="flex-1 min-w-[220px] bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                 />
                 <button
@@ -1054,7 +1196,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   disabled={googleBusy || !googleManualUrl.trim()}
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Completa collegamento
+                  {L('Completa collegamento', 'Complete connection')}
                 </button>
               </form>
               </div>
@@ -1079,11 +1221,11 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                       {acc.has_gmail && <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-50 text-violet-700">Gmail</span>}
                       {acc.has_calendar && <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">Calendar</span>}
                       <span className={`text-[10px] px-1.5 py-0.5 rounded ${acc.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-500'}`}>
-                        {acc.enabled ? 'Attivo' : 'Disattivo'}
+                        {acc.enabled ? L('Attivo', 'Enabled') : L('Disattivo', 'Disabled')}
                       </span>
                     </div>
                     <div className="text-[11px] text-zinc-500 truncate">
-                      {acc.name}{acc.has_refresh_token ? ' · Rinnovo automatico token attivo' : ''}
+                      {acc.name}{acc.has_refresh_token ? L(' · Rinnovo automatico token attivo', ' · Automatic token refresh active') : ''}
                     </div>
                     {acc.last_error && <div className="text-[11px] text-red-700 mt-0.5">{acc.last_error}</div>}
                   </div>
@@ -1095,20 +1237,20 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     disabled={googleTestingId === acc.id}
                     className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-800 cursor-pointer"
                   >
-                    {googleTestingId === acc.id ? 'Test...' : 'Testa'}
+                    {googleTestingId === acc.id ? L('Test...', 'Testing...') : L('Testa', 'Test')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleToggleGoogle(acc)}
                     className="px-2.5 py-1 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#FBFAF7] text-[11px] text-zinc-700 cursor-pointer"
                   >
-                    {acc.enabled ? 'Disattiva' : 'Attiva'}
+                    {acc.enabled ? L('Disattiva', 'Disable') : L('Attiva', 'Enable')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteGoogle(acc.id)}
                     className="p-1.5 text-zinc-400 hover:text-red-700 cursor-pointer"
-                    title="Scollega account Google"
+                    title={L('Scollega account Google', 'Disconnect Google account')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1117,7 +1259,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
             ))}
             {googleAccounts.length === 0 && (
               <p className="text-[11px] text-zinc-500 italic">
-                Nessun account Google collegato. Carica <code className="font-mono">client_secret.json</code> (o Client ID/Secret) e premi &ldquo;Collega Account Google&rdquo;.
+                {L('Nessun account Google collegato. Carica ', 'No Google account connected. Upload ')}<code className="font-mono">client_secret.json</code>{L(' (o Client ID/Secret) e premi “Collega Account Google”.', ' (or Client ID/Secret) and click “Connect Google Account”.')}
               </p>
             )}
           </div>
@@ -1129,7 +1271,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         <div className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-2xl p-3 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="text-[11px] text-zinc-600">
-              Password cifrate in locale (<code className="font-mono">Fernet</code>). L&apos;agente <code className="font-mono">@mail</code> legge in autonomia ma <strong>chiede conferma in chat prima di inviare</strong>.
+              {L('Password cifrate in locale (', 'Passwords encrypted locally (')}<code className="font-mono">Fernet</code>{L("). L'agente ", '). The ')}<code className="font-mono">@mail</code>{L(' legge in autonomia ma ', ' agent reads autonomously but ')}<strong>{L('chiede conferma in chat prima di inviare', 'asks for confirmation in chat before sending')}</strong>.
             </div>
             <button
               type="button"
@@ -1137,7 +1279,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              {showEmailForm ? 'Chiudi modulo' : 'Aggiungi casella'}
+              {showEmailForm ? L('Chiudi modulo', 'Close form') : L('Aggiungi casella', 'Add email account')}
             </button>
           </div>
 
@@ -1166,7 +1308,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   required
                   value={emailDraft.email_address}
                   onChange={e => setEmailDraft({ ...emailDraft, email_address: e.target.value })}
-                  placeholder="Indirizzo email (es. nome@gmail.com)"
+                  placeholder={L('Indirizzo email (es. nome@gmail.com)', 'Email address (e.g. name@gmail.com)')}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs"
                 />
                 <input
@@ -1174,7 +1316,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   required
                   value={emailDraft.password}
                   onChange={e => setEmailDraft({ ...emailDraft, password: e.target.value })}
-                  placeholder="Password o App Password"
+                  placeholder={L('Password o App Password', 'Password or App Password')}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs"
                 />
                 <input
@@ -1182,7 +1324,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   required
                   value={emailDraft.imap_host}
                   onChange={e => setEmailDraft({ ...emailDraft, imap_host: e.target.value })}
-                  placeholder="IMAP Host (es. imap.gmail.com)"
+                  placeholder={L('IMAP Host (es. imap.gmail.com)', 'IMAP Host (e.g. imap.gmail.com)')}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                 />
                 <div className="flex gap-2">
@@ -1190,7 +1332,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     type="number"
                     value={emailDraft.imap_port}
                     onChange={e => setEmailDraft({ ...emailDraft, imap_port: Number(e.target.value) || 993 })}
-                    placeholder="Porta IMAP"
+                    placeholder={L('Porta IMAP', 'IMAP Port')}
                     className="w-24 bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <label className="flex items-center gap-1.5 text-[11px] text-zinc-700">
@@ -1206,7 +1348,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   type="text"
                   value={emailDraft.smtp_host}
                   onChange={e => setEmailDraft({ ...emailDraft, smtp_host: e.target.value })}
-                  placeholder="SMTP Host (es. smtp.gmail.com)"
+                  placeholder={L('SMTP Host (es. smtp.gmail.com)', 'SMTP Host (e.g. smtp.gmail.com)')}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                 />
                 <div className="flex gap-2">
@@ -1214,7 +1356,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     type="number"
                     value={emailDraft.smtp_port}
                     onChange={e => setEmailDraft({ ...emailDraft, smtp_port: Number(e.target.value) || 465 })}
-                    placeholder="Porta SMTP"
+                    placeholder={L('Porta SMTP', 'SMTP Port')}
                     className="w-24 bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <label className="flex items-center gap-1.5 text-[11px] text-zinc-700">
@@ -1232,7 +1374,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   type="submit"
                   className="px-3.5 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Salva casella email
+                  {L('Salva casella email', 'Save email account')}
                 </button>
               </div>
             </form>
@@ -1246,7 +1388,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     <span className="text-xs font-semibold text-zinc-800">{acc.email_address}</span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EA] text-zinc-600 uppercase">{acc.provider}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded ${acc.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-500'}`}>
-                      {acc.enabled ? 'Attivo' : 'Disattivo'}
+                      {acc.enabled ? L('Attivo', 'Enabled') : L('Disattivo', 'Disabled')}
                     </span>
                   </div>
                   <div className="text-[11px] text-zinc-500 font-mono truncate">
@@ -1261,20 +1403,20 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     disabled={emailTestingId === acc.id}
                     className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-800 cursor-pointer"
                   >
-                    {emailTestingId === acc.id ? 'Test...' : 'Testa'}
+                    {emailTestingId === acc.id ? L('Test...', 'Testing...') : L('Testa', 'Test')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleToggleEmail(acc)}
                     className="px-2.5 py-1 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#FBFAF7] text-[11px] text-zinc-700 cursor-pointer"
                   >
-                    {acc.enabled ? 'Disattiva' : 'Attiva'}
+                    {acc.enabled ? L('Disattiva', 'Disable') : L('Attiva', 'Enable')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteEmail(acc.id)}
                     className="p-1.5 text-zinc-400 hover:text-red-700 cursor-pointer"
-                    title="Rimuovi casella"
+                    title={L('Rimuovi casella', 'Remove email account')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1282,7 +1424,9 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               </div>
             ))}
             {emailAccounts.length === 0 && !showEmailForm && (
-              <p className="text-[11px] text-zinc-500 italic">Nessuna casella collegata. Aggiungi Gmail (App Password), Aruba, PEC o iCloud.</p>
+              <p className="text-[11px] text-zinc-500 italic">
+                {L('Nessuna casella collegata. Aggiungi Gmail (App Password), Aruba, PEC o iCloud.', 'No email accounts connected. Add Gmail (App Password), Aruba, PEC, or iCloud.')}
+              </p>
             )}
           </div>
         </div>
@@ -1293,24 +1437,37 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
         <div className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-2xl p-3 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[11px] text-zinc-600">
-              I tuoi dati biometrici restano 100% cifrati e locali nel database del tuo PC.
+              {L('I tuoi dati biometrici restano 100% cifrati e locali nel database del tuo PC.', 'Your biometric data stays 100% encrypted and local in your PC database.')}
             </span>
             <HelpPopover
-              title="Come collegare i dati Salute & Fitness"
-              summary="Apple Health e Samsung Health non offrono API web cloud pubbliche per motivi di privacy, ma puoi sincronizzare i tuoi dati in 3 modi semplici."
-              steps={[
-                'Android (automatico con APK): collega la tua app fitness (Samsung Health, Google Fit, Garmin, Fitbit, Strava) ad Android Health Connect, concedi i permessi nell’APK OmniLocal e attiva l’auto-sync qui sotto.',
-                'iPhone / qualsiasi piattaforma (export file): esporta lo ZIP/CSV/JSON dall’app salute e caricalo nel box 1.',
-                'Servizi con API cloud (Strava, Fitbit, Oura, Garmin): collegali come connettori nella tab "Server MCP & App".',
-              ]}
+              title={L('Come collegare i dati Salute & Fitness', 'How to connect Health & Fitness data')}
+              summary={L(
+                'Apple Health e Samsung Health non offrono API web cloud pubbliche per motivi di privacy, ma puoi sincronizzare i tuoi dati in 3 modi semplici.',
+                'Apple Health and Samsung Health do not offer public cloud web APIs for privacy reasons, but you can sync your data in 3 simple ways.'
+              )}
+              steps={
+                L('it', 'en') === 'en'
+                  ? [
+                      'Android (automatic with APK): link your fitness app (Samsung Health, Google Fit, Garmin, Fitbit, Strava) to Android Health Connect, grant permissions in the OmniLocal APK, and enable auto-sync below.',
+                      'iPhone / any platform (file export): export a ZIP/CSV/JSON from your health app and upload it in box 1.',
+                      'Services with cloud APIs (Strava, Fitbit, Oura, Garmin): connect them as connectors in the "MCP Servers & Apps" tab.',
+                    ]
+                  : [
+                      'Android (automatico con APK): collega la tua app fitness (Samsung Health, Google Fit, Garmin, Fitbit, Strava) ad Android Health Connect, concedi i permessi nell’APK OmniLocal e attiva l’auto-sync qui sotto.',
+                      'iPhone / qualsiasi piattaforma (export file): esporta lo ZIP/CSV/JSON dall’app salute e caricalo nel box 1.',
+                      'Servizi con API cloud (Strava, Fitbit, Oura, Garmin): collegali come connettori nella tab "Server MCP & App".',
+                    ]
+              }
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {/* Import universale export salute/fitness */}
             <div className="bg-white border border-[#ECE9E2] rounded-xl p-3 space-y-2">
-              <div className="text-xs font-semibold text-zinc-800">1. Importa Export Salute &amp; Fitness (.zip / .csv / .json)</div>
+              <div className="text-xs font-semibold text-zinc-800">
+                {L('1. Importa Export Salute & Fitness (.zip / .csv / .json)', '1. Import Health & Fitness Export (.zip / .csv / .json)')}
+              </div>
               <p className="text-[11px] text-zinc-600">
-                Compatibile con export da <strong>Health Connect</strong>, <strong>Samsung Health</strong>, <strong>Garmin</strong>, <strong>Fitbit</strong>, <strong>Apple Health</strong> (CSV/JSON) o archivi biometrici standard (passi, sonno, battito, peso, allenamenti).
+                {L('Compatibile con export da ', 'Compatible with exports from ')}<strong>Health Connect</strong>, <strong>Samsung Health</strong>, <strong>Garmin</strong>, <strong>Fitbit</strong>, <strong>Apple Health</strong>{L(' (CSV/JSON) o archivi biometrici standard (passi, sonno, battito, peso, allenamenti).', ' (CSV/JSON) or standard biometric archives (steps, sleep, heart rate, weight, workouts).')}
               </p>
               <div className="flex items-center gap-2 flex-wrap">
                 <button
@@ -1320,7 +1477,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg ol-btn-primary disabled:opacity-40 text-xs font-medium cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  {healthBusy ? 'Elaborazione...' : 'Importa file salute/fitness'}
+                  {healthBusy ? L('Elaborazione...', 'Processing...') : L('Importa file salute/fitness', 'Import health/fitness file')}
                 </button>
                 <input
                   ref={healthFileRef}
@@ -1340,7 +1497,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     onClick={() => void handleClearHealth()}
                     className="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-[11px] cursor-pointer"
                   >
-                    Svuota dati
+                    {L('Svuota dati', 'Clear data')}
                   </button>
                 )}
               </div>
@@ -1351,14 +1508,18 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
                   <Smartphone className="h-4 w-4 text-[var(--ol-accent)]" />
-                  2. Sync Mobile (Android Health Connect)
+                  {L('2. Sync Mobile (Android Health Connect)', '2. Mobile Sync (Android Health Connect)')}
                 </div>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-600 font-mono">
-                  {hcAvailability === 'available' ? 'APK pronto' : hcAvailability === 'update_required' ? 'Aggiorna HC' : 'Solo da APK'}
+                  {hcAvailability === 'available'
+                    ? L('APK pronto', 'APK ready')
+                    : hcAvailability === 'update_required'
+                      ? L('Aggiorna HC', 'Update HC')
+                      : L('Solo da APK', 'APK only')}
                 </span>
               </div>
               <p className="text-[11px] text-zinc-600">
-                Sincronizza automaticamente qualsiasi app collegata ad <strong>Android Health Connect</strong> (Google Fit, Samsung Health, Fitbit, Garmin, Strava, Zepp, Mi Fitness, ecc.) direttamente dall&apos;APK. Per altri ecosistemi puoi anche collegare un server nella tab <strong>Server MCP &amp; App</strong>.
+                {L('Sincronizza automaticamente qualsiasi app collegata ad ', 'Automatically sync any app linked to ')}<strong>Android Health Connect</strong>{L(" (Google Fit, Samsung Health, Fitbit, Garmin, Strava, Zepp, Mi Fitness, ecc.) direttamente dall'APK. Per altri ecosistemi puoi anche collegare un server nella tab ", ' (Google Fit, Samsung Health, Fitbit, Garmin, Strava, Zepp, Mi Fitness, etc.) directly from the APK. For other ecosystems you can also connect a server in the ')}<strong>{L('Server MCP & App', 'MCP Servers & Apps')}</strong>{L('.', ' tab.')}
               </p>
               {getDeviceBridge()?.syncHealthConnect ? (
                 <div className="space-y-2">
@@ -1368,7 +1529,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                       onClick={() => getDeviceBridge()?.requestHealthConnectPermissions()}
                       className="px-2.5 py-1.5 rounded-lg border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] text-zinc-800 text-xs font-medium cursor-pointer"
                     >
-                      {hcPermsGranted ? 'Permessi attivi ✓' : 'Concedi permessi'}
+                      {hcPermsGranted ? L('Permessi attivi ✓', 'Permissions active ✓') : L('Concedi permessi', 'Grant permissions')}
                     </button>
                     <button
                       type="button"
@@ -1381,14 +1542,17 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                           setHealthBusy(false);
                           setStatusBanner({
                             kind: 'err',
-                            text: 'Timeout lettura Health Connect (15s). Verifica che i permessi siano attivi in Health Connect e riprova.',
+                            text: lRef.current(
+                              'Timeout lettura Health Connect (15s). Verifica che i permessi siano attivi in Health Connect e riprova.',
+                              'Health Connect read timed out (15s). Verify that permissions are enabled in Health Connect and try again.'
+                            ),
                           });
                         }, 15000);
                         getDeviceBridge()?.syncHealthConnect(30);
                       }}
                       className="px-3 py-1.5 rounded-lg ol-btn-primary disabled:opacity-40 text-xs font-semibold cursor-pointer"
                     >
-                      {healthBusy ? 'Lettura dal telefono...' : 'Sincronizza ultimi 30 giorni'}
+                      {healthBusy ? L('Lettura dal telefono...', 'Reading from phone...') : L('Sincronizza ultimi 30 giorni', 'Sync last 30 days')}
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1404,7 +1568,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                           } catch {}
                         }}
                       />
-                      <span>Auto-sync ad app aperta ogni</span>
+                      <span>{L('Auto-sync ad app aperta ogni', 'Auto-sync while app is open every')}</span>
                     </label>
                     <select
                       value={hcSyncMinutes}
@@ -1420,14 +1584,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     >
                       <option value={5}>5 min</option>
                       <option value={15}>15 min</option>
-                      <option value={60}>1 ora</option>
-                      <option value={360}>6 ore</option>
+                      <option value={60}>{L('1 ora', '1 hour')}</option>
+                      <option value={360}>{L('6 ore', '6 hours')}</option>
                     </select>
                   </div>
                 </div>
               ) : (
                 <p className="text-[11px] text-zinc-500 italic">
-                  Apri questa pagina dall&apos;APK Android installato sul telefono per usare la sincronizzazione automatica con Health Connect.
+                  {L("Apri questa pagina dall'APK Android installato sul telefono per usare la sincronizzazione automatica con Health Connect.", 'Open this page from the Android APK installed on your phone to use automatic Health Connect sync.')}
                 </p>
               )}
             </div>
@@ -1441,18 +1605,21 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">{m.label}</div>
                   <div className="text-sm font-bold text-zinc-900">
                     {k === 'steps' && m.daily_avg != null
-                      ? `${Math.round(m.daily_avg)} /g`
+                      ? `${Math.round(m.daily_avg)} ${L('/g', '/day')}`
                       : m.latest_value != null
                         ? `${m.latest_value} ${m.unit || ''}`
                         : m.latest_text || '-'}
                   </div>
-                  <div className="text-[10px] text-zinc-500">{m.count} record</div>
+                  <div className="text-[10px] text-zinc-500">{m.count} {L('record', 'records')}</div>
                 </div>
               ))}
             </div>
           ) : (
             <p className="text-[11px] text-zinc-500 italic">
-              Nessun dato biometrico salvato. Carica un export (.zip/.csv/.json), sincronizza via Health Connect sull&apos;APK oppure collega un connettore nella tab Server MCP &amp; App.
+              {L(
+                "Nessun dato biometrico salvato. Carica un export (.zip/.csv/.json), sincronizza via Health Connect sull'APK oppure collega un connettore nella tab Server MCP & App.",
+                'No biometric data saved yet. Upload an export (.zip/.csv/.json), sync via Health Connect on the APK, or connect a server in the MCP Servers & Apps tab.'
+              )}
             </p>
           )}
         </div>
@@ -1464,16 +1631,27 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <div className="text-[11px] text-zinc-600">
-                Supporta server <code className="font-mono">stdio</code> (<code className="font-mono">npx</code>, <code className="font-mono">uvx</code>, <code className="font-mono">python</code>) e remoti <code className="font-mono">HTTP / SSE</code>. Scegli quali domini possono usare ciascun MCP.
+                {L('Supporta server ', 'Supports ')}<code className="font-mono">stdio</code> (<code className="font-mono">npx</code>, <code className="font-mono">uvx</code>, <code className="font-mono">python</code>){L(' e remoti ', ' and remote ')}<code className="font-mono">HTTP / SSE</code>{L('. Scegli quali domini possono usare ciascun MCP.', ' servers. Choose which domains can use each MCP.')}
               </div>
               <HelpPopover
-                title="Come usare Server MCP e MCP Apps"
-                summary="MCP (Model Context Protocol) collega qualsiasi servizio esterno (Home Assistant, Notion, GitHub, Filesystem, Calendar, Database) agli agenti di OmniLocal."
-                steps={[
-                  'Premi "Importa mcp_config.json" e incolla un blocco standard { "mcpServers": { ... } }, oppure usa "Aggiungi MCP".',
-                  'Premi "Sincronizza" sulla card del server per scoprire i suoi strumenti (e eventuali MCP Apps ui://).',
-                  'Scegli Sola lettura (consigliato all’inizio) e i domini autorizzati (es. solo @casa per Home Assistant).',
-                ]}
+                title={L('Come usare Server MCP e MCP Apps', 'How to use MCP Servers and MCP Apps')}
+                summary={L(
+                  'MCP (Model Context Protocol) collega qualsiasi servizio esterno (Home Assistant, Notion, GitHub, Filesystem, Calendar, Database) agli agenti di OmniLocal.',
+                  'MCP (Model Context Protocol) connects any external service (Home Assistant, Notion, GitHub, Filesystem, Calendar, Databases) to OmniLocal agents.'
+                )}
+                steps={
+                  L('it', 'en') === 'en'
+                    ? [
+                        'Click "Import mcp_config.json" and paste a standard { "mcpServers": { ... } } block, or use "Add MCP".',
+                        'Click "Test & Discover" on the server card to discover its tools (and any ui:// MCP Apps).',
+                        'Choose Read-only (recommended at first) and allowed domains (e.g. only @casa for Home Assistant).',
+                      ]
+                    : [
+                        'Premi "Importa mcp_config.json" e incolla un blocco standard { "mcpServers": { ... } }, oppure usa "Aggiungi MCP".',
+                        'Premi "Sincronizza" sulla card del server per scoprire i suoi strumenti (e eventuali MCP Apps ui://).',
+                        'Scegli Sola lettura (consigliato all’inizio) e i domini autorizzati (es. solo @casa per Home Assistant).',
+                      ]
+                }
                 example={'{\n  "mcpServers": {\n    "documenti": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\\\Users\\\\Public"]\n    }\n  }\n}'}
               />
             </div>
@@ -1485,14 +1663,14 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                {colabConnecting ? 'Pairing Colab...' : 'Collega Google Colab GPU'}
+                {colabConnecting ? L('Pairing Colab...', 'Pairing Colab...') : L('Collega Google Colab GPU', 'Connect Google Colab GPU')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowMcpImport(v => !v)}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium cursor-pointer"
               >
-                Importa mcp_config.json
+                {L('Importa mcp_config.json', 'Import mcp_config.json')}
               </button>
               <button
                 type="button"
@@ -1503,15 +1681,24 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                       const d = await r.json();
                       const txt = JSON.stringify(d, null, 2);
                       await navigator.clipboard?.writeText(txt).catch(() => {});
-                      setStatusBanner({ kind: 'ok', text: 'mcp_config.json copiato negli appunti (senza segreti in chiaro).' });
+                      setStatusBanner({
+                        kind: 'ok',
+                        text: L(
+                          'mcp_config.json copiato negli appunti (senza segreti in chiaro).',
+                          'mcp_config.json copied to clipboard (without plaintext secrets).'
+                        ),
+                      });
                     }
                   } catch {
-                    setStatusBanner({ kind: 'err', text: 'Errore esportazione mcp_config.json.' });
+                    setStatusBanner({
+                      kind: 'err',
+                      text: L('Errore esportazione mcp_config.json.', 'Failed to export mcp_config.json.'),
+                    });
                   }
                 }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium cursor-pointer"
               >
-                Esporta JSON
+                {L('Esporta JSON', 'Export JSON')}
               </button>
               <button
                 type="button"
@@ -1519,14 +1706,16 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                 className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
-                {showMcpForm ? 'Chiudi modulo' : 'Aggiungi MCP'}
+                {showMcpForm ? L('Chiudi modulo', 'Close form') : L('Aggiungi MCP', 'Add MCP')}
               </button>
             </div>
           </div>
 
           {showMcpImport && (
             <div className="bg-white border border-[#ECE9E2] rounded-xl p-3 space-y-2">
-              <div className="text-xs font-semibold text-zinc-800">Importa file mcp_config.json standard (qualsiasi client MCP)</div>
+              <div className="text-xs font-semibold text-zinc-800">
+                {L('Importa file mcp_config.json standard (qualsiasi client MCP)', 'Import standard mcp_config.json file (any MCP client)')}
+              </div>
               <textarea
                 rows={5}
                 value={mcpImportText}
@@ -1540,7 +1729,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   onClick={() => setShowMcpImport(false)}
                   className="px-2.5 py-1 rounded-lg bg-[#FBFAF7] border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer"
                 >
-                  Annulla
+                  {L('Annulla', 'Cancel')}
                 </button>
                 <button
                   type="button"
@@ -1555,19 +1744,28 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                       });
                       const d = await r.json().catch(() => ({}));
                       if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
-                      setStatusBanner({ kind: 'ok', text: `Importati ${d.imported || 0} server MCP da mcp_config.json.` });
+                      setStatusBanner({
+                        kind: 'ok',
+                        text: L(
+                          `Importati ${d.imported || 0} server MCP da mcp_config.json.`,
+                          `Imported ${d.imported || 0} MCP server(s) from mcp_config.json.`
+                        ),
+                      });
                       setMcpImportText('');
                       setShowMcpImport(false);
                       await loadOverview();
                     } catch (e: any) {
-                      setStatusBanner({ kind: 'err', text: `Errore import: ${e?.message || e}` });
+                      setStatusBanner({
+                        kind: 'err',
+                        text: L(`Errore import: ${e?.message || e}`, `Import error: ${e?.message || e}`),
+                      });
                     } finally {
                       setMcpImportBusy(false);
                     }
                   }}
                   className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-40"
                 >
-                  {mcpImportBusy ? 'Importazione...' : 'Importa Server MCP'}
+                  {mcpImportBusy ? L('Importazione...', 'Importing...') : L('Importa Server MCP', 'Import MCP Servers')}
                 </button>
               </div>
             </div>
@@ -1593,7 +1791,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   required
                   value={mcpDraft.name}
                   onChange={e => setMcpDraft({ ...mcpDraft, name: e.target.value })}
-                  placeholder="Nome MCP (es. Home Assistant)"
+                  placeholder={L('Nome MCP (es. Home Assistant)', 'MCP name (e.g. Home Assistant)')}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs"
                 />
                 <select
@@ -1601,9 +1799,9 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   onChange={e => setMcpDraft({ ...mcpDraft, transport: e.target.value })}
                   className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs"
                 >
-                  <option value="stdio">Locale (stdio: npx / uvx / python)</option>
-                  <option value="http">Remoto (Streamable HTTP / fallback SSE)</option>
-                  <option value="sse">Remoto (SSE esplicito)</option>
+                  <option value="stdio">{L('Locale (stdio: npx / uvx / python)', 'Local (stdio: npx / uvx / python)')}</option>
+                  <option value="http">{L('Remoto (Streamable HTTP / fallback SSE)', 'Remote (Streamable HTTP / SSE fallback)')}</option>
+                  <option value="sse">{L('Remoto (SSE esplicito)', 'Remote (explicit SSE)')}</option>
                 </select>
                 <label className="flex items-center gap-2 text-xs text-zinc-700 px-2">
                   <input
@@ -1611,7 +1809,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     checked={mcpDraft.read_only}
                     onChange={e => setMcpDraft({ ...mcpDraft, read_only: e.target.checked })}
                   />
-                  <span>Sola lettura (consigliato)</span>
+                  <span>{L('Sola lettura (consigliato)', 'Read-only (recommended)')}</span>
                 </label>
               </div>
 
@@ -1622,21 +1820,21 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     required
                     value={mcpDraft.command}
                     onChange={e => setMcpDraft({ ...mcpDraft, command: e.target.value })}
-                    placeholder="Comando (es. npx, uvx, python)"
+                    placeholder={L('Comando (es. npx, uvx, python)', 'Command (e.g. npx, uvx, python)')}
                     className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <input
                     type="text"
                     value={mcpDraft.argsText}
                     onChange={e => setMcpDraft({ ...mcpDraft, argsText: e.target.value })}
-                    placeholder="Argomenti (es. -y @cocal/google-calendar-mcp)"
+                    placeholder={L('Argomenti (es. -y @cocal/google-calendar-mcp)', 'Arguments (e.g. -y @cocal/google-calendar-mcp)')}
                     className="sm:col-span-2 bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <textarea
                     rows={2}
                     value={mcpDraft.envJson}
                     onChange={e => setMcpDraft({ ...mcpDraft, envJson: e.target.value })}
-                    placeholder='Variabili Env JSON opzionali (cifrate): {"TOKEN": "..."}'
+                    placeholder={L('Variabili Env JSON opzionali (cifrate): {"TOKEN": "..."}', 'Optional Env JSON variables (encrypted): {"TOKEN": "..."}')}
                     className="sm:col-span-3 bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                 </div>
@@ -1647,21 +1845,21 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                     required
                     value={mcpDraft.url}
                     onChange={e => setMcpDraft({ ...mcpDraft, url: e.target.value })}
-                    placeholder="URL MCP (es. http://homeassistant.local:8123/mcp_server/sse)"
+                    placeholder={L('URL MCP (es. http://homeassistant.local:8123/mcp_server/sse)', 'MCP URL (e.g. http://homeassistant.local:8123/mcp_server/sse)')}
                     className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                   <textarea
                     rows={2}
                     value={mcpDraft.headersJson}
                     onChange={e => setMcpDraft({ ...mcpDraft, headersJson: e.target.value })}
-                    placeholder='Headers JSON opzionali (cifrati): {"Authorization": "Bearer ..."}'
+                    placeholder={L('Headers JSON opzionali (cifrati): {"Authorization": "Bearer ..."}', 'Optional Headers JSON (encrypted): {"Authorization": "Bearer ..."}')}
                     className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs font-mono"
                   />
                 </div>
               )}
 
               <div className="space-y-1">
-                <div className="text-[11px] font-semibold text-zinc-700">Agenti / Domini autorizzati:</div>
+                <div className="text-[11px] font-semibold text-zinc-700">{L('Agenti / Domini autorizzati:', 'Authorized agents / domains:')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {DOMAIN_OPTIONS.map(d => {
                     const active = mcpDraft.allowed_domains.includes(d.id);
@@ -1674,7 +1872,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                           active ? 'bg-blue-50 border-blue-400 text-blue-800 font-semibold' : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600'
                         }`}
                       >
-                        {d.label}
+                        {L(d.labelIt, d.labelEn)}
                       </button>
                     );
                   })}
@@ -1686,7 +1884,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                   type="submit"
                   className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Salva e Scopri Tool
+                  {L('Salva e Scopri Tool', 'Save & Discover Tools')}
                 </button>
               </div>
             </form>
@@ -1707,11 +1905,11 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                         </span>
                         <span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded ${srv.read_only ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
                           {srv.read_only ? <Lock className="h-2.5 w-2.5" /> : <ShieldCheck className="h-2.5 w-2.5" />}
-                          {srv.read_only ? 'Sola lettura' : 'Scrittura con conferma'}
+                          {srv.read_only ? L('Sola lettura', 'Read-only') : L('Scrittura con conferma', 'Write with confirmation')}
                         </span>
                       </div>
                       <div className="text-[11px] text-zinc-500 font-mono truncate">
-                        {srv.transport === 'stdio' ? `${srv.command} ${(srv.args || []).join(' ')}` : srv.url} · domini: {(srv.allowed_domains || ['*']).join(', ')}
+                        {srv.transport === 'stdio' ? `${srv.command} ${(srv.args || []).join(' ')}` : srv.url} · {L('domini:', 'domains:')} {(srv.allowed_domains || ['*']).join(', ')}
                       </div>
                       {srv.last_error && <div className="text-[11px] text-red-700 mt-0.5">{srv.last_error}</div>}
                     </div>
@@ -1723,7 +1921,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                           disabled={colabConnecting}
                           className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[11px] font-semibold text-amber-950 cursor-pointer disabled:opacity-50"
                         >
-                          {colabConnecting ? 'Pairing...' : 'Apri Colab & Collega'}
+                          {colabConnecting ? L('Pairing...', 'Pairing...') : L('Apri Colab & Collega', 'Open Colab & Connect')}
                         </button>
                       )}
                       <button
@@ -1732,28 +1930,28 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                         disabled={mcpSyncingId === srv.id}
                         className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] text-zinc-800 cursor-pointer"
                       >
-                        {mcpSyncingId === srv.id ? 'Sync...' : 'Test & Scopri'}
+                        {mcpSyncingId === srv.id ? 'Sync...' : L('Test & Scopri', 'Test & Discover')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handlePatchMcp(srv, { read_only: !srv.read_only })}
                         className="px-2 py-1 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#FBFAF7] text-[11px] text-zinc-700 cursor-pointer"
                       >
-                        {srv.read_only ? 'Sblocca scrittura' : 'Blocca lettura'}
+                        {srv.read_only ? L('Sblocca scrittura', 'Enable write') : L('Blocca lettura', 'Lock read-only')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handlePatchMcp(srv, { enabled: !srv.enabled })}
                         className="px-2 py-1 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#FBFAF7] text-[11px] text-zinc-700 cursor-pointer"
                       >
-                        {srv.enabled ? 'Disattiva' : 'Attiva'}
+                        {srv.enabled ? L('Disattiva', 'Disable') : L('Attiva', 'Enable')}
                       </button>
                       {srv.tools.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setExpandedMcpId(isExpanded ? null : srv.id)}
                           className="p-1 text-zinc-500 hover:text-zinc-800 cursor-pointer"
-                          title="Mostra tool scoperti"
+                          title={L('Mostra tool scoperti', 'Show discovered tools')}
                         >
                           {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                         </button>
@@ -1762,7 +1960,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                         type="button"
                         onClick={() => void handleDeleteMcp(srv.id)}
                         className="p-1.5 text-zinc-400 hover:text-red-700 cursor-pointer"
-                        title="Elimina MCP"
+                        title={L('Elimina MCP', 'Delete MCP')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1775,7 +1973,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                         <div key={t.openai_name} className="bg-[#FBFAF7] rounded-lg px-2 py-1 text-[11px]">
                           <div className="flex items-center gap-1.5">
                             <code className="font-mono font-semibold text-zinc-800">{t.raw_name}</code>
-                            {t.mutative && <span className="text-[9px] px-1 rounded bg-amber-100 text-amber-800">mutativo</span>}
+                            {t.mutative && <span className="text-[9px] px-1 rounded bg-amber-100 text-amber-800">{L('mutativo', 'mutative')}</span>}
                           </div>
                           {t.description && <div className="text-zinc-600 line-clamp-2">{t.description}</div>}
                         </div>
@@ -1787,7 +1985,10 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
             })}
             {mcpServers.length === 0 && !showMcpForm && (
               <p className="text-[11px] text-zinc-500 italic">
-                Nessun server MCP configurato. Aggiungi Home Assistant, Google Calendar o un MCP custom con i preset sopra.
+                {L(
+                  'Nessun server MCP configurato. Aggiungi Home Assistant, Google Calendar o un MCP custom con i preset sopra.',
+                  'No MCP servers configured. Add Home Assistant, Google Calendar, or a custom MCP using the presets above.'
+                )}
               </p>
             )}
           </div>

@@ -127,7 +127,7 @@ def _detect_llama_server() -> Optional[str]:
     return None
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "app_name": "OmniLocal AI",
+    "app_name": "Omniko",
     "version": PRODUCT_VERSION,
     "server_host": "0.0.0.0",
     "server_port": 8000,

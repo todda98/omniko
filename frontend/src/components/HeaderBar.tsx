@@ -176,7 +176,7 @@ export function HeaderBar({
               <OmniLogo size={24} className="shrink-0" />
               <span className="text-[15px] leading-none font-semibold text-[#18181B] tracking-tight truncate">
                 {activeTab === 'chat' ? (
-                  'OmniLocal'
+                  'Omniko'
                 ) : routeMeta.shortTitleKey ? (
                   <>
                     <span className="sm:hidden">{t(routeMeta.shortTitleKey)}</span>

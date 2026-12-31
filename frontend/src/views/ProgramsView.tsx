@@ -237,8 +237,8 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
               <div className="font-semibold">{L('App Factory: codice same-origin', 'App Factory: same-origin code')}</div>
               <p className="mt-0.5 text-[11px] text-amber-800">
                 {L(
-                  "Le app create con App Factory eseguono HTML/JS nel browser con l'origine di OmniLocal e possono leggere il token API locale. Non sono un sandbox: aprile solo se ti fidi del codice. Dettagli in docs/APP_FACTORY_SECURITY.md.",
-                  "Apps created with App Factory run HTML/JS in the browser with OmniLocal's origin and can read the local API token. They are not a sandbox: open them only if you trust the code. Details in docs/APP_FACTORY_SECURITY.md.",
+                  "Le app create con App Factory eseguono HTML/JS nel browser con l'origine di Omniko e possono leggere il token API locale. Non sono un sandbox: aprile solo se ti fidi del codice. Dettagli in docs/APP_FACTORY_SECURITY.md.",
+                  "Apps created with App Factory run HTML/JS in the browser with Omniko's origin and can read the local API token. They are not a sandbox: open them only if you trust the code. Details in docs/APP_FACTORY_SECURITY.md.",
                 )}
               </p>
             </div>
@@ -286,7 +286,7 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
             </div>
             {form.kind === 'webapp' ? (
               <div className="text-xs text-zinc-500">
-                {L('Crea una mini-app locale in', 'Creates a local micro-app under')} <code className="font-mono">programs/&lt;slug&gt;/</code> {L('servita subito dentro OmniLocal con stato condiviso con gli agenti AI (puoi anche chiedere in chat di personalizzarla).', 'served live inside OmniLocal with shared SQLite state accessible to your AI agents (you can also ask agents in chat to customize it).')}
+                {L('Crea una mini-app locale in', 'Creates a local micro-app under')} <code className="font-mono">programs/&lt;slug&gt;/</code> {L('servita subito dentro Omniko con stato condiviso con gli agenti AI (puoi anche chiedere in chat di personalizzarla).', 'served live inside Omniko with shared SQLite state accessible to your AI agents (you can also ask agents in chat to customize it).')}
               </div>
             ) : (
               <>

@@ -78,7 +78,7 @@ export function LicenseAccountCard({ getApi }: { getApi: ApiUrlResolver }) {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
           <KeyRound className="h-4 w-4 text-[var(--ol-accent)]" />
-          <span>{L('Account & Licenza OmniLocal Pro (Offline Ed25519)', 'Account & OmniLocal Pro License (Offline Ed25519)')}</span>
+          <span>{L('Account & Licenza Omniko Pro (Offline Ed25519)', 'Account & Omniko Pro License (Offline Ed25519)')}</span>
         </div>
         <span
           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${

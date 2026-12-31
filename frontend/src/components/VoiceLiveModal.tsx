@@ -99,7 +99,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
           </div>
           <div className="min-w-0">
             <div className="text-sm font-semibold text-zinc-900 flex items-center gap-2 flex-wrap">
-              <span>OmniLocal Live</span>
+              <span>Omniko Live</span>
               <select
                 value={voiceLanguage || 'it'}
                 onChange={e => {
@@ -377,7 +377,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
           }`}
           title={
             bargeEnabled
-              ? 'Interruzione vocale attiva: parla per fermare OmniLocal (clic per disattivare)'
+              ? 'Interruzione vocale attiva: parla per fermare Omniko (clic per disattivare)'
               : 'Interruzione vocale disattivata: clic per riattivarla'
           }
         >

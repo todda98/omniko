@@ -71,9 +71,38 @@ import {
   startApkDownload,
   type ApkVersionInfo,
 } from '../lib/apkUpdate';
-import { MeshPanel } from '../MeshPanel';
+import {
+  applyAtmosphericPreset,
+  ATMOSPHERIC_PRESETS,
+  getActiveAtmosphericPreset,
+  getDisplayName,
+  getTheme,
+  getThemeAccent,
+  setDisplayName,
+  setTheme,
+  type Theme,
+  type ThemeAccentId,
+} from '../lib/theme';
+import { APP_VERSION } from '../lib/version';
+import lightForestThumb from '../assets/light_forest_hero.jpg';
+import darkForestThumb from '../assets/dark_forest_hero.jpg';
+import lightOceanThumb from '../assets/light_ocean_hero.jpg';
+import darkOceanThumb from '../assets/dark_ocean_hero.jpg';
+import cosmosThumb from '../assets/cosmos_hero.jpg';
+import cosmosLightThumb from '../assets/cosmos_light_hero.jpg';
+import auroraThumb from '../assets/aurora_hero.jpg';
+import auroraLightThumb from '../assets/aurora_light_hero.jpg';
+
+const PRESET_THUMBS: Record<string, { dark: string; light: string }> = {
+  light_forest: { dark: lightForestThumb, light: lightForestThumb },
+  dark_forest: { dark: darkForestThumb, light: darkForestThumb },
+  dark_ocean: { dark: darkOceanThumb, light: lightOceanThumb },
+  cosmos: { dark: cosmosThumb, light: cosmosLightThumb },
+  linear_aurora: { dark: auroraThumb, light: auroraLightThumb },
+};
 import { ModelDiscoverBar } from '../ModelDiscoverBar';
 import { ProSettingsCard } from '../components/ProFeatureGate';
+import { Moon, Sun, User, Wand2 } from 'lucide-react';
 
 interface SettingsViewProps {
   initialCategory?: string;
@@ -115,6 +144,8 @@ interface SettingsViewProps {
   onLoadModelToGpu: (modelId: string, modelPath?: string) => void;
   onOpenModelHub?: () => void;
   onOpenOnboarding?: () => void;
+  onOpenSmartSetup?: () => void;
+  onOpenWhatsNew?: () => void;
   imageModels: ImageModel[];
   selectedImageModel: string;
   setSelectedImageModel: (id: string) => void;
@@ -226,6 +257,8 @@ export function SettingsView(props: SettingsViewProps) {
     onLoadModelToGpu,
     onOpenModelHub,
     onOpenOnboarding,
+    onOpenSmartSetup,
+    onOpenWhatsNew,
     imageModels,
     selectedImageModel,
     setSelectedImageModel,
@@ -289,12 +322,56 @@ export function SettingsView(props: SettingsViewProps) {
   }, [settings.llm_provider]);
 
   // --- Sottomenu Impostazioni stile Unsloth (raggruppati per ambito, vista singola pulita) ---
-  const { L } = useI18n();
+  const { lang, setLang, L } = useI18n();
+  const [settingsMode, setSettingsModeState] = React.useState<'simple' | 'advanced'>(() => {
+    try {
+      return localStorage.getItem('omnilocal_settings_mode') === 'advanced' ? 'advanced' : 'simple';
+    } catch {
+      return 'simple';
+    }
+  });
+  const setSettingsMode = (mode: 'simple' | 'advanced') => {
+    setSettingsModeState(mode);
+    try {
+      localStorage.setItem('omnilocal_settings_mode', mode);
+    } catch {
+      /* ignore */
+    }
+  };
+  const [simpleDisplayName, setSimpleDisplayName] = React.useState<string>(() => getDisplayName());
+  const [simpleTheme, setSimpleTheme] = React.useState<Theme>(() => getTheme());
+  const [simpleAccent, setSimpleAccent] = React.useState<ThemeAccentId>(() => getThemeAccent());
+  const [setupProfile, setSetupProfile] = React.useState<string>(() => {
+    try {
+      return localStorage.getItem('omnilocal_setup_profile') || '';
+    } catch {
+      return '';
+    }
+  });
+  React.useEffect(() => {
+    const sync = () => {
+      setSimpleDisplayName(getDisplayName());
+      setSimpleTheme(getTheme());
+      setSimpleAccent(getThemeAccent());
+      try {
+        setSetupProfile(localStorage.getItem('omnilocal_setup_profile') || '');
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('omnilocal-appearance-change', sync);
+    window.addEventListener('omnilocal-theme-change', sync);
+    return () => {
+      window.removeEventListener('omnilocal-appearance-change', sync);
+      window.removeEventListener('omnilocal-theme-change', sync);
+    };
+  }, []);
   const hasPro = (mod: string) => (status?.pro ? Boolean(status.pro.modules?.[mod]) : true);
   const [allowAppFactory, setAllowAppFactory] = useAppFactoryConsent();
   type SettingsSubmenuId =
     | 'aspetto'
     | 'sistema'
+    | 'info'
     | 'chat'
     | 'voce'
     | 'api'
@@ -304,7 +381,6 @@ export function SettingsView(props: SettingsViewProps) {
     | 'estensioni'
     | 'modelli'
     | 'llama'
-    | 'media'
     | 'memoria'
     | 'appfactory'
     | 'backup';
@@ -320,18 +396,18 @@ export function SettingsView(props: SettingsViewProps) {
 
   const SUBMENUS: SettingsSubmenuSpec[] = [
     { id: 'aspetto', group: 'Generali', label: L('Aspetto', 'Appearance'), subtitle: L('Tema chiaro/scuro, palette colori, sfondo Home e lingua.', 'Light/dark theme, color palettes, Home banner and language.'), icon: Palette, sections: ['sec-aspetto'] },
-    { id: 'sistema', group: 'Generali', label: L('Sistema', 'System'), subtitle: L('Hardware GPU/CPU, architettura ibrida e aggiornamenti APK Android.', 'GPU/CPU hardware, hybrid architecture and Android APK updates.'), icon: Cpu, sections: ['sec-hardware', 'sec-ibrido', 'sec-apk'] },
+    { id: 'sistema', group: 'Generali', label: L('Sistema', 'System'), subtitle: L('Telemetria GPU/CPU e architettura ibrida server / dispositivo.', 'GPU/CPU hardware telemetry and hybrid server / device architecture.'), icon: Cpu, sections: ['sec-hardware', 'sec-ibrido'] },
+    { id: 'info', group: 'Generali', label: L('Info e Aggiornamenti', 'About & Updates'), subtitle: L('Versione, aggiornamenti APK Android, licenza Pro, changelog e setup guidato.', 'Version, Android APK updates, Pro license, changelog and guided setup.'), icon: Download, sections: ['sec-info', 'sec-apk'] },
     { id: 'chat', group: 'Generali', label: 'Chat', subtitle: L('Temperatura, lunghezza risposte, finestra di contesto e ricerca web.', 'Temperature, response length, context window and web search.'), icon: MessageSquare, sections: ['sec-inferenza'] },
     { id: 'voce', group: 'Generali', label: L('Voce', 'Voice'), subtitle: L('Microfono, dettatura, sintesi vocale TTS e gestione voci.', 'Microphone, dictation, local TTS synthesis and voice manager.'), icon: Volume2, sections: ['sec-voce'] },
     { id: 'api', group: 'Connessioni', label: L('API e Provider', 'API & Providers'), subtitle: L('Motore locale llama.cpp, server locali OpenAI-compatibili e API cloud.', 'Built-in llama.cpp engine, local OpenAI-compatible servers and cloud APIs.'), icon: Cloud, sections: ['sec-provider'] },
     { id: 'remoto', group: 'Connessioni', label: L('Remoto e LAN', 'Remote & LAN'), subtitle: L('Endpoint PC, Tailscale, LAN, Token API e QR pairing.', 'PC endpoint, Tailscale, LAN, API Token and QR pairing.'), icon: Globe, sections: ['sec-server'] },
-    { id: 'integrazioni', group: 'Connessioni', label: L('Connessioni', 'Connections'), subtitle: L('Account e calendario, Email, Salute & Fitness, Server MCP e GPU Mesh.', 'Accounts & calendar, Email, Health & Fitness, MCP Servers and GPU Mesh.'), icon: Layers, sections: ['sec-connessioni', 'sec-mesh'] },
-    { id: 'agenti', group: 'Connessioni', label: L('Agenti', 'Agents'), subtitle: L('Permessi agente PC, supervisione task autonomi e computer-use.', 'PC agent permissions, autonomous task supervision and computer-use.'), icon: Bot, sections: ['sec-agent'] },
+    { id: 'integrazioni', group: 'Connessioni', label: L('Connessioni', 'Connections'), subtitle: L('Account e calendario, Email, Salute & Fitness e Server MCP.', 'Accounts & calendar, Email, Health & Fitness and MCP Servers.'), icon: Layers, sections: ['sec-connessioni'] },
     { id: 'estensioni', group: 'Connessioni', label: L('Plugin & Skills', 'Plugins & Skills'), subtitle: L('Plugin bundle, skill SKILL.md progressive, regole AGENTS.md e hooks.', 'Modular plugin bundles, progressive SKILL.md skills, AGENTS.md rules and hooks.'), icon: Puzzle, sections: ['sec-extensions'] },
     { id: 'modelli', group: 'Modelli e motori', label: L('Modelli locali', 'Local Models'), subtitle: L('Modelli chat e immagini predefiniti, WebGPU on-device e scansione dischi.', 'Default chat & image models, on-device WebGPU and disk scan.'), icon: HardDrive, sections: ['sec-modelli', 'sec-ondevice', 'sec-discovery'] },
-    { id: 'llama', group: 'Modelli e motori', label: L('Motore llama.cpp', 'llama.cpp Engine'), subtitle: L('Bootstrapper binario, Flash Attention, KV cache e PLE/MTP.', 'Binary bootstrapper, Flash Attention, KV cache and PLE/MTP.'), icon: Zap, sections: ['sec-llama'] },
-    { id: 'media', group: 'Modelli e motori', label: L('Motore Media', 'Media Engine'), subtitle: L('Runtime Diffusers e PyTorch CUDA per Studio Immagini.', 'Diffusers & PyTorch CUDA runtime for Image Studio.'), icon: ImageIcon, sections: ['sec-media'] },
+    { id: 'llama', group: 'Modelli e motori', label: L('Motori Locali', 'Local Engines'), subtitle: L('Motore testo (llama.cpp) e motore opzionale immagini/video (Diffusers) sul tuo PC.', 'Local text engine (llama.cpp) and optional image/video engine (Diffusers) on your PC.'), icon: Zap, sections: ['sec-llama', 'sec-media'] },
     { id: 'memoria', group: 'Dati e accesso', label: L('Memoria', 'Memory'), subtitle: L('Memoria persistente globale, embeddings locali e indicizzazione progetti.', 'Persistent global memory, local embeddings and project indexing.'), icon: Sparkles, sections: ['sec-memoria'] },
+    { id: 'agenti', group: 'Dati e accesso', label: L('Permessi & Controllo PC', 'Permissions & PC Control'), subtitle: L('Permessi PC/telefono e aiuto da agenti esterni CLI o API nei task autonomi (/loop).', 'PC/phone permissions and external CLI or API agent assistance for /loop tasks.'), icon: Bot, sections: ['sec-agent'] },
     { id: 'appfactory', group: 'Dati e accesso', label: L('App Factory', 'App Factory'), subtitle: L('Consenso e confini di sicurezza delle app web generate.', 'Consent and security boundaries for generated web apps.'), icon: ShieldAlert, sections: ['sec-appfactory'] },
     { id: 'backup', group: 'Dati e accesso', label: L('Backup e archivio', 'Backup & Archive'), subtitle: L('Esportazione e ripristino archivio .zip di database e configurazione.', 'Export and restore .zip archive of database and configuration.'), icon: DatabaseBackup, sections: ['sec-backup'] },
   ];
@@ -459,11 +535,11 @@ export function SettingsView(props: SettingsViewProps) {
       setBackupMsg({
         kind: 'ok',
         text: data?.restored_config
-          ? '✓ Ripristino completo. Configurazione ripristinata: aggiorna il token API se cambiato e ricarica la pagina.'
-          : '✓ Ripristino completo.',
+          ? L('✓ Ripristino completo. Configurazione ripristinata: aggiorna il token API se cambiato e ricarica la pagina.', '✓ Restore complete. Config restored: update the API token if changed and reload the page.')
+          : L('✓ Ripristino completo.', '✓ Restore complete.'),
       });
     } catch (e) {
-      setBackupMsg({ kind: 'bad', text: `✗ Ripristino fallito: ${e instanceof Error ? e.message : String(e)}` });
+      setBackupMsg({ kind: 'bad', text: `${L('✗ Ripristino fallito:', '✗ Restore failed:')} ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       setBackupBusy('idle');
     }
@@ -478,24 +554,24 @@ export function SettingsView(props: SettingsViewProps) {
     setConnTest({ state: 'testing', msg: '' });
     const base = (serverUrl || '').replace(/\/+$/, '');
     if (!base) {
-      setConnTest({ state: 'unreachable', msg: 'URL del server non configurato.' });
+      setConnTest({ state: 'unreachable', msg: L('URL del server non configurato.', 'Server URL is not configured.') });
       return;
     }
     try {
       const st = await fetch(`${base}/api/status`, { cache: 'no-store' });
       if (!st.ok) {
-        setConnTest({ state: 'unreachable', msg: `Il server ha risposto con stato inatteso (${st.status}).` });
+        setConnTest({ state: 'unreachable', msg: L(`Il server ha risposto con stato inatteso (${st.status}).`, `Server responded with unexpected status (${st.status}).`) });
         return;
       }
     } catch {
-      setConnTest({ state: 'unreachable', msg: 'Server non raggiungibile: controlla URL, rete o che il server sia avviato.' });
+      setConnTest({ state: 'unreachable', msg: L('Server non raggiungibile: controlla URL, rete o che il server sia avviato.', 'Server unreachable: check URL, network, or make sure the server is running.') });
       return;
     }
     // Il wrapper fetch allega il token salvato; qui testiamo esplicitamente il
     // draft (quello che l'utente sta per salvare) con fallback al token salvato.
     const tokenToTest = apiTokenDraft.trim() || getApiToken();
     if (!tokenToTest) {
-      setConnTest({ state: 'ok', msg: 'Server raggiungibile e senza token: le API rispondono liberamente (valido solo in locale o LAN fidata).' });
+      setConnTest({ state: 'ok', msg: L('Server raggiungibile e senza token: le API rispondono liberamente (valido solo in locale o LAN fidata).', 'Server reachable without token: API responds freely (safe only on localhost or trusted LAN).') });
       return;
     }
     try {
@@ -504,26 +580,442 @@ export function SettingsView(props: SettingsViewProps) {
         headers: { 'X-OmniLocal-Token': tokenToTest },
       });
       if (pr.status === 401) {
-        setConnTest({ state: 'bad-token', msg: 'Server raggiungibile ma il token NON è valido (401). Verifica il campo "api_token" in backend/config.json del server.' });
+        setConnTest({ state: 'bad-token', msg: L('Server raggiungibile ma il token NON è valido (401). Verifica il campo "api_token" in backend/config.json del server.', 'Server reachable but token is INVALID (401). Check "api_token" in backend/config.json on the server.') });
         return;
       }
       if (!pr.ok) {
-        setConnTest({ state: 'bad-token', msg: `Token inviato ma il server ha risposto ${pr.status}.` });
+        setConnTest({ state: 'bad-token', msg: L(`Token inviato ma il server ha risposto ${pr.status}.`, `Token sent but server responded ${pr.status}.`) });
         return;
       }
-      setConnTest({ state: 'ok', msg: 'Connessione OK: server raggiungibile e token valido.' });
+      setConnTest({ state: 'ok', msg: L('Connessione OK: server raggiungibile e token valido.', 'Connection OK: server reachable and token valid.') });
     } catch {
-      setConnTest({ state: 'unreachable', msg: 'Server raggiungibile ma la richiesta autenticata è fallita.' });
+      setConnTest({ state: 'unreachable', msg: L('Server raggiungibile ma la richiesta autenticata è fallita.', 'Server reachable but authenticated request failed.') });
     }
   };
 
+
+  const activePreset = getActiveAtmosphericPreset(simpleTheme, simpleAccent);
+  const setupProfileLabel = (p: string) => {
+    if (p === 'text') return L('Solo testo', 'Text only');
+    if (p === 'text_images') return L('Testo + Immagini', 'Text + Images');
+    if (p === 'text_voice') return L('Testo + Voce', 'Text + Voice');
+    if (p === 'full') return L('Completo (Testo + Voce + Immagini)', 'Full (Text + Voice + Images)');
+    return L('Non configurato', 'Not configured');
+  };
+
+  if (settingsMode === 'simple') {
+    const activeProvider = settings.llm_provider || 'local';
+    const providerLabel =
+      activeProvider === 'strata'
+        ? 'Strata Server'
+        : activeProvider === 'api'
+          ? L('API Cloud / Esterna', 'Cloud / External API')
+          : L('GPU Locale (llama.cpp)', 'Local GPU (llama.cpp)');
+
+    return (
+      <div className="ol-settings-root flex-1 min-h-0 flex flex-col overflow-hidden bg-[#FBFAF7]">
+        <div className="flex-1 min-w-0 overflow-y-auto px-4 sm:px-8 py-6 pb-28 safe-bottom-padding">
+          <div className="max-w-3xl mx-auto space-y-5">
+            {/* Header con toggle Simple / Advanced */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECE9E2] pb-4">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">
+                  {L('Impostazioni', 'Settings')}
+                </h2>
+                <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">
+                  {L('Configurazione essenziale in 5 schede. Passa ad Advanced per tutti i dettagli.', 'Essential setup in 5 clean cards. Switch to Advanced for every control.')}
+                </p>
+              </div>
+              <div
+                className="inline-flex items-center rounded-full border border-[#ECE9E2] bg-white p-1 shadow-2xs"
+                role="tablist"
+                aria-label={L('Modalità impostazioni', 'Settings mode')}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={true}
+                  onClick={() => setSettingsMode('simple')}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold ol-btn-primary cursor-pointer"
+                >
+                  {L('Simple', 'Simple')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => setSettingsMode('advanced')}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
+                >
+                  {L('Advanced', 'Advanced')}
+                </button>
+              </div>
+            </div>
+
+            {/* Card 1: Setup Profile */}
+            <section className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-3.5 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <User className="h-4 w-4 text-[var(--ol-accent)]" />
+                  <h3 className="text-sm font-semibold text-zinc-900">{L('Setup Profile', 'Setup Profile')}</h3>
+                </div>
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700 border border-[#ECE9E2]">
+                  {setupProfileLabel(setupProfile)}
+                </span>
+              </div>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-zinc-700">
+                  {L('Nome visualizzato in Home (locale)', 'Home display name (local only)')}
+                </span>
+                <input
+                  type="text"
+                  value={simpleDisplayName}
+                  onChange={e => setSimpleDisplayName(setDisplayName(e.target.value))}
+                  placeholder={L('es. Matteo (vuoto = solo "Buongiorno.")', 'e.g. Matteo (empty = "Good morning.")')}
+                  className="w-full rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-2 text-xs text-zinc-900 outline-none focus:border-[var(--ol-accent)]"
+                />
+              </label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {onOpenSmartSetup && (
+                  <button
+                    type="button"
+                    onClick={onOpenSmartSetup}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    <span>{L('Apri Smart Setup Wizard', 'Open Smart Setup Wizard')}</span>
+                  </button>
+                )}
+                {onOpenOnboarding && (
+                  <button
+                    type="button"
+                    onClick={onOpenOnboarding}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-medium text-zinc-800 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    <span>{L('Guida rapida', 'Quick Start Guide')}</span>
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Card 2: Active Engine & Model */}
+            <section className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-3.5 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-[var(--ol-accent)]" />
+                  <h3 className="text-sm font-semibold text-zinc-900">{L('Active Engine & Model', 'Active Engine & Model')}</h3>
+                </div>
+                <span
+                  className={`text-[10.5px] px-2.5 py-0.5 rounded-full font-semibold border ${
+                    serverOnline
+                      ? 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
+                      : 'bg-amber-500/10 text-amber-700 border-amber-500/30'
+                  }`}
+                >
+                  {serverOnline ? L('● Online', '● Online') : L('○ Offline', '○ Offline')}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] p-3">
+                  <div className="text-zinc-500 text-[11px]">{L('Motore attivo', 'Active engine')}</div>
+                  <div className="font-semibold text-zinc-900 mt-0.5">{providerLabel}</div>
+                  {serverGpuName && <div className="text-[11px] text-zinc-500 mt-0.5 truncate">{serverGpuName} {serverGpuVram ? `· ${serverGpuVram}` : ''}</div>}
+                </div>
+                <label className="rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] p-3 block space-y-1">
+                  <span className="text-zinc-500 text-[11px] block">{L('Modello selezionato', 'Selected model')}</span>
+                  {activeProvider === 'local' && models.length > 0 ? (
+                    <select
+                      value={selectedModel}
+                      onChange={e => setSelectedModel(e.target.value)}
+                      className="w-full bg-white border border-[#ECE9E2] rounded-lg px-2 py-1 text-xs font-medium text-zinc-900 outline-none focus:border-[var(--ol-accent)]"
+                    >
+                      {models.map(m => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="font-semibold text-zinc-900 truncate">
+                      {activeProvider === 'api'
+                        ? settings.api_model || settings.api_provider_preset || 'API'
+                        : activeProvider === 'strata'
+                          ? settings.strata_model || 'Strata'
+                          : selectedModel || L('Nessun modello rilevato', 'No model detected')}
+                    </div>
+                  )}
+                </label>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeProvider === 'local' && selectedModel && (
+                  <button
+                    type="button"
+                    disabled={isLoadingModel}
+                    onClick={() => onLoadModelToGpu(selectedModel)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl ol-btn-primary text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    <span>{isLoadingModel ? L('Caricamento...', 'Loading...') : L('Carica su GPU', 'Load on GPU')}</span>
+                  </button>
+                )}
+                {onOpenModelHub && (
+                  <button
+                    type="button"
+                    onClick={onOpenModelHub}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-medium text-zinc-800 cursor-pointer"
+                  >
+                    <HardDrive className="h-3.5 w-3.5" />
+                    <span>{L('Apri Model Hub', 'Open Model Hub')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsMode('advanced');
+                    setActiveSubmenu('api');
+                  }}
+                  className="text-xs font-medium text-[var(--ol-accent)] hover:underline cursor-pointer px-2"
+                >
+                  {L('Configura provider / API →', 'Configure providers / API →')}
+                </button>
+              </div>
+            </section>
+
+            {/* Card 3: Language & Theme */}
+            <section className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-[var(--ol-accent)]" />
+                  <h3 className="text-sm font-semibold text-zinc-900">{L('Language & Theme', 'Language & Theme')}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSettingsMode('advanced');
+                    setActiveSubmenu('aspetto');
+                  }}
+                  className="text-[11px] font-medium text-[var(--ol-accent)] hover:underline cursor-pointer"
+                >
+                  {L('Personalizzazione completa →', 'Full appearance →')}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`flex-1 min-h-[38px] rounded-xl border text-xs font-medium cursor-pointer ${
+                      lang === 'en' ? 'ol-btn-primary border-transparent' : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-700'
+                    }`}
+                  >
+                    English (EN)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('it')}
+                    className={`flex-1 min-h-[38px] rounded-xl border text-xs font-medium cursor-pointer ${
+                      lang === 'it' ? 'ol-btn-primary border-transparent' : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-700'
+                    }`}
+                  >
+                    Italiano (IT)
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border text-xs font-medium cursor-pointer ${
+                      simpleTheme === 'light' ? 'ol-btn-primary border-transparent' : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-700'
+                    }`}
+                  >
+                    <Sun className="h-3.5 w-3.5" /> {L('Light', 'Light')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border text-xs font-medium cursor-pointer ${
+                      simpleTheme === 'dark' ? 'ol-btn-primary border-transparent' : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-700'
+                    }`}
+                  >
+                    <Moon className="h-3.5 w-3.5" /> {L('Dark', 'Dark')}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {ATMOSPHERIC_PRESETS.map(p => {
+                  const active = activePreset === p.id;
+                  const thumb = PRESET_THUMBS[p.id]?.[p.theme] || PRESET_THUMBS[p.id]?.dark;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applyAtmosphericPreset(p.id)}
+                      className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
+                        active
+                          ? 'ol-nav-active border-[var(--ol-accent)] shadow-2xs'
+                          : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-800 hover:bg-[#F3F1EA]'
+                      }`}
+                    >
+                      <div
+                        className="h-9 w-full rounded-lg border border-black/15 mb-1.5 overflow-hidden"
+                        style={{ backgroundColor: p.swatchBg }}
+                      >
+                        {thumb && (
+                          <img
+                            src={thumb}
+                            alt={p.label}
+                            className="h-full w-full object-cover"
+                            draggable={false}
+                          />
+                        )}
+                      </div>
+                      <div className="text-[11px] font-semibold truncate">{p.label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Card 4: Privacy & Pro License */}
+            <section className="space-y-3">
+              <div className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-3 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-[var(--ol-accent)]" />
+                    <h3 className="text-sm font-semibold text-zinc-900">{L('Privacy & Pro License', 'Privacy & Pro License')}</h3>
+                  </div>
+                  <span className="text-[11px] text-zinc-500">{L('100% locale · zero telemetria', '100% local · zero telemetry')}</span>
+                </div>
+                <label className="flex items-center justify-between gap-3 rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] px-3.5 py-2.5 text-xs cursor-pointer">
+                  <div>
+                    <div className="font-semibold text-zinc-900">{L('Memoria persistente locale', 'Local persistent memory')}</div>
+                    <div className="text-[11px] text-zinc-500">
+                      {L('Salva le preferenze sul tuo dispositivo senza inviarle a server esterni.', 'Keep preferences locally on your device without sending them anywhere.')}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={(settings.memory_enabled || 'on') === 'on'}
+                    onChange={e => onQuickToggleSetting({ memory_enabled: e.target.checked ? 'on' : 'off' })}
+                    className="h-4 w-4 accent-[var(--ol-primary)] rounded cursor-pointer shrink-0"
+                  />
+                </label>
+              </div>
+              <LicenseAccountCard getApi={getApi} />
+            </section>
+
+            {/* Card 5: Updates & Backup */}
+            <section className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-3.5 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <DatabaseBackup className="h-4 w-4 text-[var(--ol-accent)]" />
+                  <h3 className="text-sm font-semibold text-zinc-900">{L('Updates & Backup', 'Updates & Backup')}</h3>
+                </div>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700 border border-[#ECE9E2]">
+                  v{APP_VERSION}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenWhatsNew && (
+                  <button
+                    type="button"
+                    onClick={onOpenWhatsNew}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-medium text-zinc-800 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
+                    <span>{L('Novità & Changelog', "What's New")}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  disabled={backupBusy !== 'idle'}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-medium text-zinc-800 cursor-pointer disabled:opacity-40"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>{backupBusy === 'exporting' ? L('Esportazione...', 'Exporting...') : L('Esporta backup (.zip)', 'Export backup (.zip)')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => backupFileInputRef.current?.click()}
+                  disabled={backupBusy !== 'idle'}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-medium text-zinc-800 cursor-pointer disabled:opacity-40"
+                >
+                  <Upload className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>{backupBusy === 'restoring' ? L('Ripristino...', 'Restoring...') : L('Ripristina backup', 'Restore backup')}</span>
+                </button>
+                <input
+                  ref={backupFileInputRef}
+                  type="file"
+                  accept=".zip,application/zip"
+                  className="hidden"
+                  onChange={e => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (f) void handleRestoreBackup(f);
+                  }}
+                />
+              </div>
+              {backupMsg && (
+                <p className={`text-[11px] font-semibold ${backupMsg.kind === 'ok' ? 'text-emerald-600' : 'text-red-600'}`}>
+                  {backupMsg.text}
+                </p>
+              )}
+              {isNativeApp() && apkInfo && isApkUpdateAvailable(apkInfo) && (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-xs">
+                  <span className="font-medium text-emerald-800 dark:text-emerald-200">
+                    {L(
+                      `Aggiornamento APK disponibile (${(apkInfo.apk_size / 1e6).toFixed(1)} MB)`,
+                      `APK update available (${(apkInfo.apk_size / 1e6).toFixed(1)} MB)`,
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => startApkDownload()}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {L('Installa', 'Install')}
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ol-settings-root flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden bg-[#FBFAF7]">
       {/* SIDEBAR SOTTOMENU IMPOSTAZIONI (STILE UNSLOTH) */}
       <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-[#ECE9E2] bg-[#F3F1EA] overflow-y-auto p-4 space-y-4">
         <div className="space-y-3">
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900 px-1">{L('Impostazioni', 'Settings')}</h2>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="text-lg font-semibold tracking-tight text-zinc-900">{L('Impostazioni', 'Settings')}</h2>
+          </div>
+          <div
+            className="grid grid-cols-2 rounded-full border border-[#ECE9E2] bg-white p-0.5 text-[11px]"
+            role="tablist"
+            aria-label={L('Modalità impostazioni', 'Settings mode')}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              onClick={() => setSettingsMode('simple')}
+              className="py-1 rounded-full font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
+            >
+              Simple
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={true}
+              onClick={() => setSettingsMode('advanced')}
+              className="py-1 rounded-full font-semibold ol-btn-primary cursor-pointer"
+            >
+              Advanced
+            </button>
+          </div>
           <div className="relative">
             <div className="flex items-center gap-2 rounded-full border border-[#ECE9E2] bg-white px-3 py-2">
               <Search className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
@@ -608,12 +1100,31 @@ export function SettingsView(props: SettingsViewProps) {
         <div className="max-w-3xl mx-auto space-y-5">
           {/* Navigazione mobile compatta (< md) */}
           <div className="md:hidden space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-base font-semibold text-zinc-900">{L('Impostazioni', 'Settings')}</span>
+              <div className="inline-flex items-center rounded-full border border-[#ECE9E2] bg-white p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setSettingsMode('simple')}
+                  className="px-3 py-1 rounded-full font-medium text-zinc-600 cursor-pointer"
+                >
+                  Simple
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsMode('advanced')}
+                  className="px-3 py-1 rounded-full font-semibold ol-btn-primary cursor-pointer"
+                >
+                  Advanced
+                </button>
+              </div>
+            </div>
             <div className="flex items-center gap-2 rounded-full border border-[#ECE9E2] bg-white px-3.5 py-2">
               <Search className="h-4 w-4 text-zinc-500 shrink-0" />
               <input
                 value={settingsQuery}
                 onChange={e => setSettingsQuery(e.target.value)}
-                placeholder="Cerca nelle impostazioni..."
+                placeholder={L('Cerca nelle impostazioni...', 'Search settings...')}
                 className="w-full bg-transparent border-0 text-xs text-zinc-900 placeholder-zinc-400 outline-none"
               />
               {settingsQuery && (
@@ -713,14 +1224,14 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-zinc-800 flex items-center gap-2">
               <Server className="h-4 w-4 text-emerald-700" />
-              Indirizzo Endpoint Server PC (Tailscale VPN / Wi-Fi)
+              {L('Indirizzo Endpoint Server PC (Tailscale VPN / Wi-Fi)', 'PC Server Endpoint URL (Tailscale VPN / Wi-Fi)')}
             </label>
             <span
               className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                 serverOnline ? 'bg-emerald-500/10 text-emerald-700 border border-emerald-500/20' : 'bg-red-500/10 text-red-700 border border-red-500/20'
               }`}
             >
-              {serverOnline ? '● Connesso' : '○ Disconnesso'}
+              {serverOnline ? L('● Connesso', '● Connected') : L('○ Disconnesso', '○ Disconnected')}
             </span>
           </div>
 
@@ -737,7 +1248,7 @@ export function SettingsView(props: SettingsViewProps) {
               onClick={() => onAutoDetectServer(serverUrl)}
               className="px-3 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-xs text-white font-semibold cursor-pointer shrink-0"
             >
-              Testa
+              {L('Testa', 'Test')}
             </button>
           </div>
 
@@ -749,7 +1260,7 @@ export function SettingsView(props: SettingsViewProps) {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/60 hover:bg-blue-100/80 dark:hover:bg-blue-900/60 border border-blue-600/30 dark:border-blue-400/40 text-blue-700 dark:text-blue-200 text-xs font-medium transition-colors cursor-pointer"
               >
                 <Globe className="h-3.5 w-3.5 text-blue-700 dark:text-blue-300" />
-                <span>🌐 Usa Tailscale ({status.tailscale_ip})</span>
+                <span>🌐 {L(`Usa Tailscale (${status.tailscale_ip})`, `Use Tailscale (${status.tailscale_ip})`)}</span>
               </button>
             )}
             {status?.lan_ip && (
@@ -759,7 +1270,7 @@ export function SettingsView(props: SettingsViewProps) {
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium transition-colors cursor-pointer"
               >
                 <Server className="h-3.5 w-3.5 text-zinc-600" />
-                <span>🏠 Usa LAN ({status.lan_ip})</span>
+                <span>🏠 {L(`Usa LAN (${status.lan_ip})`, `Use LAN (${status.lan_ip})`)}</span>
               </button>
             )}
             <button
@@ -774,19 +1285,19 @@ export function SettingsView(props: SettingsViewProps) {
               type="button"
               onClick={() => setShowPairingQr(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium transition-colors cursor-pointer"
-              title="Mostra un QR con indirizzo e token da scansionare con il telefono"
+              title={L('Mostra un QR con indirizzo e token da scansionare con il telefono', 'Show a QR code with URL and token to scan from your phone')}
             >
               <QrCode className="h-3.5 w-3.5 text-blue-700" />
-              <span>QR pairing</span>
+              <span>{L('QR pairing', 'QR pairing')}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowPairingScan(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium transition-colors cursor-pointer"
-              title="Scansiona il QR mostrato sul PC per configurare questo dispositivo"
+              title={L('Scansiona il QR mostrato sul PC per configurare questo dispositivo', 'Scan the QR shown on PC to configure this device')}
             >
               <Camera className="h-3.5 w-3.5 text-emerald-700" />
-              <span>Scansiona QR</span>
+              <span>{L('Scansiona QR', 'Scan QR')}</span>
             </button>
             {pairingMsg && (
               <span className="text-[11px] text-emerald-700 font-semibold">{pairingMsg}</span>
@@ -796,14 +1307,14 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="pt-3 border-t border-[#ECE9E2] space-y-1.5">
             <label className="text-[11px] font-semibold text-zinc-700 flex items-center gap-1.5">
               <KeyRound className="h-3.5 w-3.5 text-amber-700" />
-              Token API (opzionale — richiesto se il server ha un token configurato)
+              {L('Token API (opzionale — richiesto se il server ha un token configurato)', 'API Token (optional — required if the server has a token configured)')}
             </label>
             <div className="flex flex-wrap gap-2">
               <input
                 type="password"
                 value={apiTokenDraft}
                 onChange={e => { setApiTokenDraft(e.target.value); setApiTokenSaved(false); }}
-                placeholder="Incolla qui il token del server PC"
+                placeholder={L('Incolla qui il token del server PC', 'Paste your PC server token here')}
                 autoComplete="off"
                 className="flex-1 min-w-[150px] bg-white border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 font-mono outline-none focus:border-blue-600"
               />
@@ -812,17 +1323,17 @@ export function SettingsView(props: SettingsViewProps) {
                 onClick={() => { setApiToken(apiTokenDraft); setApiTokenSaved(true); }}
                 className="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs text-white font-semibold cursor-pointer shrink-0"
               >
-                Salva
+                {L('Salva', 'Save')}
               </button>
               <button
                 type="button"
                 onClick={runConnectionTest}
                 disabled={connTest.state === 'testing'}
                 className="px-3 py-2 rounded-xl bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs text-zinc-700 font-semibold cursor-pointer shrink-0 disabled:opacity-50 flex items-center gap-1.5"
-                title="Verifica che il server risponda e che il token (quello sopra, o quello salvato) sia accettato"
+                title={L('Verifica che il server risponda e che il token (quello sopra, o quello salvato) sia accettato', 'Verify the server responds and the token is accepted')}
               >
                 <Zap className="h-3.5 w-3.5 text-amber-700" />
-                {connTest.state === 'testing' ? 'Test in corso...' : 'Test connessione'}
+                {connTest.state === 'testing' ? L('Test in corso...', 'Testing...') : L('Test connessione', 'Test connection')}
               </button>
             </div>
             {connTest.state !== 'idle' && connTest.state !== 'testing' && (
@@ -840,8 +1351,8 @@ export function SettingsView(props: SettingsViewProps) {
             )}
             <p className="text-[10px] text-zinc-500">
               {apiTokenSaved
-                ? '✓ Token salvato su questo dispositivo: verrà inviato come header X-OmniLocal-Token alle API.'
-                : 'Il token resta solo su questo dispositivo. Senza token il server deve essere esposto in locale (127.0.0.1) o su LAN fidata.'}
+                ? L('✓ Token salvato su questo dispositivo: verrà inviato come header X-OmniLocal-Token alle API.', '✓ Token saved on this device: it will be sent as the X-OmniLocal-Token header.')
+                : L('Il token resta solo su questo dispositivo. Senza token il server deve essere esposto in locale (127.0.0.1) o su LAN fidata.', 'The token stays only on this device. Without a token, keep the server bound to localhost (127.0.0.1) or a trusted LAN.')}
             </p>
           </div>
         </div>
@@ -862,7 +1373,7 @@ export function SettingsView(props: SettingsViewProps) {
                 title="Cos'è il Caricamento Lazy MCP"
                 summary="Se colleghi server MCP con molti strumenti (20–50 tool), inviare tutti gli schemi JSON ad ogni turno spreca migliaia di token sui modelli locali."
                 steps={[
-                  'In modalità Automatico (> 6 tool), OmniLocal manda al modello solo un elenco compatto di 1 riga per tool.',
+                  'In modalità Automatico (> 6 tool), Omniko manda al modello solo un elenco compatto di 1 riga per tool.',
                   'Quando il modello decide di usarne uno, legge lo schema esatto solo di quel tool (mcp_get_tool_schema) e poi lo esegue (mcp_call_tool).',
                   'Risultato: risposte più veloci, meno errori e molto più contesto libero.',
                 ]}
@@ -883,10 +1394,6 @@ export function SettingsView(props: SettingsViewProps) {
             <option value="off">Schemi completi (legacy)</option>
           </select>
         </div>
-        {/* CARD COMMUNITY GPU MESH */}
-        <div id="sec-mesh" className="scroll-mt-6">
-          <MeshPanel getApi={getApi} />
-        </div>
             </div>
             ) : (
               <div className="space-y-4">
@@ -896,14 +1403,6 @@ export function SettingsView(props: SettingsViewProps) {
                   description={L(
                     'Collega account IMAP/SMTP, Google Calendar/Gmail, Samsung Health / Health Connect e server MCP esterni.',
                     'Connect IMAP/SMTP email, Google Calendar/Gmail, Samsung Health / Health Connect and external MCP servers.',
-                  )}
-                />
-                <ProSettingsCard
-                  id="sec-mesh"
-                  title={L('GPU Mesh & Worker Remoti', 'GPU Mesh & Remote Workers')}
-                  description={L(
-                    'Collega più nodi GPU sulla rete privata o community relay con bilancio risorse e identità Ed25519.',
-                    'Connect multiple GPU nodes over private network or community relay with Ed25519 identity.',
                   )}
                 />
               </div>
@@ -925,7 +1424,7 @@ export function SettingsView(props: SettingsViewProps) {
             )
           )}
 
-          {showSec('sec-apk') && (
+          {showSec('sec-hardware') && (
             <div className="space-y-4">
         {/* APPLE STUDIO HARDWARE & NEURAL ENGINE MONITOR */}
         <div id="sec-hardware" className="rounded-3xl border border-[#ECE9E2] bg-white p-5 space-y-4 shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
@@ -1014,9 +1513,9 @@ export function SettingsView(props: SettingsViewProps) {
 
           <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-zinc-600">
-                <span>{deviceTarget === 'device' ? 'RAM Dispositivo' : 'VRAM Allocata'}</span>
-                <span className={`font-mono font-semibold ${deviceTarget === 'device' ? 'text-blue-700' : 'text-blue-700'}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-zinc-600">
+                <span className="shrink-0">{deviceTarget === 'device' ? 'RAM Dispositivo' : 'VRAM Allocata'}</span>
+                <span className="font-mono font-semibold text-blue-700 whitespace-nowrap">
                   {deviceTarget === 'device'
                     ? `${phoneRam.totalUsedGb} / ${phoneRam.totalRamGb} GB`
                     : `${gpuTelemetry?.vram_used_mb ? (gpuTelemetry.vram_used_mb / 1024).toFixed(1) : '0'} / ${status?.gpu?.memory_total_mb ? (status.gpu.memory_total_mb / 1024).toFixed(0) : '32'} GB`}
@@ -1154,83 +1653,163 @@ export function SettingsView(props: SettingsViewProps) {
             </div>
           </div>
         </div>
-        {/* AGGIORNAMENTO APP (APK) */}
-        {(() => {
-          const updateAvailable = isApkUpdateAvailable(apkInfo);
-          const native = isNativeApp();
-          const fmt = (ms: number) =>
-            new Date(ms).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-          return (
-            <div id="sec-apk" className="rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] p-4 space-y-2.5 text-xs scroll-mt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-zinc-800 flex items-center gap-1.5">
-                  <Download className="h-4 w-4 text-zinc-500" />
-                  Aggiornamento app (APK Android)
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                    apkInfo === null
-                      ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
-                      : updateAvailable
-                        ? 'bg-blue-500/10 text-blue-700 border-blue-500/30'
-                        : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
-                  }`}
-                >
-                  {apkInfo === null ? 'Server non raggiungibile' : updateAvailable ? 'Nuova versione disponibile' : 'Sei aggiornato'}
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-600">
-                {native
-                  ? 'L\'app nativa controlla in automatico (ogni 30 minuti) se il server ha un APK più nuovo e mostra un banner in alto con "Aggiorna ora". Qui trovi lo stato e il download manuale.'
-                  : 'Dal browser questa pagina mostra lo stesso stato; sul telefono l\'app controlla in automatico e avvisa con un banner quando esce una versione più nuova.'}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                <div className="bg-white/70 rounded-lg p-2 border border-[#ECE9E2]">
-                  <div className="text-zinc-500">Build installata in questa app</div>
-                  <div className="font-semibold text-zinc-800 font-mono">
-                    {APP_BUILD_TS ? fmt(APP_BUILD_TS) : 'n/d (browser)'}
-                  </div>
-                </div>
-                <div className="bg-white/70 rounded-lg p-2 border border-[#ECE9E2]">
-                  <div className="text-zinc-500">APK pubblicato sul server</div>
-                  <div className="font-semibold text-zinc-800 font-mono">
-                    {apkInfo ? `${fmt(apkInfo.apk_mtime * 1000)} · ${(apkInfo.apk_size / 1e6).toFixed(1)} MB` : '—'}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => void checkApkVersion()}
-                  disabled={apkChecking}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${apkChecking ? 'animate-spin' : ''}`} />
-                  <span>Controlla ora</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => (native ? startApkDownload() : onDownloadApk())}
-                  disabled={native && !updateAvailable}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-medium text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-40"
-                  title={native && !updateAvailable ? 'Nessuna versione più nuova sul server' : 'Scarica e installa l\'APK più recente'}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Aggiorna ora</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onCopy(getApi('/omnilocal-ai.apk'), 'apk-link')}
-                  className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] active:scale-95 text-zinc-700 font-mono text-xs flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Copia link download"
-                >
-                  {copiedId === 'apk-link' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>Copia Link</span>
-                </button>
-              </div>
             </div>
-          );
-        })()}
+          )}
+
+          {(showSec('sec-info') || showSec('sec-apk')) && (
+            <div id="sec-info" className="space-y-4 scroll-mt-6">
+              <LicenseAccountCard getApi={getApi} />
+
+              {/* AGGIORNAMENTO APP (APK ANDROID) */}
+              {(() => {
+                const updateAvailable = isApkUpdateAvailable(apkInfo);
+                const native = isNativeApp();
+                const fmt = (ms: number) =>
+                  new Date(ms).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                return (
+                  <div id="sec-apk" className="rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] p-4 space-y-2.5 text-xs scroll-mt-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-zinc-800 flex items-center gap-1.5">
+                        <Download className="h-4 w-4 text-zinc-500" />
+                        {L('Aggiornamento app (APK Android)', 'App Update (Android APK)')}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          apkInfo === null
+                            ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
+                            : updateAvailable
+                              ? 'bg-blue-500/10 text-blue-700 border-blue-500/30'
+                              : 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30'
+                        }`}
+                      >
+                        {apkInfo === null
+                          ? L('Server non raggiungibile', 'Server unreachable')
+                          : updateAvailable
+                            ? L('Nuova versione disponibile', 'Update available')
+                            : L('Sei aggiornato', 'Up to date')}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-600">
+                      {native
+                        ? L('L\'app nativa controlla in automatico (ogni 30 minuti) se il server ha un APK più nuovo e mostra un banner in alto con "Aggiorna ora". Qui trovi lo stato e il download manuale.', 'The native app automatically checks every 30 minutes for a newer APK on the server and displays an update banner. Status and manual download are shown here.')
+                        : L('Dal browser questa pagina mostra lo stesso stato; sul telefono l\'app controlla in automatico e avvisa con un banner quando esce una versione più nuova.', 'In the browser this shows the same status; on mobile the app checks automatically and alerts you when a new version is available.')}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                      <div className="bg-[#FBFAF7] rounded-xl p-3 border border-[#ECE9E2] space-y-0.5">
+                        <div className="text-zinc-500">{L('Build installata in questa app', 'Installed app build')}</div>
+                        <div className="font-semibold text-zinc-900 font-mono">
+                          {APP_BUILD_TS ? fmt(APP_BUILD_TS) : L('n/d (browser)', 'n/a (browser)')}
+                        </div>
+                      </div>
+                      <div className="bg-[#FBFAF7] rounded-xl p-3 border border-[#ECE9E2] space-y-0.5">
+                        <div className="text-zinc-500">{L('APK pubblicato sul server', 'APK published on server')}</div>
+                        <div className="font-semibold text-zinc-900 font-mono">
+                          {apkInfo ? `${fmt(apkInfo.apk_mtime * 1000)} · ${(apkInfo.apk_size / 1e6).toFixed(1)} MB` : '—'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => void checkApkVersion()}
+                        disabled={apkChecking}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 font-medium text-xs transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${apkChecking ? 'animate-spin' : ''}`} />
+                        <span>{L('Controlla ora', 'Check now')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => (native ? startApkDownload() : onDownloadApk())}
+                        disabled={native && !updateAvailable}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-medium text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-40"
+                        title={native && !updateAvailable ? L('Nessuna versione più nuova sul server', 'No newer version on server') : L('Scarica e installa l\'APK più recente', 'Download and install the latest APK')}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>{L('Aggiorna ora', 'Update now')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onCopy(getApi('/omnilocal-ai.apk'), 'apk-link')}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] active:scale-95 text-zinc-700 font-mono text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                        title={L('Copia link download', 'Copy download link')}
+                      >
+                        {copiedId === 'apk-link' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                        <span>{L('Copia Link', 'Copy Link')}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {onOpenWhatsNew && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-900">
+                      {L(`Novità in v${APP_VERSION}`, `What's New in v${APP_VERSION}`)}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 truncate">
+                      {L('Slide rapide e changelog dell’ultimo aggiornamento.', 'Quick visual slides and changelog for the latest release.')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenWhatsNew}
+                    className="shrink-0 rounded-full border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
+                    {L('Apri changelog', 'Open Changelog')}
+                  </button>
+                </div>
+              )}
+
+              {onOpenSmartSetup && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-900">
+                      {L('Smart Setup Wizard', 'Smart Setup Wizard')}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 truncate">
+                      {L(
+                        'Scegli il profilo ideale (testo, immagini, voce o completo) e ricevi consigli hardware.',
+                        'Pick your profile (text, images, voice, or full) and get hardware recommendations.',
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenSmartSetup}
+                    className="shrink-0 rounded-full ol-btn-primary px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" />
+                    {L('Avvia wizard', 'Run Wizard')}
+                  </button>
+                </div>
+              )}
+
+              {onOpenOnboarding && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-900">
+                      {L('Guida rapida all’avvio', 'Quick Start Guide')}
+                    </div>
+                    <p className="text-[11px] text-zinc-500 truncate">
+                      {L(
+                        'Rivedi i 6 passaggi: privacy, motori, agenti, progetti, app e licenza.',
+                        'Review the 6 steps: privacy, engines, agents, projects, apps, and license.',
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onOpenOnboarding}
+                    className="shrink-0 rounded-full border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+                    {L('Apri guida', 'Open Guide')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1575,7 +2154,7 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="flex items-center justify-between">
             <label className="text-xs font-semibold text-zinc-800 flex items-center gap-2">
               <HardDrive className="h-4 w-4 text-indigo-700" />
-              Auto-Discovery & Cartelle Modelli Rilevate
+              {L('Auto-Discovery & Cartelle Modelli Rilevate', 'Auto-Discovery & Detected Model Folders')}
             </label>
             <button
               type="button"
@@ -1584,27 +2163,30 @@ export function SettingsView(props: SettingsViewProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${scanningModels ? 'animate-spin text-blue-700' : ''}`} />
-              <span>{scanningModels ? 'Scansione in corso...' : 'Scansiona Dischi'}</span>
+              <span>{scanningModels ? L('Scansione in corso...', 'Scanning...') : L('Scansiona Dischi', 'Scan Drives')}</span>
             </button>
           </div>
 
           <p className="text-xs text-zinc-600">
-            Il sistema individua automaticamente i modelli presenti su Hugging Face Hub, <code className="text-blue-700">MODELS_DIR</code> e nella cartella locale <code className="text-blue-700">./models</code>.
+            {L('Il sistema individua automaticamente i modelli presenti su Hugging Face Hub, ', 'Automatically discovers models from Hugging Face Hub, ')}
+            <code className="text-blue-700">MODELS_DIR</code>
+            {L(' e nella cartella locale ', ' and local folder ')}
+            <code className="text-blue-700">./models</code>.
           </p>
 
           {scannedModels && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <div className="p-3 rounded-lg bg-white border border-[#ECE9E2]">
-                <div className="text-[11px] text-zinc-600">Modelli Diffusione:</div>
-                <div className="text-sm font-bold text-blue-700 mt-0.5">{scannedModels.diffusion_models?.length || 0} trovati</div>
+                <div className="text-[11px] text-zinc-600">{L('Modelli Diffusione:', 'Diffusion Models:')}</div>
+                <div className="text-sm font-bold text-blue-700 mt-0.5">{scannedModels.diffusion_models?.length || 0} {L('trovati', 'found')}</div>
               </div>
               <div className="p-3 rounded-lg bg-white border border-[#ECE9E2]">
-                <div className="text-[11px] text-zinc-600">Modelli LLM GGUF:</div>
-                <div className="text-sm font-bold text-indigo-700 mt-0.5">{scannedModels.llm_models?.length || 0} trovati</div>
+                <div className="text-[11px] text-zinc-600">{L('Modelli LLM GGUF:', 'GGUF LLM Models:')}</div>
+                <div className="text-sm font-bold text-indigo-700 mt-0.5">{scannedModels.llm_models?.length || 0} {L('trovati', 'found')}</div>
               </div>
               <div className="p-3 rounded-lg bg-white border border-[#ECE9E2]">
                 <div className="text-[11px] text-zinc-600">VAE & Text Encoders:</div>
-                <div className="text-sm font-bold text-zinc-800 mt-0.5">{(scannedModels.vae_models?.length || 0) + (scannedModels.text_encoders?.length || 0)} pronti</div>
+                <div className="text-sm font-bold text-zinc-800 mt-0.5">{(scannedModels.vae_models?.length || 0) + (scannedModels.text_encoders?.length || 0)} {L('pronti', 'ready')}</div>
               </div>
             </div>
           )}
@@ -1614,30 +2196,6 @@ export function SettingsView(props: SettingsViewProps) {
 
           {showSec('sec-provider') && (
             <div className="space-y-4">
-              <LicenseAccountCard getApi={getApi} />
-              {onOpenOnboarding && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ECE9E2] bg-white px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-zinc-900">
-                      {L('Guida rapida all’avvio', 'Quick Start Guide')}
-                    </div>
-                    <p className="text-[11px] text-zinc-500 truncate">
-                      {L(
-                        'Rivedi i 6 passaggi: privacy, motori, agenti, progetti, app e licenza.',
-                        'Review the 6 steps: privacy, engines, agents, projects, apps, and license.',
-                      )}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onOpenOnboarding}
-                    className="shrink-0 rounded-full border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-1.5 text-xs font-medium text-zinc-800 transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                  >
-                    <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                    {L('Apri guida', 'Open Guide')}
-                  </button>
-                </div>
-              )}
               <LocalPhoneModelCard />
           {/* MOTORE LLM, GPU A RIPOSO & PROVIDER API */}
           <div id="sec-provider" className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
@@ -1647,14 +2205,14 @@ export function SettingsView(props: SettingsViewProps) {
                 {L('Motore Chat & Fornitori API (GPU Locale / Server Locale / Cloud)', 'Chat Engine & API Providers (Local GPU / Local Server / Cloud)')}
                 <HelpPopover
                   title={L('Come scegliere il motore LLM', 'Choosing your LLM engine')}
-                  summary={L('OmniLocal supporta 3 modalità intercambiabili in qualsiasi momento: GPU integrata, un server locale OpenAI-compatibile esterno, oppure API cloud.', 'OmniLocal supports 3 interchangeable modes at any time: built-in GPU, an external local OpenAI-compatible server, or cloud APIs.')}
+                  summary={L('Omniko supporta 3 modalità intercambiabili in qualsiasi momento: GPU integrata, un server locale OpenAI-compatibile esterno, oppure API cloud.', 'Omniko supports 3 interchangeable modes at any time: built-in GPU, an external local OpenAI-compatible server, or cloud APIs.')}
                   steps={L('it', 'en') === 'en' ? [
-                    'Local (GPU): OmniLocal loads GGUF files directly using llama.cpp.',
-                    'Local Server (API): connects over local HTTP (/v1/chat/completions) to already-running engines (Ollama, LM Studio, Strata, vLLM, ninfer) while freeing OmniLocal VRAM.',
+                    'Local (GPU): Omniko loads GGUF files directly using llama.cpp.',
+                    'Local Server (API): connects over local HTTP (/v1/chat/completions) to already-running engines (Ollama, LM Studio, Strata, vLLM, ninfer) while freeing Omniko VRAM.',
                     'Cloud API: uses external providers (OpenRouter, OpenAI, Groq, DeepSeek) with encrypted keys in the local vault.',
                   ] : [
-                    'Locale (GPU): OmniLocal carica direttamente i file GGUF con llama.cpp.',
-                    'Server Locale (API): si collega via API HTTP locale (/v1/chat/completions) a motori già accesi sul PC (Ollama, LM Studio, Strata, vLLM, ninfer) liberando la VRAM di OmniLocal.',
+                    'Locale (GPU): Omniko carica direttamente i file GGUF con llama.cpp.',
+                    'Server Locale (API): si collega via API HTTP locale (/v1/chat/completions) a motori già accesi sul PC (Ollama, LM Studio, Strata, vLLM, ninfer) liberando la VRAM di Omniko.',
                     'API Cloud: usa provider esterni (OpenRouter, OpenAI, Groq, DeepSeek) con chiave cifrata nel vault locale.',
                   ]}
                 />
@@ -1672,7 +2230,7 @@ export function SettingsView(props: SettingsViewProps) {
               <div className="space-y-0.5">
                 <div className="text-xs font-medium text-zinc-800">{L("Pre-carica modello in GPU all'avvio", 'Pre-load GPU model on startup')}</div>
                 <p className="text-[11px] text-zinc-600">
-                  {L('Consigliato', 'Recommended')} <strong>{L('Spento', 'Off')}</strong>: {L("all'avvio OmniLocal lascia la GPU a riposo", 'on startup OmniLocal keeps GPU idle')} (<code className="font-mono">0 MB</code>) {L('e carichi/usi solo ciò che decidi tu.', 'so you only load models when needed.')}
+                  {L('Consigliato', 'Recommended')} <strong>{L('Spento', 'Off')}</strong>: {L("all'avvio Omniko lascia la GPU a riposo", 'on startup Omniko keeps GPU idle')} (<code className="font-mono">0 MB</code>) {L('e carichi/usi solo ciò che decidi tu.', 'so you only load models when needed.')}
                 </p>
               </div>
               <button
@@ -1751,7 +2309,7 @@ export function SettingsView(props: SettingsViewProps) {
 
             <div className="grid grid-cols-3 gap-2">
               {[
-                { id: 'local' as const, label: L('Locale (GPU)', 'Local (GPU)'), sub: L('GGUF gestiti da OmniLocal', 'GGUF managed by OmniLocal') },
+                { id: 'local' as const, label: L('Locale (GPU)', 'Local (GPU)'), sub: L('GGUF gestiti da Omniko', 'GGUF managed by Omniko') },
                 { id: 'strata' as const, label: L('Server Locale (API)', 'Local Server (API)'), sub: (localEngines.length || strataInstances.length) ? `${Math.max(localEngines.length, strataInstances.length)} ${L('rilevati', 'detected')}` : 'Ollama / LM Studio / Strata' },
                 { id: 'api' as const, label: L('API Cloud', 'Cloud API'), sub: 'OpenRouter / OpenAI / Custom' },
               ].map(tab => (
@@ -1798,7 +2356,7 @@ export function SettingsView(props: SettingsViewProps) {
                       steps={[
                         'Avvia il tuo server locale sul PC (es. Magnitude su :10100, Ollama su :11434, LM Studio su :1234, Strata su :18500, vLLM su :8001).',
                         'Premi "Rileva" per trovarlo automaticamente, oppure inserisci l’URL locale e il nome modello qui sotto.',
-                        'Premi "Salva e Usa Server Locale": OmniLocal libera la propria VRAM così non c’è conflitto di memoria GPU.',
+                        'Premi "Salva e Usa Server Locale": Omniko libera la propria VRAM così non c’è conflitto di memoria GPU.',
                       ]}
                       example={'http://127.0.0.1:10100/v1 # Magnitude\nhttp://127.0.0.1:18500    # Strata\nhttp://127.0.0.1:11434/v1 # Ollama\nhttp://127.0.0.1:1234/v1  # LM Studio'}
                     />
@@ -1867,12 +2425,12 @@ export function SettingsView(props: SettingsViewProps) {
                     onClick={() => setShowLocalServerKey(v => !v)}
                     className="px-2.5 py-1.5 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-[11px] text-zinc-700 cursor-pointer shrink-0"
                   >
-                    {showLocalServerKey ? 'Nascondi' : 'Mostra'}
+                    {showLocalServerKey ? L('Nascondi', 'Hide') : L('Mostra', 'Show')}
                   </button>
                 </div>
                 {providerModelsList.length > 0 && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    <span className="text-[10.5px] text-zinc-500">Modelli rilevati:</span>
+                    <span className="text-[10.5px] text-zinc-500">{L('Modelli rilevati:', 'Detected models:')}</span>
                     {providerModelsList.slice(0, 8).map(m => (
                       <button
                         key={m.id}
@@ -1896,14 +2454,14 @@ export function SettingsView(props: SettingsViewProps) {
                     disabled={testingProvider}
                     className="px-3 py-1.5 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-xs text-zinc-800 cursor-pointer"
                   >
-                    {testingProvider ? 'Test in corso...' : 'Testa Connessione'}
+                    {testingProvider ? L('Test in corso...', 'Testing...') : L('Testa Connessione', 'Test Connection')}
                   </button>
                   <button
                     type="button"
                     onClick={() => onActivateProvider('strata', { model_id: settings.strata_model || undefined, unload_gpu: true })}
                     className="px-3 py-1.5 rounded-lg ol-btn-primary text-xs font-semibold cursor-pointer"
                   >
-                    Salva e Usa Server Locale (libera VRAM)
+                    {L('Salva e Usa Server Locale (libera VRAM)', 'Save & Use Local Server (free VRAM)')}
                   </button>
                 </div>
               </div>
@@ -1964,14 +2522,14 @@ export function SettingsView(props: SettingsViewProps) {
                       onClick={() => setApiShowKey(v => !v)}
                       className="px-2 py-1 rounded-lg bg-[#F3F1EA] text-[11px] text-zinc-700 cursor-pointer"
                     >
-                      {apiShowKey ? 'Nascondi' : 'Mostra'}
+                      {apiShowKey ? L('Nascondi', 'Hide') : L('Mostra', 'Show')}
                     </button>
                   </div>
                   <input
                     type="text"
                     value={settings.api_model || ''}
                     onChange={e => setSettings({ ...settings, api_model: e.target.value })}
-                    placeholder="ID Modello (es. qwen/qwen3-235b-a22b)"
+                    placeholder={L('ID Modello (es. qwen/qwen3-235b-a22b)', 'Model ID (e.g. qwen/qwen3-235b-a22b)')}
                     className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 font-mono"
                   />
                 </div>
@@ -1982,7 +2540,7 @@ export function SettingsView(props: SettingsViewProps) {
                     onChange={e => setSettings({ ...settings, api_model: e.target.value })}
                     className="w-full bg-white border border-sky-500/30 rounded-lg px-2.5 py-1.5 text-xs text-sky-700"
                   >
-                    <option value="">-- Seleziona tra i {providerModelsList.length} modelli caricati --</option>
+                    <option value="">{L(`-- Seleziona tra i ${providerModelsList.length} modelli caricati --`, `-- Select from ${providerModelsList.length} loaded models --`)}</option>
                     {providerModelsList.map(m => (
                       <option key={m.id} value={m.id}>{m.id}</option>
                     ))}
@@ -1996,7 +2554,7 @@ export function SettingsView(props: SettingsViewProps) {
                     disabled={testingProvider}
                     className="px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-xs text-zinc-800 cursor-pointer"
                   >
-                    {testingProvider ? 'Verifica...' : 'Testa & Carica Modelli'}
+                    {testingProvider ? L('Verifica...', 'Checking...') : L('Testa & Carica Modelli', 'Test & Load Models')}
                   </button>
                   <button
                     type="button"
@@ -2009,19 +2567,19 @@ export function SettingsView(props: SettingsViewProps) {
                       if (apiKeyDraft.trim()) patch.api_key = apiKeyDraft.trim();
                       onQuickToggleSetting(patch);
                       setApiKeyDraft('');
-                      setProviderTestMsg('✅ Credenziali API salvate in modo cifrato. Il provider attivo (Locale/Strata) NON è cambiato: scegli "API" solo negli agenti che devono usarla.');
+                      setProviderTestMsg(L('✅ Credenziali API salvate in modo cifrato. Il provider attivo (Locale/Strata) NON è cambiato: scegli "API" solo negli agenti che devono usarla.', '✅ API credentials saved encrypted. Active provider (Local/Strata) is unchanged: select "API" only on agents that should use it.'));
                     }}
                     className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer"
                   >
-                    Salva credenziali API (senza cambiare provider attivo)
+                    {L('Salva credenziali API (senza cambiare provider attivo)', 'Save API credentials (keep active provider)')}
                   </button>
                   <button
                     type="button"
                     onClick={() => onActivateProvider('api', { model_id: settings.api_model, unload_gpu: true })}
                     className="px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-xs text-zinc-800 cursor-pointer"
-                    title="Usa l'API anche per la chat principale; Local/Strata restano configurati ma il modello locale viene scaricato per liberare VRAM"
+                    title={L("Usa l'API anche per la chat principale; Local/Strata restano configurati ma il modello locale viene scaricato per liberare VRAM", 'Use this API for main chat too; Local/Strata remain configured and local model is unloaded to free VRAM')}
                   >
-                    Usa API anche per la chat (opzionale)
+                    {L('Usa API anche per la chat (opzionale)', 'Use API for main chat (optional)')}
                   </button>
                 </div>
               </div>
@@ -2039,7 +2597,7 @@ export function SettingsView(props: SettingsViewProps) {
         {/* CARD 5: PARAMETRI DI INFERENZA, PROVIDER, VOCE & MEMORIA */}
         <div id="sec-inferenza" className="space-y-4 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
           <div className="flex justify-between items-center text-xs font-semibold text-zinc-800 border-b border-[#ECE9E2] pb-2">
-            <span>Parametri di Inferenza & Creatività</span>
+            <span>{L('Parametri di Inferenza & Creatività', 'Inference & Creativity Parameters')}</span>
             <span className="text-blue-700 font-mono">T° {settings.temperature}</span>
           </div>
 
@@ -2054,23 +2612,23 @@ export function SettingsView(props: SettingsViewProps) {
               className="w-full accent-purple-500 cursor-pointer"
             />
             <div className="flex justify-between text-[10px] text-zinc-500">
-              <span>0.0 (Deterministico / Codice)</span>
-              <span>0.7 (Bilanciato)</span>
-              <span>1.5 (Creativo)</span>
+              <span>{L('0.0 (Deterministico / Codice)', '0.0 (Deterministic / Code)')}</span>
+              <span>{L('0.7 (Bilanciato)', '0.7 (Balanced)')}</span>
+              <span>{L('1.5 (Creativo)', '1.5 (Creative)')}</span>
             </div>
           </div>
 
           <div className="space-y-2 pt-2 border-t border-[#ECE9E2]">
             <label className="text-xs font-semibold text-zinc-800 block">
-              Preset Sampling (adattivo per famiglia modello)
+              {L('Preset Sampling (adattivo per famiglia modello)', 'Sampling Preset (adaptive by model family)')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
               {([
-                ['auto', 'Auto modello'],
-                ['precise', 'Preciso / Codice'],
-                ['balanced', 'Bilanciato'],
-                ['creative', 'Creativo'],
-                ['custom', 'Personalizzato'],
+                ['auto', L('Auto modello', 'Auto model')],
+                ['precise', L('Preciso / Codice', 'Precise / Code')],
+                ['balanced', L('Bilanciato', 'Balanced')],
+                ['creative', L('Creativo', 'Creative')],
+                ['custom', L('Personalizzato', 'Custom')],
               ] as const).map(([presetId, label]) => {
                 const active = (settings.sampling_preset || 'auto') === presetId;
                 return (
@@ -2162,7 +2720,7 @@ export function SettingsView(props: SettingsViewProps) {
             </label>
           </div>
           <p className="text-[10.5px] text-zinc-500">
-            In <span className="font-mono">Auto modello</span> OmniLocal adatta automaticamente il sampling a Qwen, DeepSeek, Gemma, Llama/Mistral locali e filtra i parametri extra sulle API cloud.
+            In <span className="font-mono">Auto modello</span> Omniko adatta automaticamente il sampling a Qwen, DeepSeek, Gemma, Llama/Mistral locali e filtra i parametri extra sulle API cloud.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#ECE9E2]">
@@ -2277,7 +2835,7 @@ export function SettingsView(props: SettingsViewProps) {
             </span>
           </div>
           <p className="text-[11px] text-zinc-600">
-            {status?.llama_engine?.message || 'Al primo avvio di un modello LLM, OmniLocal AI scarica automaticamente i binari ufficiali llama-server nella cartella ./bin/.'}
+            {status?.llama_engine?.message || 'Al primo avvio di un modello LLM, Omniko scarica automaticamente i binari ufficiali llama-server nella cartella ./bin/.'}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -2320,11 +2878,11 @@ export function SettingsView(props: SettingsViewProps) {
             </div>
           )}
 
-          {/* PROFILO HARDWARE & OTTIMIZZAZIONI QWEN4 / LLAMA.CPP */}
-          <div className="pt-2 border-t border-[#ECE9E2] space-y-2.5">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+          {/* PROFILO HARDWARE & OTTIMIZZAZIONI AVANZATE LLAMA.CPP (chiudibile) */}
+          <details className="pt-2 border-t border-[#ECE9E2] group">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 flex-wrap py-1 select-none">
               <span className="text-[11px] font-semibold text-zinc-800">
-                Profilo Hardware &amp; Flag Avvio (universale V100 / RTX / Apple / CPU)
+                {L('Opzioni avanzate GPU (Flash Attention, KV Cache, argomenti CLI)', 'Advanced GPU Flags (Flash Attention, KV Cache, CLI args)')}
               </span>
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700 border border-[#ECE9E2]">
                 {gpuTelemetry?.compute_cap || status?.gpu?.compute_cap
@@ -2332,7 +2890,8 @@ export function SettingsView(props: SettingsViewProps) {
                   : (gpuTelemetry?.gpu_name || status?.gpu?.name || 'Auto')}
                 {activeModelInfo?.runtime_profile ? ` • ${activeModelInfo.runtime_profile}` : ''}
               </span>
-            </div>
+            </summary>
+            <div className="pt-2.5 space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="block space-y-1">
                 <span className="text-[10px] font-medium text-zinc-600">Flash Attention (-fa)</span>
@@ -2389,10 +2948,11 @@ export function SettingsView(props: SettingsViewProps) {
                 onClick={() => onSaveGlobalSettings(settings)}
                 className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-50"
               >
-                {savingSettings ? 'Salvo...' : 'Applica Profilo'}
+                {savingSettings ? L('Salvo...', 'Saving...') : L('Applica Profilo', 'Apply Profile')}
               </button>
             </div>
-          </div>
+            </div>
+          </details>
 
           {ggufCatalog.length > 0 && (
             <div className="pt-2 border-t border-[#ECE9E2] space-y-2">
@@ -2492,18 +3052,24 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="flex items-center justify-between border-b border-[#ECE9E2] pb-2">
             <div className="flex items-center gap-2">
               <ImageIcon className="h-4 w-4 text-blue-700" />
-              <span className="text-xs font-semibold text-zinc-800">Motore Immagini Standalone (PyTorch CUDA + Diffusers)</span>
+              <span className="text-xs font-semibold text-zinc-800">
+                {L('Generazione Immagini & Video Locale (PyTorch CUDA + Diffusers)', 'Local Image & Video Generation Engine (PyTorch CUDA + Diffusers)')}
+              </span>
             </div>
             <span
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                 status?.media_engine?.installed ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-700 border border-amber-500/30'
               }`}
             >
-              {status?.media_engine?.installed ? 'Installato' : 'Da installare'}
+              {status?.media_engine?.installed ? L('Installato', 'Installed') : L('Da installare', 'Not installed')}
             </span>
           </div>
           <p className="text-[11px] text-zinc-600">
-            {status?.media_engine?.message || 'Al primo avvio di Media Studio, OmniLocal AI scarica automaticamente PyTorch CUDA e Hugging Face Diffusers in ./engines/media_venv/ (zero ComfyUI).'}
+            {status?.media_engine?.message ||
+              L(
+                'Questo motore serve a creare immagini e video in locale (es. FLUX, Qwen-Image, LoRA) nella sezione Media Studio senza installare ComfyUI. Al primo avvio scarica automaticamente PyTorch CUDA e Diffusers in ./engines/media_venv/.',
+                'Powers local image and video generation (FLUX, Qwen-Image, LoRA) inside Media Studio with zero ComfyUI setup. On first run it installs PyTorch CUDA and Diffusers into ./engines/media_venv/.',
+              )}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -2523,7 +3089,11 @@ export function SettingsView(props: SettingsViewProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600/10 hover:bg-[#2563EB]/30 border border-blue-600/40 text-blue-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>{status?.media_engine?.installed ? 'Reinstalla PyTorch CUDA' : 'Scarica PyTorch CUDA + Diffusers'}</span>
+              <span>
+                {status?.media_engine?.installed
+                  ? L('Reinstalla motore Immagini & Video', 'Reinstall Image & Video Engine')
+                  : L('Installa PyTorch CUDA + Diffusers', 'Install PyTorch CUDA + Diffusers')}
+              </span>
             </button>
             {['checking', 'creating_env', 'installing_torch', 'installing_diffusers', 'verifying'].includes(status?.media_engine?.status || '') && (
               <span className="text-[11px] text-blue-700 font-mono">{status?.media_engine?.progress_pct || 0}%</span>
@@ -2564,16 +3134,16 @@ export function SettingsView(props: SettingsViewProps) {
                   type="button"
                   onClick={() => {
                   const sampleMap: Record<string, string> = {
-                    it: 'Ciao! Questa è la nuova voce neurale naturale su OmniLocal.',
-                    en: 'Hello! This is the natural neural voice on OmniLocal.',
-                    es: '¡Hola! Esta es la voz neuronal natural en OmniLocal.',
-                    fr: 'Bonjour ! Voici la voix neuronale naturelle sur OmniLocal.',
-                    de: 'Hallo! Dies ist die natürliche neuronale Stimme auf OmniLocal.',
-                    pt: 'Olá! Esta é a voz neural natural no OmniLocal.',
-                    zh: '你好！这是 OmniLocal 上的自然神经语音。',
-                    ja: 'こんにちは！OmniLocal の自然な音声です。',
-                    ko: '안녕하세요! OmniLocal의 자연스러운 음성입니다.',
-                    ru: 'Привет! Это естественный нейронный голос в OmniLocal.',
+                    it: 'Ciao! Questa è la nuova voce neurale naturale su Omniko.',
+                    en: 'Hello! This is the natural neural voice on Omniko.',
+                    es: '¡Hola! Esta es la voz neuronal natural en Omniko.',
+                    fr: 'Bonjour ! Voici la voix neuronale naturelle sur Omniko.',
+                    de: 'Hallo! Dies ist die natürliche neuronale Stimme auf Omniko.',
+                    pt: 'Olá! Esta é a voz neural natural no Omniko.',
+                    zh: '你好！这是 Omniko 上的自然神经语音。',
+                    ja: 'こんにちは！Omniko の自然な音声です。',
+                    ko: '안녕하세요! Omniko의 자연스러운 음성입니다.',
+                    ru: 'Привет! Это естественный нейронный голос в Omniko.',
                   };
                   const langCode = settings.voice_language || 'it';
                   onSpeakText('test-voice-preview', sampleMap[langCode] || sampleMap.it);
@@ -2668,7 +3238,7 @@ export function SettingsView(props: SettingsViewProps) {
                 {(status?.personas && status.personas.length > 0
                   ? status.personas
                   : [
-                      { id: 'default', label: 'Predefinita', description: 'Assistente generale OmniLocal', local_only: false, tier: 'free' },
+                      { id: 'default', label: 'Predefinita', description: 'Assistente generale Omniko', local_only: false, tier: 'free' },
                       { id: 'salute', label: '🩺 Salute', description: 'Referti medici, esami e sintomi (100% locale)', local_only: true, tier: 'free' },
                       { id: 'coach', label: '🏋️ Personal Trainer', description: 'Allenamenti, carichi e recupero', local_only: true, tier: 'free' },
                       { id: 'casa', label: '🏠 Casa', description: 'Domotica, stanze e routine', local_only: false, tier: 'paid' },
@@ -2733,12 +3303,15 @@ export function SettingsView(props: SettingsViewProps) {
                     steps={[
                       'Scrivi in chat "Ricordati che..." oppure tagga un agente (es. "@coach mi alleno 4 volte a settimana"): vedrai comparire una pillola sotto la risposta con Modifica / Annulla in 1 click.',
                       'I ricordi sono organizzati per ambito (Globale, Progetto, Dominio agente) e richiamati solo quando pertinenti.',
-                      'Se una chat diventa molto lunga, OmniLocal compatta automaticamente i turni più vecchi mantenendo i file discussi e gli ultimi 10 messaggi.',
+                      'Se una chat diventa molto lunga, Omniko compatta automaticamente i turni più vecchi mantenendo i file discussi e gli ultimi 10 messaggi.',
                     ]}
                   />
                 </div>
                 <p className="text-[11px] text-zinc-600">
-                  Ricerca semantica calibrata per scope (Globale / Progetto / Agente), correzioni automatiche dei vecchi fatti e pillole trasparenti in chat.
+                  {L(
+                    'Ricerca semantica calibrata per scope (Globale / Progetto / Agente), correzioni automatiche dei vecchi fatti e pillole trasparenti in chat.',
+                    'Scope-aware semantic search (Global / Project / Agent), automatic superseding of outdated facts, and transparent in-chat memory pills.',
+                  )}
                 </p>
               </div>
               <button
@@ -2756,10 +3329,14 @@ export function SettingsView(props: SettingsViewProps) {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[11px] font-medium text-zinc-700">
-                    {loadingMemories ? 'Caricamento memoria...' : `${memories.length} ricordi • ${memorySummaries.length} sessioni`}
+                    {loadingMemories
+                      ? L('Caricamento memoria...', 'Loading memory...')
+                      : L(`${memories.length} ricordi • ${memorySummaries.length} sessioni`, `${memories.length} memories • ${memorySummaries.length} sessions`)}
                   </span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${vectorStatus?.neural_ready ? 'bg-emerald-500/15 text-emerald-700' : 'bg-blue-500/15 text-blue-700'}`}>
-                    {vectorStatus?.neural_ready ? `Vettori: ${vectorStatus.neural_model} (384d)` : 'Vettori: Ibrido Multilingua'}
+                    {vectorStatus?.neural_ready
+                      ? L(`Vettori: ${vectorStatus.neural_model} (384d)`, `Vectors: ${vectorStatus.neural_model} (384d)`)
+                      : L('Vettori: Ibrido Multilingua', 'Vectors: Multilingual Hybrid')}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -2770,7 +3347,7 @@ export function SettingsView(props: SettingsViewProps) {
                     className="text-[11px] px-2 py-1 rounded-lg bg-blue-50/80 hover:bg-purple-800/60 text-blue-700 cursor-pointer flex items-center gap-1 disabled:opacity-50"
                   >
                     <FolderGit2 className="h-3 w-3" />
-                    {reindexingProjects ? 'Indicizzo...' : 'Indicizza Progetti'}
+                    {reindexingProjects ? L('Indicizzo...', 'Indexing...') : L('Indicizza Progetti', 'Index Projects')}
                   </button>
                   <button
                     type="button"
@@ -2778,7 +3355,7 @@ export function SettingsView(props: SettingsViewProps) {
                     className="text-[11px] px-2 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 cursor-pointer flex items-center gap-1"
                   >
                     <RefreshCw className="h-3 w-3" />
-                    Aggiorna
+                    {L('Aggiorna', 'Refresh')}
                   </button>
                   {memories.length > 0 && (
                     <button
@@ -2850,7 +3427,7 @@ export function SettingsView(props: SettingsViewProps) {
                   ))}
                 {memories.length === 0 && (
                   <p className="text-[11px] text-zinc-500 italic py-1">
-                    Nessun ricordo ancora salvato. OmniLocal memorizzerà automaticamente nomi, preferenze e decisioni dalle tue chat.
+                    Nessun ricordo ancora salvato. Omniko memorizzerà automaticamente nomi, preferenze e decisioni dalle tue chat.
                   </p>
                 )}
               </div>
@@ -2871,149 +3448,166 @@ export function SettingsView(props: SettingsViewProps) {
 
           {showSec('sec-agent') && (
             hasPro('agents') ? (
-            <div className="space-y-4">
-          {/* SUPERVISIONE TASK AUTONOMI (/loop) */}
-          <div id="sec-agent" className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 flex-wrap">
-                <RefreshCw className="h-4 w-4 text-[var(--ol-accent)]" />
-                Supervisione Task Autonomi (<code className="font-mono text-[var(--ol-accent)]">/loop</code>)
-                <HelpPopover
-                  title="Come funziona /loop e la Supervisione"
-                  summary="Quando lanci un obiettivo complesso scrivendo /loop in chat, il modello locale lavora gratis sui file e sui comandi; il supervisore interviene solo se rileva uno stallo o alla verifica finale."
-                  steps={[
-                    'Supervisore API automatico: chiama il modello configurato in Impostazioni → API e Provider solo in caso di blocco o review finale.',
-                    'Supervisore CLI / Inbox esterna: scrive la richiesta di aiuto in H1.md e attende la risposta R1.md da un agente CLI esterno (Codex, Claude, Gemini CLI o script).',
-                    'Per assegnare un motore fisso (Locale / API / CLI) a un singolo agente, usa invece la scheda Agenti nella barra laterale.',
-                  ]}
+            <div id="sec-agent" className="space-y-4 scroll-mt-6">
+              {/* CARD 1: PERMESSI CONTROLLO PC & DISPOSITIVO */}
+              <div className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                    <ShieldCheck className="h-4 w-4 text-[var(--ol-accent)]" />
+                    {L('Permessi Controllo PC & Dispositivo', 'PC & Device Control Permissions')}
+                  </div>
+                  <p className="text-[11px] text-zinc-600">
+                    {L(
+                      'Decidi cosa può fare l’assistente sul tuo computer (mouse, tastiera, terminale, file). Per configurare i singoli agenti (@salute, @coach, @casa, @mail) usa invece la voce Agenti nel menu principale.',
+                      'Decide what your assistant can touch on your PC (mouse, keyboard, terminal, files). To manage individual domain agents (@health, @coach, @home, @mail), use the Agents tab in the main sidebar.',
+                    )}
+                  </p>
+                </div>
+                <AgentPermissionControls
+                  settings={settings}
+                  setSettings={setSettings}
+                  hostCaps={hostCaps}
+                  phoneFullAccess={phoneFullAccess}
+                  setPhoneFullAccess={setPhoneFullAccess}
                 />
               </div>
-              <span className="text-[10px] font-mono text-zinc-500">
-                Worker locale + Supervisore selettivo
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-600">
-              Nei task lunghi eseguiti con <code className="font-mono">/loop</code>, il modello locale svolge il lavoro su file e comandi a costo zero; il supervisore interviene solo se il worker si blocca o per il controllo finale.
-              Per scegliere se un <strong>singolo agente</strong> (es. <code className="font-mono">@coder</code>, <code className="font-mono">@salute</code>, <code className="font-mono">@coach</code>) usa Modello Locale, API o CLI, configuralo direttamente nella sezione <strong>Agenti</strong>.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onQuickToggleSetting({ loop_supervisor_mode: 'openrouter' })}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                  (settings.loop_supervisor_mode || 'openrouter') === 'openrouter'
-                    ? 'ol-nav-active border-[var(--ol-accent)]'
-                    : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                <div className="text-xs font-semibold">Supervisore API automatico</div>
-                <div className="text-[10px] opacity-80 mt-0.5">
-                  Chiama automaticamente il provider API configurato ({settings.api_model || 'API esterna'}) solo in caso di stallo o revisione finale.
+
+              {/* CARD 2: AIUTO DA AGENTI ESTERNI (/loop & CLI) */}
+              <details className="rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] p-4">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-2 flex-wrap select-none">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 flex-wrap">
+                      <RefreshCw className="h-4 w-4 text-[var(--ol-accent)]" />
+                      {L('Aiuto da Agenti Esterni (CLI & /loop)', 'External Agent Assistance (CLI & /loop)')}
+                    </div>
+                    <p className="text-[11px] text-zinc-600">
+                      {L(
+                        'Opzionale: quando un task lungo (/loop) o il controllo schermo si blocca, Omniko può chiedere aiuto a un agente CLI (Claude Code, Codex CLI, Gemini CLI via H1.md/R1.md) o a un’API esterna.',
+                        'Optional: when a long /loop task or screen control gets stuck, Omniko can request help from an external CLI agent (Claude Code, Codex CLI, Gemini CLI via H1.md/R1.md) or an external API.',
+                      )}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-[#F3F1EA] text-zinc-700 border border-[#ECE9E2] shrink-0">
+                    {L('Avanzate · Clicca per aprire', 'Advanced · Click to expand')}
+                  </span>
+                </summary>
+                <div className="mt-3 pt-3 border-t border-[#ECE9E2] space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onQuickToggleSetting({ loop_supervisor_mode: 'openrouter' })}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        (settings.loop_supervisor_mode || 'openrouter') === 'openrouter'
+                          ? 'ol-nav-active border-[var(--ol-accent)]'
+                          : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{L('Supervisore API automatico', 'Auto API Supervisor')}</div>
+                      <div className="text-[10px] opacity-80 mt-0.5">
+                        {L(
+                          `Chiama il provider API configurato (${settings.api_model || 'API esterna'}) solo in caso di stallo o revisione finale.`,
+                          `Calls your configured API provider (${settings.api_model || 'External API'}) only on stalls or final review.`,
+                        )}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onQuickToggleSetting({ loop_supervisor_mode: 'inbox' })}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        settings.loop_supervisor_mode === 'inbox'
+                          ? 'ol-nav-active border-[var(--ol-accent)]'
+                          : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold">{L('Aiuto via Agenti CLI (H1.md / R1.md)', 'CLI Agent Bridge (H1.md / R1.md)')}</div>
+                      <div className="text-[10px] opacity-80 mt-0.5">
+                        {L(
+                          'Scrive la richiesta in H1.md e legge la soluzione da R1.md per collaborare con Claude Code, Codex CLI, Gemini CLI o script esterni.',
+                          'Writes help requests to H1.md and reads answers from R1.md to collaborate with Claude Code, Codex CLI, Gemini CLI, or custom scripts.',
+                        )}
+                      </div>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <select
+                      value={settings.loop_worker_provider || 'auto'}
+                      onChange={e => onQuickToggleSetting({ loop_worker_provider: e.target.value as any })}
+                      className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
+                    >
+                      <option value="auto">{L('Worker: Auto (Motore locale attivo → GPU)', 'Worker: Auto (Active local engine → GPU)')}</option>
+                      <option value="strata">{L('Worker: Solo Server Locale / Strata', 'Worker: Local Server / Strata only')}</option>
+                      <option value="local">{L('Worker: Solo GPU Locale (llama.cpp)', 'Worker: Local GPU only (llama.cpp)')}</option>
+                      <option value="api">{L('Worker: Solo API Esterna', 'Worker: External API only')}</option>
+                    </select>
+                    <select
+                      value={settings.loop_max_corrections || 2}
+                      onChange={e => onQuickToggleSetting({ loop_max_corrections: parseInt(e.target.value) })}
+                      className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
+                    >
+                      <option value={1}>{L('Escalation supervisore: max 1 correzione', 'Supervisor escalation: max 1 retry')}</option>
+                      <option value={2}>{L('Escalation supervisore: max 2 correzioni (Standard)', 'Supervisor escalation: max 2 retries (Default)')}</option>
+                      <option value={3}>{L('Escalation supervisore: max 3 correzioni', 'Supervisor escalation: max 3 retries')}</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] px-3 py-2.5">
+                    <div>
+                      <div className="text-xs font-semibold text-zinc-800">{L('Consulente per controllo schermo', 'Screen-control advisor')}</div>
+                      <div className="text-[10px] text-zinc-500 mt-0.5">
+                        {L(
+                          'Se il controllo schermo entra in loop, chiede una diagnosi al provider secondario scelto qui sotto.',
+                          'If screen control gets stuck in a loop, asks the secondary advisor provider below for help.',
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onQuickToggleSetting({ computer_advisor_enabled: (settings.computer_advisor_enabled || 'on') === 'on' ? 'off' : 'on' })}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                        (settings.computer_advisor_enabled || 'on') === 'on'
+                          ? 'ol-btn-primary'
+                          : 'bg-zinc-200 text-zinc-600 hover:bg-zinc-300'
+                      }`}
+                    >
+                      {(settings.computer_advisor_enabled || 'on') === 'on' ? L('Attivo', 'On') : L('Spento', 'Off')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide">{L('Provider controllo schermo', 'Screen-control provider')}</span>
+                      <select
+                        value={settings.computer_agent_provider || 'auto'}
+                        onChange={e => onQuickToggleSetting({ computer_agent_provider: e.target.value as any })}
+                        className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
+                      >
+                        <option value="auto">{L('Auto (segue il provider attivo)', 'Auto (follows active provider)')}</option>
+                        <option value="local">{L('Locale GPU (llama.cpp)', 'Local GPU (llama.cpp)')}</option>
+                        <option value="strata">{L('Server Locale / Strata', 'Local Server / Strata')}</option>
+                        <option value="api">{L('API Esterna', 'External API')}</option>
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide">{L('Provider consulente', 'Advisor provider')}</span>
+                      <select
+                        value={settings.computer_advisor_provider || 'api'}
+                        onChange={e => onQuickToggleSetting({ computer_advisor_provider: e.target.value as any })}
+                        className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
+                      >
+                        <option value="api">{L('API Esterna (chiave cifrata)', 'External API (encrypted key)')}</option>
+                        <option value="strata">{L('Server Locale / Strata', 'Local Server / Strata')}</option>
+                        <option value="local">{L('Locale GPU (llama.cpp)', 'Local GPU (llama.cpp)')}</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickToggleSetting({ loop_supervisor_mode: 'inbox' })}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                  settings.loop_supervisor_mode === 'inbox'
-                    ? 'ol-nav-active border-[var(--ol-accent)]'
-                    : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                <div className="text-xs font-semibold">Supervisore CLI / Inbox esterna</div>
-                <div className="text-[10px] opacity-80 mt-0.5">
-                  Scrive la richiesta su file condiviso (<code className="font-mono">H1.md / R1.md</code>) per farti revisionare il blocco da un agente CLI o editor esterno (Codex CLI, Claude Code, Gemini CLI, script).
-                </div>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <select
-                value={settings.loop_worker_provider || 'auto'}
-                onChange={e => onQuickToggleSetting({ loop_worker_provider: e.target.value as any })}
-                className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
-              >
-                <option value="auto">Worker: Auto (Motore locale attivo → GPU)</option>
-                <option value="strata">Worker: Solo Strata locale</option>
-                <option value="local">Worker: Solo GPU Locale (llama.cpp)</option>
-                <option value="api">Worker: Solo API Esterna</option>
-              </select>
-              <select
-                value={settings.loop_max_corrections || 2}
-                onChange={e => onQuickToggleSetting({ loop_max_corrections: parseInt(e.target.value) })}
-                className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
-              >
-                <option value={1}>Escalation supervisore: max 1 correzione</option>
-                <option value={2}>Escalation supervisore: max 2 correzioni (Standard)</option>
-                <option value={3}>Escalation supervisore: max 3 correzioni</option>
-              </select>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] px-3 py-2.5">
-              <div>
-                <div className="text-xs font-semibold text-zinc-800">Consulente per agente computer-use</div>
-                <div className="text-[10px] text-zinc-500 mt-0.5">
-                  Se il controllo schermo entra in loop, chiede una diagnosi al provider secondario scelto qui sotto.
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => onQuickToggleSetting({ computer_advisor_enabled: (settings.computer_advisor_enabled || 'on') === 'on' ? 'off' : 'on' })}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
-                  (settings.computer_advisor_enabled || 'on') === 'on'
-                    ? 'ol-btn-primary'
-                    : 'bg-zinc-200 text-zinc-600 hover:bg-zinc-300'
-                }`}
-              >
-                {(settings.computer_advisor_enabled || 'on') === 'on' ? 'Attivo' : 'Spento'}
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-              <label className="flex flex-col gap-1">
-                <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide">Provider agente computer-use</span>
-                <select
-                  value={settings.computer_agent_provider || 'auto'}
-                  onChange={e => onQuickToggleSetting({ computer_agent_provider: e.target.value as any })}
-                  className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
-                >
-                  <option value="auto">Auto (segue il provider attivo)</option>
-                  <option value="local">Locale GPU (llama.cpp)</option>
-                  <option value="strata">Strata locale</option>
-                  <option value="api">API Esterna</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide">Provider consulente</span>
-                <select
-                  value={settings.computer_advisor_provider || 'api'}
-                  onChange={e => onQuickToggleSetting({ computer_advisor_provider: e.target.value as any })}
-                  className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800"
-                >
-                  <option value="api">API Esterna (chiave cifrata)</option>
-                  <option value="strata">Strata locale</option>
-                  <option value="local">Locale GPU (llama.cpp)</option>
-                </select>
-              </label>
-            </div>
-            <p className="text-[10px] text-zinc-500">
-              Ogni agente può usare un provider diverso: la chat e gli altri agenti continuano col provider attivo senza spegnere Locale o Strata.
-            </p>
-            <div className="pt-2 border-t border-[#ECE9E2]">
-          <AgentPermissionControls
-            settings={settings}
-            setSettings={setSettings}
-            hostCaps={hostCaps}
-            phoneFullAccess={phoneFullAccess}
-            setPhoneFullAccess={setPhoneFullAccess}
-          />
-          </div>
-          </div>
+              </details>
             </div>
             ) : (
               <ProSettingsCard
                 id="sec-agent"
-                title={L('Agenti Autonomi, Controllo PC & Loop (/loop)', 'Autonomous Agents, PC Control & /loop')}
+                title={L('Permessi PC, Controllo Schermo & Agenti CLI (/loop)', 'PC Permissions, Screen Control & CLI Agents (/loop)')}
                 description={L(
-                  'Supervisione task autonomi /loop, controllo mouse/tastiera desktop, permessi agente avanzati e scheduler.',
-                  'Autonomous /loop supervision, desktop mouse/keyboard control, advanced agent permissions and scheduler.',
+                  'Controllo mouse/tastiera desktop, permessi avanzati e aiuto da agenti CLI/API nei task autonomi /loop.',
+                  'Desktop mouse/keyboard control, advanced permissions and external CLI/API agent help for /loop tasks.',
                 )}
               />
             )
@@ -3029,8 +3623,8 @@ export function SettingsView(props: SettingsViewProps) {
                 </div>
                 <p className="text-[11px] text-zinc-600">
                   {L(
-                    "Le app generate eseguono HTML/JS nel tuo browser con la stessa origine di OmniLocal. Possono leggere il token API locale, chiamare le API e accedere allo stato condiviso: non sono un sandbox separato. Aprile solo se ti fidi del codice.",
-                    "Generated apps run HTML/JS in your browser with the same origin as OmniLocal. They can read the local API token, call APIs and access shared state: they are not a separate sandbox. Open them only if you trust the code.",
+                    "Le app generate eseguono HTML/JS nel tuo browser con la stessa origine di Omniko. Possono leggere il token API locale, chiamare le API e accedere allo stato condiviso: non sono un sandbox separato. Aprile solo se ti fidi del codice.",
+                    "Generated apps run HTML/JS in your browser with the same origin as Omniko. They can read the local API token, call APIs and access shared state: they are not a separate sandbox. Open them only if you trust the code.",
                   )}
                 </p>
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] px-3 py-2.5">
@@ -3098,7 +3692,7 @@ export function SettingsView(props: SettingsViewProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 disabled:opacity-40 text-xs font-medium text-white transition-colors cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>{backupBusy === 'exporting' ? 'Esportazione...' : 'Esporta backup (.zip)'}</span>
+              <span>{backupBusy === 'exporting' ? L('Esportazione...', 'Exporting...') : L('Esporta backup (.zip)', 'Export backup (.zip)')}</span>
             </button>
             <button
               type="button"
@@ -3107,7 +3701,7 @@ export function SettingsView(props: SettingsViewProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-40"
             >
               <Upload className="h-3.5 w-3.5 text-emerald-700" />
-              <span>{backupBusy === 'restoring' ? 'Ripristino...' : 'Ripristina da backup'}</span>
+              <span>{backupBusy === 'restoring' ? L('Ripristino...', 'Restoring...') : L('Ripristina da backup', 'Restore from backup')}</span>
             </button>
             <input
               ref={backupFileInputRef}
@@ -3149,7 +3743,11 @@ export function SettingsView(props: SettingsViewProps) {
             setApiTokenDraft(p.token);
             setApiTokenSaved(true);
           }
-          setPairingMsg(p.token ? '✓ Pairing riuscito: server e token configurati.' : '✓ Pairing riuscito: indirizzo server configurato.');
+          setPairingMsg(
+            p.token
+              ? L('✓ Pairing riuscito: server e token configurati.', '✓ Pairing successful: server URL and token configured.')
+              : L('✓ Pairing riuscito: indirizzo server configurato.', '✓ Pairing successful: server URL configured.'),
+          );
           window.setTimeout(() => setPairingMsg(null), 6000);
           setShowPairingScan(false);
           onAutoDetectServer(p.url);

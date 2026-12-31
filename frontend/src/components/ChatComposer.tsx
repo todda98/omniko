@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AudioWaveform, Brain, ChevronDown, Cpu, FileDown, FileText, Globe, Image as ImageIcon, Lock, Mic, Paperclip, Plus, Send, Shield, ShieldAlert, ShieldCheck, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { AudioWaveform, Brain, ChevronDown, Columns2, Cpu, FileDown, FileText, Globe, Image as ImageIcon, Lock, Mic, Paperclip, Plus, Send, Shield, ShieldAlert, ShieldCheck, Square, Volume2, VolumeX, X } from 'lucide-react';
 import type { AgentMeta, ChatAttachmentItem, ExtensionClipItem, GlobalSettings, Message, PersonaSpec, ServerStatus, SlashCommandSpec } from '../types';
 import type { ChatRouteDecision } from '../lib/chatRouting';
 import { unlockSharedAudioSync } from '../lib/ttsPlayer';
@@ -47,6 +47,7 @@ interface ChatComposerProps {
   onDismissExtensionClip?: () => void;
   onExportChat?: () => void;
   canExportChat?: boolean;
+  onOpenCompareModels?: () => void;
   routePreview?: ChatRouteDecision | null;
   pendingRouteConfirm?: { decision: ChatRouteDecision } | null;
   routeBlockedNotice?: string | null;
@@ -97,6 +98,7 @@ export function ChatComposer({
   onDismissExtensionClip,
   onExportChat,
   canExportChat = false,
+  onOpenCompareModels,
   routePreview = null,
   pendingRouteConfirm = null,
   routeBlockedNotice = null,
@@ -767,8 +769,21 @@ export function ChatComposer({
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left"
                   >
                     <span className="inline-flex h-4 w-4 items-center justify-center font-mono text-[10px] font-bold text-violet-600">btw</span>
-                    <span>Domanda a lato (/btw con contesto)</span>
+                    <span>{L('Domanda a lato (/btw con contesto)', 'Side question (/btw with context)')}</span>
                   </button>
+                  {onOpenCompareModels && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        onOpenCompareModels();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left"
+                    >
+                      <Columns2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>{L('Confronta 2 modelli (affiancati)', 'Compare 2 models (side-by-side)')}</span>
+                    </button>
+                  )}
                   {onExportChat && (
                     <button
                       type="button"
@@ -780,7 +795,7 @@ export function ChatComposer({
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer text-left disabled:opacity-40"
                     >
                       <FileDown className="h-4 w-4 text-zinc-500 shrink-0" />
-                      <span>Esporta chat (.md)</span>
+                      <span>{L('Esporta chat (.md)', 'Export chat (.md)')}</span>
                     </button>
                   )}
                 </div>

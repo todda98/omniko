@@ -7,6 +7,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.0.0/)
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-31
+### Added
+- **Omniko Brand & Official Site (`omniko.space`):** Rebranded UI and documentation from OmniLocal AI to **Omniko — Your Personal Assistant**, preserving full backward compatibility for existing databases, settings, and offline `OMNI1.*` Ed25519 licenses.
+- **Smart Setup Wizard, What's New Modal & Model Compare (Core):** Guided first-run modality profile selector with hardware-aware model recommendations, one-time visual changelog slides on version upgrades, and side-by-side multi-model comparison in chat.
+- **Atmospheric Themes & Simplified Settings (Core):** Added **Cosmos** and **Linear Aurora** themes with bespoke Home artwork, personalized `display_name` greeting, and **Simple / Advanced** Settings toggle.
+- **Local Accounts & Teams (`TeamView` + `teams_manager.py`, Pro):** Multi-account local profiles with optional PBKDF2 PINs, shared LAN/Tailscale team channels and project boards, and strict server-side `403` isolation blocking `@health`/`@salute` in team channels.
+- **Proactive Local Agents (Pro):** Automatic local Health Check-ins (`maybe_health_checkin()`), opt-in Android geofencing (`location` scope + discrete enter/exit events, zero GPS history), and local if/then trigger rules with anti-spam cooldowns.
+- **Apple Health Streaming Importer (Pro):** Streaming `export.xml` / `.zip` parser in `health_connector.py` + upload UI in `HealthView.tsx`.
+- **Hardening & Packaging:** Explicit `sourcemap: false` in Vite production builds, `--onedir` launcher packaging (plus optional `-UseNuitka` native compilation), and automated offline Ed25519 Beta Key issuance via Cloudflare Workers + D1 (`licenses.omniko.space`).
+
 ## [2.12.0] - 2026-12-27
 ### Added
 - **Streaming PDF Upload up to 250 MB / 500 Pages (Core):** Direct multipart streaming upload (`POST /api/uploads/pdf`) with chunked writes and automatic `pypdf` text extraction, eliminating WebView base64 RAM bottlenecks on mobile and desktop.

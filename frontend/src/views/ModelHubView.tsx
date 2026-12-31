@@ -27,6 +27,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { GlobalSettings, ImageModel, ModelItem, ServerStatus } from '../types';
 import type { ApiUrlResolver } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 
 interface HubVariant {
   filename: string;
@@ -152,6 +153,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
   onUnloadGpuAll,
   onOpenImageModelInStudio,
 }) => {
+  const { L } = useI18n();
   const [subTab, setSubTab] = useState<'discover' | 'local'>('discover');
   const [kind, setKind] = useState<'llm' | 'image'>('llm');
   const [query, setQuery] = useState('');
@@ -207,16 +209,16 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
       const res = await fetch(getApi(`/api/models/discover?${qs.toString()}`));
       if (!res.ok) {
         if (res.status === 401) {
-          throw new Error('Accesso API protetto da token (401). Configura il Token API in Impostazioni → Remoto e LAN.');
+          throw new Error(L('Accesso API protetto da token (401). Configura il Token API in Impostazioni → Remoto e LAN.', 'API access is protected by a token (401). Configure the API Token in Settings → Remote & LAN.'));
         }
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Errore HTTP ${res.status}`);
+        throw new Error(err.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
       }
       const data = await res.json();
       setResults(data.models || []);
       setHwInfo(data.hw || null);
     } catch (e: any) {
-      setError(e?.message || 'Errore connessione a Hugging Face Hub');
+      setError(e?.message || L('Errore connessione a Hugging Face Hub', 'Connection error to Hugging Face Hub'));
     } finally {
       setLoading(false);
     }
@@ -260,13 +262,13 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) {
-        setDirMsg(`⚠️ ${d.detail || 'Percorso non valido'}`);
+        setDirMsg(`⚠️ ${d.detail || L('Percorso non valido', 'Invalid path')}`);
       } else {
         setDownloadTargets(d.candidates || []);
         setSelectedDownloadDir(d.default_dir || trimmed);
         setCustomDirDraft(d.default_dir || trimmed);
         setCustomDirMode(false);
-        setDirMsg(`✓ Cartella salvata: ${d.default_dir || trimmed}`);
+        setDirMsg(`✓ ${L('Cartella salvata', 'Folder saved')}: ${d.default_dir || trimmed}`);
         onFetchModels();
       }
     } catch (e: any) {
@@ -425,12 +427,12 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
       const res = await fetch(getApi(`/api/models/hub/detail?${qs.toString()}`));
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Errore HTTP ${res.status}`);
+        throw new Error(err.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
       }
       const d: HubRepoDetail = await res.json();
       setDetailData(d);
     } catch (e: any) {
-      setDetailError(e?.message || 'Impossibile caricare la scheda del modello');
+      setDetailError(e?.message || L('Impossibile caricare la scheda del modello', 'Unable to load model card'));
     } finally {
       setDetailLoading(false);
     }
@@ -500,7 +502,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
     } catch (e: any) {
       setRepoFilesMap(prev => ({
         ...prev,
-        [repoId]: { ...(prev[repoId] || { variants: [] }), loading: false, error: e?.message || 'Errore lettura file' },
+        [repoId]: { ...(prev[repoId] || { variants: [] }), loading: false, error: e?.message || L('Errore lettura file', 'Error reading files') },
       }));
     }
   };
@@ -539,10 +541,10 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">
-              Hub dei modelli
+              {L('Hub dei modelli', 'Model Hub')}
             </h2>
             <p className="text-xs sm:text-sm text-zinc-500 mt-0.5">
-              Scopri e scarica modelli GGUF, Vision e Diffusers in locale.
+              {L('Scopri e scarica modelli GGUF, Vision e Diffusers in locale.', 'Discover and download GGUF, Vision, and Diffusers models locally.')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
@@ -552,23 +554,23 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
               className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full border transition-colors cursor-pointer ${
                 dirBarOpen ? 'ol-nav-active border-[var(--ol-accent)]' : 'bg-white border-[#ECE9E2] text-zinc-700 hover:bg-[#F3F1EA]'
               }`}
-              title="Scegli cartella di destinazione download"
+              title={L('Scegli cartella di destinazione download', 'Choose download destination folder')}
             >
               <FolderOpen className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
-              <span className="hidden sm:inline">Cartella</span>
+              <span className="hidden sm:inline">{L('Cartella', 'Folder')}</span>
             </button>
             <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white border border-[#ECE9E2] text-zinc-700 font-medium">
               <Layers className="h-3.5 w-3.5 text-zinc-500" />
-              <strong>{cachedImagesCount}</strong> Cache
+              <strong>{cachedImagesCount}</strong> {L('Cache', 'Cached')}
             </span>
             <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white border border-[#ECE9E2] text-zinc-700 font-medium">
               <HardDrive className="h-3.5 w-3.5 text-zinc-500" />
-              <strong>{localCount}</strong> Locali
+              <strong>{localCount}</strong> {L('Locali', 'Local')}
             </span>
             <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white border border-[#ECE9E2] text-zinc-800 font-medium">
               <Cpu className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
               <strong>{vramTotalGb} GiB</strong> VRAM
-              <span className="text-zinc-500 hidden sm:inline">({vramFreeGb} liberi)</span>
+              <span className="text-zinc-500 hidden sm:inline">({vramFreeGb} {L('liberi', 'free')})</span>
             </span>
             <span className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white border border-[#ECE9E2] text-zinc-600 font-mono">
               {hwInfo?.name || serverGpuName}
@@ -616,10 +618,10 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 onChange={e => setQuery(e.target.value)}
                 placeholder={
                   subTab === 'local'
-                    ? 'Cerca tra i modelli installati...'
+                    ? L('Cerca tra i modelli installati...', 'Search installed models...')
                     : kind === 'llm'
-                      ? 'Cerca tutti i modelli (Qwen4, DeepSeek, Gemma, Llama...)'
-                      : 'Cerca modelli immagini (Flux, Z-Image, SDXL...)'
+                      ? L('Cerca tutti i modelli (Qwen4, DeepSeek, Gemma, Llama...)', 'Search all models (Qwen4, DeepSeek, Gemma, Llama...)')
+                      : L('Cerca modelli immagini (Flux, Z-Image, SDXL...)', 'Search image models (Flux, Z-Image, SDXL...)')
                 }
                 className="w-full h-10 bg-white border border-[#ECE9E2] rounded-full pl-10 pr-4 text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[var(--ol-accent)]"
               />
@@ -645,7 +647,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                     kind === 'image' ? 'ol-btn-primary' : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
-                  Immagini
+                  {L('Immagini', 'Images')}
                 </button>
               </div>
 
@@ -656,7 +658,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                   setSort(next);
                   void fetchHub(kind, query, next);
                 }}
-                aria-label="Ordina modelli"
+                aria-label={L('Ordina modelli', 'Sort models')}
                 className="h-10 bg-white border border-[#ECE9E2] rounded-full px-3.5 py-0 text-xs font-medium leading-10 text-zinc-800 focus:outline-none cursor-pointer shrink-0"
               >
                 <option value="recommended">Recommended</option>
@@ -674,7 +676,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
           <div className="rounded-2xl bg-white border border-[#ECE9E2] p-3.5 flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-700 shrink-0">
               <FolderOpen className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
-              Cartella download LLM:
+              {L('Cartella download LLM:', 'LLM download folder:')}
             </span>
             {!customDirMode ? (
               <select
@@ -693,10 +695,10 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
               >
                 {downloadTargets.map(t => (
                   <option key={t.path} value={t.path}>
-                    {t.path}{typeof t.free_gb === 'number' ? ` (${t.free_gb} GB liberi)` : ''}
+                    {t.path}{typeof t.free_gb === 'number' ? ` (${t.free_gb} GB ${L('liberi', 'free')})` : ''}
                   </option>
                 ))}
-                <option value="__custom__">✏️ Inserisci altro percorso...</option>
+                <option value="__custom__">✏️ {L('Inserisci altro percorso...', 'Enter another path...')}</option>
               </select>
             ) : (
               <div className="flex-1 min-w-[220px] flex items-center gap-1.5">
@@ -704,7 +706,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                   type="text"
                   value={customDirDraft}
                   onChange={e => setCustomDirDraft(e.target.value)}
-                  placeholder="es. G:\Modelli\LLM"
+                  placeholder={L('es. G:\\Modelli\\LLM', 'e.g. G:\\Models\\LLM')}
                   className="flex-1 bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-2.5 py-1.5 text-xs font-mono text-zinc-900"
                 />
                 <button
@@ -712,7 +714,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                   onClick={() => setCustomDirMode(false)}
                   className="px-2 py-1.5 rounded-xl bg-[#F3F1EA] text-zinc-700 text-xs cursor-pointer"
                 >
-                  Annulla
+                  {L('Annulla', 'Cancel')}
                 </button>
               </div>
             )}
@@ -722,7 +724,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
               onClick={() => void handleSaveDefaultDownloadDir(customDirMode ? customDirDraft : selectedDownloadDir)}
               className="px-3 py-1.5 rounded-xl ol-btn-primary text-[11px] font-semibold cursor-pointer shrink-0 disabled:opacity-50"
             >
-              {savingDir ? 'Salvo...' : 'Imposta predefinita'}
+              {savingDir ? L('Salvo...', 'Saving...') : L('Imposta predefinita', 'Set as default')}
             </button>
             {dirMsg && <span className="text-[11px] text-[var(--ol-accent)] font-medium">{dirMsg}</span>}
           </div>
@@ -740,7 +742,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
               onClick={() => void onUnloadGpuAll()}
               className="px-3 py-1.5 rounded-xl bg-amber-600/15 hover:bg-amber-600/25 border border-amber-500/40 text-amber-900 text-xs font-semibold shrink-0 cursor-pointer"
             >
-              Libera VRAM
+              {L('Libera VRAM', 'Free VRAM')}
             </button>
           </div>
         )}
@@ -767,7 +769,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 </div>
                 {ggufDownload.dest_dir && (
                   <div className="text-[10px] font-mono opacity-80 truncate mt-0.5">
-                    Destinazione: {ggufDownload.dest_dir}
+                    {L('Destinazione', 'Destination')}: {ggufDownload.dest_dir}
                   </div>
                 )}
               </div>
@@ -780,7 +782,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                     className="px-2.5 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1"
                   >
                     <X className="h-3 w-3" />
-                    Blocca ed Elimina
+                    {L('Blocca ed Elimina', 'Stop & Delete')}
                   </button>
                 )}
               </div>
@@ -809,7 +811,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-xs font-semibold text-zinc-800 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Torna all&apos;Hub
+                {L("Torna all'Hub", 'Back to Hub')}
               </button>
               <a
                 href={`https://huggingface.co/${detailRepoId}`}
@@ -817,7 +819,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-xs font-medium text-blue-700"
               >
-                Apri su Hugging Face
+                {L('Apri su Hugging Face', 'Open on Hugging Face')}
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
@@ -825,7 +827,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
             {detailLoading && !detailData ? (
               <div className="p-10 rounded-3xl bg-white border border-[#ECE9E2] flex items-center justify-center gap-2 text-xs text-zinc-600">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Caricamento scheda, README e quantizzazioni da Hugging Face...
+                {L('Caricamento scheda, README e quantizzazioni da Hugging Face...', 'Loading model card, README, and quantizations from Hugging Face...')}
               </div>
             ) : detailError ? (
               <div className="p-4 rounded-2xl bg-red-50 border border-red-500/30 text-xs text-red-800">
@@ -852,19 +854,19 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                         {detailData.params_b ? (
                           <>
                             <span>•</span>
-                            <span className="font-mono">{detailData.params_b}B parametri</span>
+                            <span className="font-mono">{detailData.params_b}B {L('parametri', 'params')}</span>
                           </>
                         ) : null}
                         {detailData.context_length ? (
                           <>
                             <span>•</span>
-                            <span>Contesto {Math.round(detailData.context_length / 1024)}K</span>
+                            <span>{L('Contesto', 'Context')} {Math.round(detailData.context_length / 1024)}K</span>
                           </>
                         ) : null}
                         {detailData.license ? (
                           <>
                             <span>•</span>
-                            <span>Licenza {detailData.license}</span>
+                            <span>{L('Licenza', 'License')} {detailData.license}</span>
                           </>
                         ) : null}
                         <span>•</span>
@@ -873,7 +875,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                       </div>
                       {detailData.base_model && (
                         <div className="text-[11px] text-zinc-500">
-                          Modello base: <span className="font-mono text-zinc-700">{detailData.base_model}</span>
+                          {L('Modello base:', 'Base model:')} <span className="font-mono text-zinc-700">{detailData.base_model}</span>
                         </div>
                       )}
                     </div>
@@ -894,7 +896,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
 
                   {detailData.aux_files.length > 0 && (
                     <div className="text-[11px] text-emerald-800 bg-emerald-50/80 border border-emerald-500/25 rounded-xl px-3 py-2">
-                      File companion rilevati e inclusi automaticamente al download:{' '}
+                      {L('File companion rilevati e inclusi automaticamente al download:', 'Companion files detected and automatically included in the download:')}{' '}
                       <span className="font-mono">
                         {[detailData.mmproj_file, ...detailData.aux_files].filter(Boolean).join(', ')}
                       </span>
@@ -907,13 +909,13 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
                       <Layers className="h-4 w-4 text-emerald-700" />
-                      Quantizzazioni Disponibili ({detailData.variants.length})
+                      {L('Quantizzazioni Disponibili', 'Available Quantizations')} ({detailData.variants.length})
                     </h4>
                     {detailLoading && <Loader2 className="h-4 w-4 animate-spin text-zinc-500" />}
                   </div>
 
                   {detailData.variants.length === 0 ? (
-                    <p className="text-xs text-zinc-500">Nessun file GGUF primario trovato su questo branch.</p>
+                    <p className="text-xs text-zinc-500">{L('Nessun file GGUF primario trovato su questo branch.', 'No primary GGUF file found on this branch.')}</p>
                   ) : (
                     <div className="divide-y divide-[#ECE9E2]">
                       {detailData.variants.map(v => (
@@ -934,7 +936,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                             <div className="text-xs text-zinc-600">{v.note}</div>
                             <div className="text-[11px] font-mono text-zinc-500 truncate">
                               {v.filename}
-                              {v.size_gb ? ` • Disco ${v.size_gb} GB` : ''}
+                              {v.size_gb ? ` • ${L('Disco', 'Disk')} ${v.size_gb} GB` : ''}
                               {v.trunk_gb && v.trunk_gb !== v.size_gb ? ` (GPU ~${v.trunk_gb} GB + PLE RAM)` : ''}
                             </div>
                           </div>
@@ -943,7 +945,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                             {v.is_downloaded ? (
                               <>
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[11px] font-semibold">
-                                  ✓ Scaricato
+                                  ✓ {L('Scaricato', 'Downloaded')}
                                 </span>
                                 <button
                                   type="button"
@@ -956,7 +958,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                   className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1"
                                 >
                                   <Play className="h-3.5 w-3.5" />
-                                  <span>Carica su GPU</span>
+                                  <span>{L('Carica su GPU', 'Load to GPU')}</span>
                                 </button>
                               </>
                             ) : (
@@ -979,7 +981,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                 ) : (
                                   <Download className="h-3.5 w-3.5" />
                                 )}
-                                <span>Scarica{v.size_gb ? ` (${v.size_gb} GB)` : ''}</span>
+                                <span>{L('Scarica', 'Download')}{v.size_gb ? ` (${v.size_gb} GB)` : ''}</span>
                               </button>
                             )}
                           </div>
@@ -993,14 +995,14 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 <div className="rounded-3xl bg-white border border-[#ECE9E2] p-5 shadow-[0_1px_2px_rgba(16,16,16,0.04)] space-y-3">
                   <h4 className="text-sm font-bold text-zinc-900 flex items-center gap-2 border-b border-[#ECE9E2] pb-2">
                     <BookOpen className="h-4 w-4 text-blue-700" />
-                    Descrizione e Scheda del Modello (README)
+                    {L('Descrizione e Scheda del Modello (README)', 'Model Description & Card (README)')}
                   </h4>
                   {detailData.readme ? (
                     <div className="prose prose-sm max-w-none text-zinc-800 prose-headings:text-zinc-900 prose-a:text-blue-700 prose-code:text-zinc-900 prose-pre:bg-[#FBFAF7] prose-pre:border prose-pre:border-[#ECE9E2] prose-table:text-xs overflow-x-auto">
                       <ReactMarkdown remarkPlugins={[remarkGfm]}>{detailData.readme}</ReactMarkdown>
                     </div>
                   ) : (
-                    <p className="text-xs text-zinc-500">Nessun README disponibile su Hugging Face per questo repository.</p>
+                    <p className="text-xs text-zinc-500">{L('Nessun README disponibile su Hugging Face per questo repository.', 'No README available on Hugging Face for this repository.')}</p>
                   )}
                 </div>
               </>
@@ -1014,14 +1016,14 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
                     <Sparkles className="h-4 w-4 text-emerald-700" />
-                    Modelli Pronti &amp; Verificati (1-Clic)
+                    {L('Modelli Pronti & Verificati (1-Clic)', 'Ready & Verified Models (1-Click)')}
                   </h3>
                   <button
                     type="button"
                     onClick={onFetchGgufCatalog}
                     className="text-xs text-zinc-600 hover:text-zinc-900 flex items-center gap-1 cursor-pointer"
                   >
-                    <RefreshCw className="h-3 w-3" /> Aggiorna stato
+                    <RefreshCw className="h-3 w-3" /> {L('Aggiorna stato', 'Refresh status')}
                   </button>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1056,7 +1058,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                           onClick={() => void openRepoDetail(item.repo_id, item.revision || 'main')}
                           className="px-2.5 py-2 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 text-xs font-medium cursor-pointer"
                         >
-                          Dettagli &amp; Quant
+                          {L('Dettagli & Quant', 'Details & Quant')}
                         </button>
                         {item.is_downloaded ? (
                           <button
@@ -1066,7 +1068,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                             className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                           >
                             <Play className="h-3.5 w-3.5" />
-                            Carica
+                            {L('Carica', 'Load')}
                           </button>
                         ) : (
                           <button
@@ -1076,7 +1078,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                             className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                           >
                             {addingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                            Scarica
+                            {L('Scarica', 'Download')}
                           </button>
                         )}
                       </div>
@@ -1134,7 +1136,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-zinc-900 flex items-center gap-2">
-                  <span>{activeQuery ? `Risultati per "${activeQuery}"` : 'Latest Models'}</span>
+                  <span>{activeQuery ? L(`Risultati per "${activeQuery}"`, `Results for "${activeQuery}"`) : 'Latest Models'}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1142,8 +1144,8 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                       void fetchHub(kind, query, sort);
                     }}
                     className="p-1 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer"
-                    title="Aggiorna elenco modelli"
-                    aria-label="Aggiorna elenco modelli"
+                    title={L('Aggiorna elenco modelli', 'Refresh model list')}
+                    aria-label={L('Aggiorna elenco modelli', 'Refresh model list')}
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                   </button>
@@ -1157,14 +1159,14 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                     }}
                     className="text-xs text-[var(--ol-accent)] hover:underline cursor-pointer"
                   >
-                    Mostra tutti
+                    {L('Mostra tutti', 'Show all')}
                   </button>
                 )}
               </div>
 
               {error && (
                 <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-500/40 text-xs text-red-900 dark:text-red-100 flex items-center justify-between gap-3">
-                  <span>Impossibile caricare il catalogo online ({error}). Verifica che il server backend sia attivo e connesso a internet.</span>
+                  <span>{L(`Impossibile caricare il catalogo online (${error}). Verifica che il server backend sia attivo e connesso a internet.`, `Unable to load the online catalog (${error}). Check that the backend server is running and connected to the internet.`)}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1173,14 +1175,14 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-semibold shrink-0 cursor-pointer"
                   >
-                    Riprova
+                    {L('Riprova', 'Retry')}
                   </button>
                 </div>
               )}
 
               {loading && results.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-white border border-[#ECE9E2] text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Ricerca su Hugging Face Hub...
+                  <Loader2 className="h-4 w-4 animate-spin" /> {L('Ricerca su Hugging Face Hub...', 'Searching Hugging Face Hub...')}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -1211,7 +1213,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                               >
                                 <span className="truncate">{m.name}</span>
                                 {m.is_vision && (
-                                  <span className="h-2 w-2 rounded-full bg-sky-500 shrink-0" title="Supporta Visione" />
+                                  <span className="h-2 w-2 rounded-full bg-sky-500 shrink-0" title={L('Supporta Visione', 'Supports Vision')} />
                                 )}
                               </button>
                               {fitBadge(m.fit_tier, m.fit_label)}
@@ -1236,7 +1238,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                           <>
                             <div className="flex items-center justify-between gap-2 pt-1">
                               <div className="text-[11px] font-mono text-zinc-600 truncate">
-                                {currentChosen || 'Nessun GGUF'}
+                                {currentChosen || L('Nessun GGUF', 'No GGUF')}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <button
@@ -1244,7 +1246,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                   onClick={() => void openRepoDetail(m.id, repoRevDraft[m.id] || 'main')}
                                   className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-[11px] font-medium cursor-pointer"
                                 >
-                                  Dettagli
+                                  {L('Dettagli', 'Details')}
                                 </button>
                                 <button
                                   type="button"
@@ -1265,7 +1267,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                 </button>
                                 {m.is_downloaded && !selectedFileMap[m.id] ? (
                                   <span className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[11px] font-semibold">
-                                    ✓ Installato
+                                    ✓ {L('Installato', 'Installed')}
                                   </span>
                                 ) : (
                                   <button
@@ -1275,7 +1277,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                     className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 flex items-center gap-1"
                                   >
                                     {addingId === m.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                                    <span>Scarica</span>
+                                    <span>{L('Scarica', 'Download')}</span>
                                   </button>
                                 )}
                               </div>
@@ -1289,7 +1291,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                     type="text"
                                     value={repoRevDraft[m.id] ?? 'main'}
                                     onChange={e => setRepoRevDraft(prev => ({ ...prev, [m.id]: e.target.value }))}
-                                    placeholder="main (o v6)"
+                                    placeholder={L('main (o v6)', 'main (or v6)')}
                                     className="w-28 bg-white border border-[#ECE9E2] rounded-lg px-2 py-1 text-[11px] font-mono text-zinc-800"
                                   />
                                   <button
@@ -1297,11 +1299,11 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                                     onClick={() => void inspectRepoVariants(m.id, repoRevDraft[m.id] ?? 'main')}
                                     className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-[11px] font-medium cursor-pointer"
                                   >
-                                    {inspected?.loading ? 'Carico...' : 'Leggi file'}
+                                    {inspected?.loading ? L('Carico...', 'Loading...') : L('Leggi file', 'List files')}
                                   </button>
                                   {(inspected?.mmproj_file || m.mmproj_file) && (
                                     <span className="ml-auto text-[10px] text-emerald-700 font-medium">
-                                      + mmproj Vision automatico
+                                      {L('+ mmproj Vision automatico', '+ automatic mmproj Vision')}
                                     </span>
                                   )}
                                 </div>
@@ -1330,7 +1332,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                               className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50 flex items-center gap-1"
                             >
                               <ImageIcon className="h-3.5 w-3.5" />
-                              <span>{m.is_downloaded ? 'Apri in Media Studio' : 'Aggiungi a Media Studio'}</span>
+                              <span>{m.is_downloaded ? L('Apri in Media Studio', 'Open in Media Studio') : L('Aggiungi a Media Studio', 'Add to Media Studio')}</span>
                             </button>
                           </div>
                         )}
@@ -1347,19 +1349,19 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
                 <Zap className="h-4 w-4 text-blue-700" />
-                Modelli LLM GGUF su disco ({filteredLocalModels.length})
+                {L('Modelli LLM GGUF su disco', 'Local GGUF LLM models')} ({filteredLocalModels.length})
               </h3>
               <button
                 type="button"
                 onClick={onFetchModels}
                 className="text-xs text-zinc-600 hover:text-zinc-900 flex items-center gap-1 cursor-pointer"
               >
-                <RefreshCw className="h-3 w-3" /> Riscansiona
+                <RefreshCw className="h-3 w-3" /> {L('Riscansiona', 'Rescan')}
               </button>
             </div>
             {filteredLocalModels.length === 0 ? (
               <div className="p-6 rounded-2xl bg-white border border-[#ECE9E2] text-center text-xs text-zinc-500">
-                Nessun modello GGUF trovato con questo filtro. Passa a &quot;Scopri Online&quot; per scaricarne uno.
+                {L('Nessun modello GGUF trovato con questo filtro. Passa a "Scopri Online" per scaricarne uno.', 'No GGUF models found matching this filter. Switch to "Discover" to download one.')}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1375,7 +1377,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                         <span className="text-sm font-bold text-zinc-900 truncate">{m.name}</span>
                         {m.active && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-semibold">
-                            Attivo su GPU
+                            {L('Attivo su GPU', 'Active on GPU')}
                           </span>
                         )}
                       </div>
@@ -1390,7 +1392,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                         onClick={onUnloadGpuAll}
                         className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shrink-0 cursor-pointer"
                       >
-                        Scarica GPU
+                        {L('Scarica GPU', 'Unload GPU')}
                       </button>
                     ) : (
                       <button
@@ -1400,7 +1402,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                         className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shrink-0 cursor-pointer disabled:opacity-50 flex items-center gap-1"
                       >
                         <Play className="h-3.5 w-3.5" />
-                        Carica
+                        {L('Carica', 'Load')}
                       </button>
                     )}
                   </div>
@@ -1411,7 +1413,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
             <div className="space-y-2.5 pt-2">
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-1.5">
                 <ImageIcon className="h-4 w-4 text-purple-700" />
-                Modelli Immagini Diffusers ({imageModels.length})
+                {L('Modelli Immagini Diffusers', 'Diffusers Image Models')} ({imageModels.length})
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {imageModels.map(im => (
@@ -1421,7 +1423,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                         <span className="text-sm font-semibold text-zinc-900 truncate">{im.name}</span>
                         {im.is_cached && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[10px] font-semibold">
-                            In cache
+                            {L('In cache', 'Cached')}
                           </span>
                         )}
                       </div>
@@ -1434,7 +1436,7 @@ export const ModelHubView: React.FC<ModelHubViewProps> = ({
                       onClick={() => onOpenImageModelInStudio(im.id, im.default_steps <= 6)}
                       className="px-3 py-1.5 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-xs font-semibold shrink-0 cursor-pointer"
                     >
-                      Apri Media
+                      {L('Apri Media', 'Open Studio')}
                     </button>
                   </div>
                 ))}

@@ -26,13 +26,19 @@ import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { ModelPickerSheet } from './components/ModelPickerSheet';
 import { SearchPaletteModal } from './components/SearchPaletteModal';
-import { FirstRunGuideModal, hasCompletedOnboarding } from './components/FirstRunGuideModal';
+import { FirstRunGuideModal, hasCompletedOnboarding, markOnboardingDone } from './components/FirstRunGuideModal';
+import { SmartSetupWizard, hasCompletedSmartSetup, markSmartSetupDone } from './components/SmartSetupWizard';
+import { WhatsNewModal } from './components/WhatsNewModal';
+import { AccountAuthModal, type LocalAccountUser } from './components/AccountAuthModal';
+import { SESSION_CHANGED_EVENT } from './lib/token';
+import { APP_VERSION, WHATS_NEW_DATA, hasSeenVersion, markVersionSeen } from './lib/version';
 import { ChatView } from './views/ChatView';
 import { AppsView } from './views/AppsView';
 import { ModelHubView } from './views/ModelHubView';
 import { MediaStudioView } from './views/MediaStudioView';
 import { ProjectsView } from './views/ProjectsView';
 import { AgentsView } from './views/AgentsView';
+import { TeamView } from './views/TeamView';
 import { SettingsView } from './views/SettingsView';
 import { PantryView } from './views/PantryView';
 import { HealthView } from './views/HealthView';
@@ -60,7 +66,13 @@ export default function App() {
   const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
   const [autoOpenExpense, setAutoOpenExpense] = useState(false);
   const [autoOpenWebApp, setAutoOpenWebApp] = useState<any>(null);
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => !hasCompletedOnboarding());
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+  const [showSmartSetup, setShowSmartSetup] = useState<boolean>(
+    () => !hasCompletedSmartSetup() && !hasCompletedOnboarding(),
+  );
+  const [showWhatsNew, setShowWhatsNew] = useState<boolean>(
+    () => (hasCompletedSmartSetup() || hasCompletedOnboarding()) && !hasSeenVersion(APP_VERSION),
+  );
   const [settingsInitialCategory, setSettingsInitialCategory] = useState<string>('tutto');
   const [agentUnreadCount, setAgentUnreadCount] = useState<number>(0);
   const notifiedAgentRunsRef = useRef<Set<string> | null>(null);
@@ -124,6 +136,38 @@ export default function App() {
     clearChatOverrides,
     promoteDraftChatOverrides,
   } = settingsState;
+
+  const [currentAccount, setCurrentAccount] = useState<LocalAccountUser | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [accountLoginMandatory, setAccountLoginMandatory] = useState(false);
+
+  const checkLocalAuth = async () => {
+    try {
+      const meRes = await fetch(getApi('/api/auth/me'));
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        if (meData?.user) {
+          setCurrentAccount(meData.user);
+          setAccountLoginMandatory(false);
+          return;
+        }
+      }
+      const stRes = await fetch(getApi('/api/auth/status'));
+      if (stRes.ok) {
+        const stData = await stRes.json();
+        if (stData?.requires_login) {
+          setCurrentAccount(null);
+          setAccountLoginMandatory(true);
+          setAccountModalOpen(true);
+        } else if (Array.isArray(stData?.users) && stData.users.length > 0) {
+          setCurrentAccount(stData.users[0]);
+          setAccountLoginMandatory(false);
+        }
+      }
+    } catch {
+      /* offline or Core build without teams_manager */
+    }
+  };
 
   const diffusionScanRef = useRef<(list: any[]) => void>(() => {});
   const modelState = useModels({
@@ -498,6 +542,7 @@ export default function App() {
     fetchGallery();
     scanSystemModels();
     autoDetectServer();
+    void checkLocalAuth();
     const interval = setInterval(fetchStatus, 8000);
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -510,9 +555,15 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', onShortcut);
+    const onSessionChanged = () => {
+      void checkLocalAuth();
+      void fetchConversations();
+    };
+    window.addEventListener(SESSION_CHANGED_EVENT, onSessionChanged);
     return () => {
       clearInterval(interval);
       window.removeEventListener('keydown', onShortcut);
+      window.removeEventListener(SESSION_CHANGED_EVENT, onSessionChanged);
     };
   }, []);
 
@@ -1014,6 +1065,11 @@ export default function App() {
         }}
         agentUnreadCount={agentUnreadCount}
         unreadConvIds={unreadConvIds}
+        currentAccount={currentAccount}
+        onOpenAccountModal={() => {
+          setAccountLoginMandatory(false);
+          setAccountModalOpen(true);
+        }}
       />
 
       <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-[#FBFAF7] relative pb-14 md:pb-0">
@@ -1340,6 +1396,8 @@ export default function App() {
           )
         )}
 
+        {activeTab === 'team' && <TeamView getApi={getApi} />}
+
         {activeTab === 'agents' && (
           status?.pro && !status.pro.modules?.agents ? (
             <ProFeatureGate feature="agents" onBackToChat={() => navigateToTab('chat')} />
@@ -1484,6 +1542,8 @@ export default function App() {
             onLoadModelToGpu={handleLoadModelToGpu}
             onOpenModelHub={() => setActiveTab('hub')}
             onOpenOnboarding={() => setShowOnboarding(true)}
+            onOpenSmartSetup={() => setShowSmartSetup(true)}
+            onOpenWhatsNew={() => setShowWhatsNew(true)}
             imageModels={imageModels}
             selectedImageModel={selectedImageModel}
             setSelectedImageModel={setSelectedImageModel}
@@ -1630,6 +1690,53 @@ export default function App() {
         onOpenSettings={() => {
           setSettingsInitialCategory('connessione');
           navigateToTab('settings');
+        }}
+      />
+
+      <SmartSetupWizard
+        open={showSmartSetup}
+        onClose={() => {
+          markSmartSetupDone();
+          markOnboardingDone();
+          markVersionSeen(APP_VERSION);
+          setShowSmartSetup(false);
+        }}
+        getApi={getApi}
+        onDone={() => {
+          markSmartSetupDone();
+          markOnboardingDone();
+          markVersionSeen(APP_VERSION);
+        }}
+      />
+
+      <WhatsNewModal
+        open={showWhatsNew}
+        onClose={() => {
+          markVersionSeen(APP_VERSION);
+          setShowWhatsNew(false);
+        }}
+        data={WHATS_NEW_DATA}
+      />
+
+      <AccountAuthModal
+        open={accountModalOpen}
+        mandatory={accountLoginMandatory}
+        getApi={getApi}
+        currentUser={currentAccount}
+        onAuthenticated={user => {
+          setCurrentAccount(user);
+          setAccountLoginMandatory(false);
+          handleNewChatDefault();
+          void fetchConversations();
+        }}
+        onLoggedOut={() => {
+          setCurrentAccount(null);
+          setAccountLoginMandatory(true);
+          setAccountModalOpen(true);
+          handleNewChatDefault();
+        }}
+        onClose={() => {
+          if (!accountLoginMandatory) setAccountModalOpen(false);
         }}
       />
 

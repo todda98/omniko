@@ -1,4 +1,4 @@
-import { AppWindow, Bot, Box, Boxes, FolderGit2, LayoutGrid, Lock, MessageSquare, Settings, Wand2 } from 'lucide-react';
+import { AppWindow, Bot, Box, Boxes, FolderGit2, LayoutGrid, Lock, MessageSquare, Settings, Users, Wand2 } from 'lucide-react';
 import type { AppTab } from '../types';
 import { useI18n } from '../lib/i18n';
 import { BOTTOM_NAV_ENTRIES, isBottomNavActive, type NavIconKey } from '../lib/navigation';
@@ -11,6 +11,7 @@ const ICON_BY_KEY: Record<NavIconKey, typeof MessageSquare> = {
   cad: Box,
   projects: FolderGit2,
   agents: Bot,
+  team: Users,
   pantry: Boxes,
   dashboard: Boxes,
   programs: AppWindow,
@@ -75,7 +76,7 @@ export function BottomNav({
                 {isProLocked && (
                   <span
                     className="absolute -top-0.5 right-0.5 inline-flex items-center justify-center rounded-full bg-amber-100 border border-amber-300 text-amber-800 p-[2px]"
-                    aria-label="OmniLocal Pro"
+                    aria-label="Omniko Pro"
                   >
                     <Lock className="h-2 w-2" />
                   </span>

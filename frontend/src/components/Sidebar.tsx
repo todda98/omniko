@@ -21,6 +21,7 @@ import {
   Search,
   Settings,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import type { AppTab, Conversation, GlobalSettings, ModelItem, ServerStatus } from '../types';
@@ -75,6 +76,8 @@ interface SidebarProps {
   unreadConvIds?: Set<string>;
   onAddProject?: () => void;
   onNewChatInProject?: (projectId: string, projectName: string) => void;
+  currentAccount?: { id: string; display_name: string; avatar_color: string; has_pin: boolean } | null;
+  onOpenAccountModal?: () => void;
 }
 
 const AGENT_ICON_COLOR: Record<string, string> = {
@@ -130,6 +133,8 @@ export function Sidebar({
   unreadConvIds,
   onAddProject,
   onNewChatInProject,
+  currentAccount,
+  onOpenAccountModal,
 }: SidebarProps) {
   const { t, lang, setLang, L } = useI18n();
   // In modalità Open-Source Core (senza `omnilocal_pro/`), nascondi le sezioni Pro.
@@ -209,7 +214,7 @@ export function Sidebar({
             <div className="flex items-center gap-2.5">
               <OmniLogo size={32} className="shrink-0" />
               <div>
-                <h1 className="font-semibold text-sm tracking-tight text-zinc-900">OmniLocal</h1>
+                <h1 className="font-semibold text-sm tracking-tight text-zinc-900">Omniko</h1>
                 <p className="text-[11px] text-zinc-500">
                   {status?.context_size ? `${Math.round(status.context_size / 1024)}K ctx` : `${Math.round((settings.context_window || 51200) / 1024)}K ctx`} • {t('tagLocal')}
                 </p>
@@ -395,6 +400,17 @@ export function Sidebar({
               </div>
             )}
           </div>
+
+          {/* Team locali & profili */}
+          <button
+            type="button"
+            className={`w-full ${navItemCls(activeTab === 'team')}`}
+            onClick={() => { setActiveTab('team'); setSidebarOpen(false); }}
+            aria-current={activeTab === 'team' ? 'page' : undefined}
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('navTeam')}</span>
+          </button>
 
           {/* App: voce principale + sottomenu (Dashboard, Spese, Dispensa, Programmi) */}
           <div>
@@ -653,25 +669,38 @@ export function Sidebar({
           </button>
         </div>
 
-        {/* FOOTER UTENTE — stile Unsloth: avatar + nome/stato, lingua */}
-        <div className="safe-bottom-padding px-3 py-2.5 border-t border-[#ECE9E2] flex items-center gap-2.5">
-          <div className="relative shrink-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-white text-xs font-semibold">
-              O
+        {/* FOOTER UTENTE — account locale cliccabile (cambia/crea/blocca) + lingua */}
+        <div className="safe-bottom-padding px-3 py-2.5 border-t border-[#ECE9E2] flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onOpenAccountModal?.();
+              setSidebarOpen(false);
+            }}
+            className="flex items-center gap-2.5 min-w-0 flex-1 rounded-xl p-1 -m-1 hover:bg-[#ECE9E2]/60 transition-colors cursor-pointer text-left"
+            title={L('Gestisci o cambia account locale', 'Manage or switch local account')}
+          >
+            <div className="relative shrink-0">
+              <div
+                className="flex h-8 w-8 items-center justify-center rounded-full text-white text-xs font-bold"
+                style={{ backgroundColor: currentAccount?.avatar_color || '#18181b' }}
+              >
+                {(currentAccount?.display_name || 'O').slice(0, 1).toUpperCase()}
+              </div>
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white ${serverOnline ? 'bg-emerald-500' : 'bg-zinc-300'}`}
+              />
             </div>
-            <span
-              aria-hidden="true"
-              className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white ${serverOnline ? 'bg-emerald-500' : 'bg-zinc-300'}`}
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium text-zinc-900 truncate">
-              {deviceTarget === 'device' ? clientDevice.short : serverGpuName}
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-semibold text-zinc-900 truncate">
+                {currentAccount?.display_name || (deviceTarget === 'device' ? clientDevice.short : serverGpuName)}
+              </div>
+              <div className="text-[11px] tabular-nums text-zinc-500 truncate">
+                {L('Account locale', 'Local account')} · {serverOnline ? t('online') : 'Offline'} · v{__APP_VERSION__}
+              </div>
             </div>
-            <div className="text-[11px] tabular-nums text-zinc-500 truncate">
-              OmniLocal · {serverOnline ? t('online') : 'Offline'} · v{__APP_VERSION__}
-            </div>
-          </div>
+          </button>
           <button
             type="button"
             onClick={() => setLang(lang === 'it' ? 'en' : 'it')}

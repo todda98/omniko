@@ -1,21 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  ATMOSPHERIC_PRESETS,
   DEFAULT_HOME_APPEARANCE,
   isValidThemeAccent,
   normalizeHomeAppearance,
   THEME_ACCENTS,
 } from '../src/lib/theme.ts';
 
-test('THEME_ACCENTS include Foresta come predefinito e 5 palette valide', () => {
-  assert.equal(THEME_ACCENTS.length, 5);
+test('THEME_ACCENTS include Foresta come predefinito, Cosmos e Linear Aurora', () => {
+  assert.equal(THEME_ACCENTS.length, 7);
   assert.equal(THEME_ACCENTS[0].id, 'forest');
   assert.equal(isValidThemeAccent('forest'), true);
   assert.equal(isValidThemeAccent('ocean'), true);
+  assert.equal(isValidThemeAccent('cosmos'), true);
+  assert.equal(isValidThemeAccent('aurora'), true);
   assert.equal(isValidThemeAccent('amber'), true);
   assert.equal(isValidThemeAccent('graphite'), true);
   assert.equal(isValidThemeAccent('lavender'), true);
   assert.equal(isValidThemeAccent('neon_invalid'), false);
+  assert.equal(ATMOSPHERIC_PRESETS.length, 5);
 });
 
 test('normalizeHomeAppearance gestisce preset validi, foto data:image sicure e fallback su input corrotti', () => {

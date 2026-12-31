@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'ai.omnilocal.phone',
-  appName: 'OmniLocal AI',
+  appName: 'Omniko',
   webDir: 'dist',
   server: {
     androidScheme: 'http',

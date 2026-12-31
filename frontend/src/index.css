@@ -187,6 +187,166 @@
   --ol-focus: #c4b5fd;
 }
 
+/* === Tema Atmosferico: Cosmos (blu notte, stelle/orbita, glow ciano/indaco, card traslucide) === */
+[data-accent="cosmos"] {
+  --ol-bg: #eef4ff;
+  --ol-surface: #e2ecfc;
+  --ol-surface-2: #d3e1f8;
+  --ol-surface-3: rgba(255, 255, 255, 0.86);
+  --ol-border: #c1d4f2;
+  --ol-border-soft: #a8c2ec;
+  --ol-text: #0f1b33;
+  --ol-text-muted: #334a73;
+  --ol-text-faint: #4c648f;
+  --ol-mint: rgba(56, 189, 248, 0.18);
+  --ol-accent: #0284c7;
+  --ol-primary: #4f46e5;
+  --ol-primary-hover: #4338ca;
+  --ol-primary-fg: #ffffff;
+  --ol-focus: #0284c7;
+}
+.dark[data-accent="cosmos"] {
+  color-scheme: dark;
+  --ol-bg: #070c1a;
+  --ol-surface: rgba(13, 22, 44, 0.78);
+  --ol-surface-2: rgba(19, 31, 61, 0.72);
+  --ol-surface-3: rgba(16, 27, 54, 0.68);
+  --ol-border: rgba(103, 232, 249, 0.16);
+  --ol-border-soft: rgba(129, 140, 248, 0.28);
+  --ol-text: #f0f7ff;
+  --ol-text-muted: #b6c9e8;
+  --ol-text-faint: #8fa9d1;
+  --ol-mint: rgba(56, 189, 248, 0.16);
+  --ol-accent: #67e8f9;
+  --ol-primary: #4f46e5;
+  --ol-primary-hover: #6366f1;
+  --ol-primary-fg: #ffffff;
+  --ol-focus: #38bdf8;
+}
+
+.dark[data-accent="cosmos"] body,
+.dark[data-accent="cosmos"] main,
+.dark[data-accent="cosmos"] .ol-settings-root {
+  background-color: #070c1a !important;
+  background-image:
+    radial-gradient(ellipse 68% 48% at 18% 8%, rgba(56, 189, 248, 0.13), transparent 65%),
+    radial-gradient(ellipse 58% 44% at 86% 18%, rgba(99, 102, 241, 0.16), transparent 62%),
+    radial-gradient(ellipse 64% 40% at 52% 96%, rgba(14, 165, 233, 0.08), transparent 68%);
+  background-attachment: fixed;
+}
+
+.dark[data-accent="cosmos"] aside {
+  background-color: rgba(8, 14, 30, 0.82) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(103, 232, 249, 0.14) !important;
+}
+
+.dark[data-accent="cosmos"] header {
+  background-color: rgba(8, 14, 30, 0.72) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(103, 232, 249, 0.14) !important;
+}
+
+.dark[data-accent="cosmos"] .bg-white,
+.dark[data-accent="cosmos"] [class~="bg-[#FFFFFF]"],
+.dark[data-accent="cosmos"] [class~="bg-[#FBFAF7]"] {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.dark[data-accent="cosmos"] .bg-white {
+  background-color: rgba(16, 27, 54, 0.64) !important;
+  box-shadow: 0 8px 32px rgba(3, 8, 22, 0.42), inset 0 1px 0 rgba(125, 211, 252, 0.12);
+}
+
+.dark[data-accent="cosmos"] .ol-btn-primary,
+.dark[data-accent="cosmos"] .bg-zinc-900 {
+  background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+}
+
+.dark[data-accent="cosmos"] .ol-nav-active {
+  box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.35), 0 0 14px rgba(56, 189, 248, 0.14);
+}
+
+/* === Tema Atmosferico: Linear Aurora (nero ossidiana #0A0A0C, bordi sottilissimi, linea aurora indaco) === */
+[data-accent="aurora"] {
+  --ol-bg: #f8f8fb;
+  --ol-surface: #efeff5;
+  --ol-surface-2: #e6e6f0;
+  --ol-surface-3: #ffffff;
+  --ol-border: rgba(24, 24, 27, 0.1);
+  --ol-border-soft: rgba(24, 24, 27, 0.16);
+  --ol-text: #111116;
+  --ol-text-muted: #4b4b59;
+  --ol-text-faint: #676778;
+  --ol-mint: rgba(99, 102, 241, 0.12);
+  --ol-accent: #4f46e5;
+  --ol-primary: #4f46e5;
+  --ol-primary-hover: #4338ca;
+  --ol-primary-fg: #ffffff;
+  --ol-focus: #6366f1;
+}
+.dark[data-accent="aurora"] {
+  color-scheme: dark;
+  --ol-bg: #0A0A0C;
+  --ol-surface: #111115;
+  --ol-surface-2: #16161c;
+  --ol-surface-3: #121217;
+  --ol-border: rgba(255, 255, 255, 0.08);
+  --ol-border-soft: rgba(255, 255, 255, 0.14);
+  --ol-text: #f4f4f6;
+  --ol-text-muted: #a1a1aa;
+  --ol-text-faint: #7c7c88;
+  --ol-mint: rgba(99, 102, 241, 0.15);
+  --ol-accent: #818cf8;
+  --ol-primary: #6366f1;
+  --ol-primary-hover: #818cf8;
+  --ol-primary-fg: #ffffff;
+  --ol-focus: #818cf8;
+}
+
+.dark[data-accent="aurora"] main,
+.dark[data-accent="aurora"] .ol-settings-root {
+  background-color: #0A0A0C !important;
+  background-image:
+    radial-gradient(ellipse 75% 28% at 50% 0%, rgba(99, 102, 241, 0.11), transparent 70%);
+}
+
+.dark[data-accent="aurora"] main::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent 5%, rgba(99, 102, 241, 0.45) 28%, rgba(129, 140, 248, 0.95) 50%, rgba(99, 102, 241, 0.45) 72%, transparent 95%);
+  box-shadow: 0 0 18px rgba(99, 102, 241, 0.55);
+  pointer-events: none;
+  z-index: 40;
+}
+
+.dark[data-accent="aurora"] aside {
+  background-color: #0d0d10 !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+.dark[data-accent="aurora"] header {
+  background-color: rgba(10, 10, 12, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.07) !important;
+}
+
+.dark[data-accent="aurora"] .bg-white {
+  background-color: #111115 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+.dark[data-accent="aurora"] .ol-nav-active {
+  box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.34);
+}
+
 html, body, #root {
   height: 100%;
   height: 100dvh;
@@ -223,6 +383,69 @@ html, body, #root {
   -webkit-mask-image: linear-gradient(to top, transparent, #000 24%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to top, transparent, #000 24%), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
+}
+
+/* === Atmosfera raffinata per Light/Dark Forest, Light/Dark Ocean, Cosmos Light & Aurora Light === */
+:root main,
+[data-accent="forest"] main,
+[data-accent="forest"] .ol-settings-root {
+  background-color: #fbfbf8;
+  background-image: radial-gradient(ellipse 70% 40% at 50% 0%, rgba(220, 236, 227, 0.35), transparent 70%);
+}
+.dark[data-accent="forest"] main,
+.dark[data-accent="forest"] .ol-settings-root {
+  background-color: #111d1c;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 50% 0%, rgba(25, 120, 101, 0.14), transparent 72%),
+    radial-gradient(ellipse 50% 35% at 85% 95%, rgba(135, 223, 196, 0.05), transparent 70%);
+}
+[data-accent="ocean"] main,
+[data-accent="ocean"] .ol-settings-root {
+  background-color: #f8fafc;
+  background-image: radial-gradient(ellipse 72% 40% at 50% 0%, rgba(219, 234, 254, 0.55), transparent 70%);
+}
+.dark[data-accent="ocean"] main,
+.dark[data-accent="ocean"] .ol-settings-root {
+  background-color: #0d1624;
+  background-image:
+    radial-gradient(ellipse 72% 44% at 50% 0%, rgba(37, 99, 235, 0.14), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 20% 90%, rgba(127, 181, 255, 0.06), transparent 70%);
+}
+[data-accent="cosmos"] main,
+[data-accent="cosmos"] .ol-settings-root {
+  background-color: #eef4ff;
+  background-image:
+    radial-gradient(ellipse 68% 44% at 28% 0%, rgba(56, 189, 248, 0.14), transparent 68%),
+    radial-gradient(ellipse 62% 40% at 78% 12%, rgba(99, 102, 241, 0.11), transparent 65%);
+}
+[data-accent="aurora"] main,
+[data-accent="aurora"] .ol-settings-root {
+  background-color: #f8f8fb;
+  background-image:
+    radial-gradient(ellipse 76% 32% at 50% 0%, rgba(99, 102, 241, 0.09), transparent 72%);
+}
+[data-accent="aurora"] main::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent 8%, rgba(99, 102, 241, 0.3) 30%, rgba(79, 70, 229, 0.65) 50%, rgba(99, 102, 241, 0.3) 70%, transparent 92%);
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* Dissolvenza 4-lati ultra-morbida per gli artwork editoriali (zero bordi rettangolari visibili) */
+.ol-hero-art-mask {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 20%, #000 74%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 20%, #000 74%, transparent 100%),
+    linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
   mask-composite: intersect;
 }
 

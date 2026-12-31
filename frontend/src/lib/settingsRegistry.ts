@@ -72,14 +72,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
     synonyms: 'plugin plugins skill skills skill.md agents.md regole rules hooks pre_tool post_tool estensioni starter',
   },
   {
-    id: 'sec-mesh',
-    group: 'connessione',
-    label: 'GPU Mesh community',
-    synonyms: 'mesh peer p2p rete condivisa community nodo server',
+    id: 'sec-info',
+    group: 'avanzate',
+    label: 'Info, Licenza Pro, Changelog e Smart Setup',
+    synonyms: 'info aggiornamenti licenza pro ed25519 chiave beta changelog novita wizard setup guida versione',
   },
   {
     id: 'sec-apk',
-    group: 'connessione',
+    group: 'avanzate',
     label: 'Download e aggiornamento APK Android',
     synonyms: 'apk android app aggiornamento installa versione telefono mobile',
   },
@@ -117,8 +117,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   {
     id: 'sec-media',
     group: 'modelli',
-    label: 'Motore Media Studio (diffusione immagini)',
-    synonyms: 'diffusione flux qwen image lora steps guidance media studio pytorch cuda',
+    label: 'Immagini & Video locale (PyTorch CUDA + Diffusers)',
+    synonyms: 'immagini video diffusione flux qwen image lora steps guidance media studio pytorch cuda motore media',
   },
   {
     id: 'sec-discovery',

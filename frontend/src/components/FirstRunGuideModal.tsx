@@ -48,7 +48,7 @@ export function FirstRunGuideModal({ open, onClose, onOpenSettings }: FirstRunGu
     {
       icon: ShieldCheck,
       color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
-      title: L('Benvenuto in OmniLocal', 'Welcome to OmniLocal'),
+      title: L('Benvenuto in Omniko', 'Welcome to Omniko'),
       subtitle: L('100% locale, privato e senza telemetria', '100% local-first, private, zero telemetry'),
       body: L(
         'Tutte le chat, le memorie, i file e le chiavi API restano sul tuo dispositivo. Nessun dato personale viene inviato a server esterni senza la tua scelta esplicita.',
@@ -107,7 +107,7 @@ export function FirstRunGuideModal({ open, onClose, onOpenSettings }: FirstRunGu
       title: L('Studio, CAD & App Android', 'Studio, CAD & Android App'),
       subtitle: L('Foto, video, 3D, PCB e offline sul telefono', 'Images, video, 3D, PCB & offline phone mode'),
       body: L(
-        'Espandi OmniLocal oltre la chat di testo su PC e smartphone.',
+        'Espandi Omniko oltre la chat di testo su PC e smartphone.',
         'Go beyond text chat across desktop engineering tools and mobile.',
       ),
       bullets: L(

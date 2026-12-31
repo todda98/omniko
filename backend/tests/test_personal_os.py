@@ -168,9 +168,10 @@ def test_programs_builtin_cli_approval_allowlist_and_timeout(client, auth):
     assert r.status_code == 200
     data = r.json()
     names = {p["name"] for p in data["programs"]}
-    assert {"Spese — Expense Tracker", "Dispensa"} <= names
-    assert "Finanze" not in names  # unificata nell'app Spese
-    fin = next(p for p in data["programs"] if p["name"] == "Spese — Expense Tracker")
+    assert "Pantry" in names
+    assert "Finanze" not in names
+    assert "Spese — Expense Tracker" not in names
+    fin = next(p for p in data["programs"] if p["name"] == "Pantry")
     assert fin["builtin"] is True
 
     # Non si possono modificare i builtin
@@ -226,8 +227,8 @@ def test_programs_builtin_cli_approval_allowlist_and_timeout(client, auth):
 
     # Programma interno: non esegue comandi
     r = client.post(f"/api/programs/{fin['id']}/run?owner_id={owner}", headers=auth, json={"approved": True})
-    assert r.json()["kind"] == "webapp"
-    assert r.json()["target_url"] == "/apps/expense-tracker/"
+    assert r.json()["kind"] == "internal"
+    assert r.json()["target_tab"] == "pantry"
 
     # Eliminazione
     r = client.delete(f"/api/programs/{prog['id']}?owner_id={owner}", headers=auth)

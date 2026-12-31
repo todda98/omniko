@@ -13,7 +13,7 @@ def _schema(client):
 def test_openapi_schema_valido_e_versione_allineata(client):
     schema = _schema(client)
     assert schema["openapi"].startswith("3.")
-    assert schema["info"]["title"] == "OmniLocal AI Server"
+    assert schema["info"]["title"] == "Omniko Server"
     assert schema["info"]["version"] == PRODUCT_VERSION
     assert "docs/API.md" in schema["info"]["description"]
     tag_names = {t["name"] for t in schema["tags"]}

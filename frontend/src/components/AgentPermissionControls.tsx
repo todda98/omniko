@@ -102,7 +102,7 @@ export function AgentPermissionControls({
           <div className="text-[10px] text-zinc-600">
             {phoneFullAccess
               ? '✅ Permessi completi telefono attivi (file, audio, rete)'
-              : 'Concedi ad OmniLocal i permessi Android su questo telefono'}
+              : 'Concedi a Omniko i permessi Android su questo telefono'}
           </div>
           <button
             type="button"

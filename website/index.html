@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://licenses.omniko.space; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'self';">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#070c1a">
+  <meta name="color-scheme" content="dark">
+  <title>Omniko, Your Personal Assistant</title>
+  <meta name="description" content="Omniko is your 100% local personal assistant for Windows, Linux, and Android. Unify llama.cpp, Strata, Ollama, LM Studio, or vLLM with voice, vision, built-in apps, and zero telemetry.">
+  <meta name="keywords" content="Omniko, personal assistant, local LLM workspace, private assistant, llama.cpp, Ollama, LM Studio, Strata, Android offline assistant, zero telemetry">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://omniko.space/">
+  <meta property="og:title" content="Omniko, Your Personal Assistant">
+  <meta property="og:description" content="Not a cloud model, the private local workspace that brings all your models, voice, apps, and memory together on your machine.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://omniko.space/">
+  <meta property="og:site_name" content="Omniko">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="it_IT">
+  <meta property="og:image" content="https://omniko.space/assets/cosmos-home.webp">
+  <meta property="og:image:width" content="2160">
+  <meta property="og:image:height" content="1350">
+  <meta property="og:image:alt" content="Omniko personal local workspace in Cosmos theme">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Omniko, Your Personal Assistant">
+  <meta name="twitter:description" content="Not a cloud model, the private local workspace that brings all your models, voice, apps, and memory together on your PC and Android.">
+  <meta name="twitter:image" content="https://omniko.space/assets/cosmos-home.webp">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Omniko",
+    "alternateName": "Omniko Personal Assistant",
+    "url": "https://omniko.space/",
+    "image": "https://omniko.space/assets/cosmos-home.webp",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Windows, Linux, Android",
+    "softwareVersion": "3.0",
+    "description": "A 100% local personal assistant workspace that unifies local models (llama.cpp, Strata, Ollama, LM Studio, vLLM) with live voice, vision, built-in apps, and domain-isolated agents with zero telemetry.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Matteo Todaro",
+      "url": "https://github.com/todda98"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is Omniko?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Omniko is a 100% local personal assistant workspace for Windows, Linux, and Android. Instead of locking you to a single cloud model, it unifies your local models (llama.cpp, Strata, Ollama, LM Studio, vLLM) with live voice, vision, built-in apps, and domain-isolated agents."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Omniko send my chats or health data to the cloud?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Chats, memories, documents, and health metrics stay in local SQLite on your machine. Sensitive domains like @health use a local-only privacy lock, and Pro license verification runs completely offline via Ed25519 cryptography."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How is Omniko different from Open WebUI or LM Studio?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "LM Studio and Ollama are inference engines, while typical chat UIs give you an empty prompt box. Omniko connects to those engines and gives you a complete personal workspace with built-in apps (Health, Workout Pro, Pantry, CAD & PCB), App Factory, live voice, local teams, and an Android companion."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Omniko free to use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Omniko Open-Source Core is free forever under GNU AGPL-3.0. During the v3.0 Community Beta, you can also request a free timed offline Pro key directly from omniko.space."
+        }
+      }
+    ]
+  }
+  </script>
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png">
+  <link rel="apple-touch-icon" href="assets/favicon-192.png">
+  <link rel="stylesheet" href="styles.css?v=3.0.4">
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+  <!-- Top scroll progress energy beam -->
+  <div class="scroll-progress" aria-hidden="true">
+    <div class="scroll-progress-bar" id="scrollProgressBar"></div>
+  </div>
+
+  <!-- Atmospheric Cosmos × Dark Forest Backdrop + Interactive Neural Canvas -->
+  <div class="cosmos-backdrop" aria-hidden="true">
+    <div class="glow glow-cyan"></div>
+    <div class="glow glow-indigo"></div>
+    <div class="glow glow-forest"></div>
+    <div class="perspective-grid"></div>
+    <canvas id="neuralCanvas" class="neural-canvas"></canvas>
+    <div class="vignette"></div>
+  </div>
+
+  <!-- Minimal floating HUD Journey Rail (desktop) -->
+  <nav class="hud-rail" aria-label="Section navigation">
+    <a href="#top" class="hud-node is-active" data-section="top">
+      <span class="hud-dot"></span>
+      <span class="hud-label">01</span>
+    </a>
+    <a href="#idea" class="hud-node" data-section="idea">
+      <span class="hud-dot"></span>
+      <span class="hud-label">02</span>
+    </a>
+    <a href="#journey" class="hud-node" data-section="journey">
+      <span class="hud-dot"></span>
+      <span class="hud-label">03</span>
+    </a>
+    <a href="#features" class="hud-node" data-section="features">
+      <span class="hud-dot"></span>
+      <span class="hud-label">04</span>
+    </a>
+    <a href="#open-core" class="hud-node" data-section="open-core">
+      <span class="hud-dot"></span>
+      <span class="hud-label">05</span>
+    </a>
+    <a href="#pro-beta" class="hud-node" data-section="pro-beta">
+      <span class="hud-dot"></span>
+      <span class="hud-label">06</span>
+    </a>
+  </nav>
+
+  <!-- Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Omniko home">
+        <img src="assets/logo-circle.png" alt="Omniko logo" width="32" height="32" class="brand-logo">
+        <span class="brand-name">Omniko</span>
+        <span class="brand-version">v3.0</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#top" class="is-active" data-nav="top" data-i18n="nav.home">Home</a>
+        <a href="#idea" data-nav="idea" data-i18n="nav.idea">The Idea</a>
+        <a href="#journey" data-nav="journey" data-i18n="nav.journey">Tour</a>
+        <a href="#features" data-nav="features" data-i18n="nav.features">Pillars</a>
+        <a href="#open-core" data-nav="open-core" data-i18n="nav.core">Core vs Pro</a>
+        <a href="#pro-beta" data-nav="pro-beta" data-i18n="nav.beta">Pro Beta</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="nav-download-btn" id="navDownloadBtn" href="/download/windows" aria-label="Download Omniko">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"/>
+            <path d="m7 10 5 5 5-5"/>
+            <path d="M5 20h14"/>
+          </svg>
+          <span data-i18n="nav.download">Download</span>
+        </a>
+
+        <div class="lang-toggle" role="group" aria-label="Language selector">
+          <button type="button" class="lang-btn is-active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="it" aria-pressed="false">IT</button>
+        </div>
+
+        <a class="icon-link" href="https://github.com/todda98/omnilocal-ai" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+          </svg>
+        </a>
+
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Toggle navigation">
+          <svg class="icon-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+          <svg class="icon-close" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobileNav" hidden>
+      <a href="#top" data-i18n="nav.home">Home</a>
+      <a href="#idea" data-i18n="nav.idea">The Idea</a>
+      <a href="#journey" data-i18n="nav.journey">Tour</a>
+      <a href="#features" data-i18n="nav.features">Pillars</a>
+      <a href="#open-core" data-i18n="nav.core">Core vs Pro</a>
+      <a href="#pro-beta" data-i18n="nav.beta">Pro Beta</a>
+      <a href="/download/windows" id="mobileDownloadBtn" class="mobile-nav-download" data-i18n="nav.download">Download</a>
+      <a href="https://github.com/todda98/omnilocal-ai" target="_blank" rel="noopener noreferrer" data-i18n="nav.github">GitHub Repository</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" id="top">
+      <div class="container hero-inner">
+        <div class="hero-badge hero-enter hero-d1">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span data-i18n="hero.badge">v3.0 Beta · omniko.space · 100% Local · Zero telemetry</span>
+        </div>
+
+        <h1 class="display-title hero-title hero-enter hero-d2" data-i18n-html="hero.title">
+          Omniko.<br>Your Personal Assistant.
+        </h1>
+
+        <p class="hero-subtitle hero-enter hero-d3" data-i18n="hero.subtitle">
+          Omniko is not another cloud model, it is the local workspace that brings all your models together. Combine text, live voice, photos, video, built-in apps, and isolated memory on your own PC and Android, with zero terminal required.
+        </p>
+
+        <div class="cta-row hero-enter hero-d4">
+          <a class="btn btn-primary btn-lg btn-shimmer" href="/download/windows">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M3 5.5 10.5 4.4v7.1H3V5.5Zm8.5-1.3L21 2.8v8.7h-9.5V4.2ZM3 12.5h7.5v7.1L3 18.5v-6Zm8.5 0H21v8.7l-9.5-1.4v-7.3Z"/>
+            </svg>
+            <span class="btn-text">
+              <strong data-i18n="cta.windows">Download for Windows (.exe)</strong>
+              <small data-i18n="cta.windowsMeta">x64 standalone · No Python setup</small>
+            </span>
+          </a>
+
+          <a class="btn btn-secondary btn-lg btn-shimmer" href="/download/android">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+              <path d="M10 18h4"/>
+              <path d="M9.5 6.5h5"/>
+            </svg>
+            <span class="btn-text">
+              <strong data-i18n="cta.android">Download Android (.apk)</strong>
+              <small data-i18n="cta.androidMeta">LiteRT-LM offline &amp; Tailscale</small>
+            </span>
+          </a>
+        </div>
+
+        <ul class="hero-meta hero-enter hero-d5" aria-label="Highlights">
+          <li>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span data-i18n="hero.meta1">Offline Ed25519 licensing</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            <span data-i18n="hero.meta2">SHA-256 verified releases</span>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+            <span data-i18n="hero.meta3">Linux (x64) &amp; Docker ready</span>
+          </li>
+        </ul>
+
+        <!-- 3D Scroll-Tilting Hero Console -->
+        <div class="hero-stage hero-enter hero-d5" id="heroStageWrap" aria-label="Omniko desktop preview">
+          <div class="hero-orbit-ring" aria-hidden="true"></div>
+          <div class="window-frame hero-window hud-brackets" id="heroWindow">
+            <div class="scan-beam" aria-hidden="true"></div>
+            <div class="window-chrome" aria-hidden="true">
+              <div class="window-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <div class="window-address" data-i18n="hero.windowLabel">Omniko · 127.0.0.1 · Local &amp; Private</div>
+              <div class="window-status">
+                <span class="status-pip"></span>
+                <span data-i18n="hero.windowStatus">Offline Ready</span>
+              </div>
+            </div>
+            <img
+              src="assets/cosmos-home.webp"
+              alt="Omniko workspace in Cosmos theme showing clean personal greeting and local model selector"
+              width="2160"
+              height="1350"
+              decoding="sync"
+              fetchpriority="high"
+              data-i18n-alt="shot.cosmosHome.alt"
+            >
+          </div>
+
+          <div class="telemetry-strip" aria-hidden="true">
+            <span><strong>NODE</strong> 127.0.0.1</span>
+            <span class="sep"></span>
+            <span><strong>TELEMETRY</strong> 0 B/s</span>
+            <span class="sep"></span>
+            <span><strong>MODELS</strong> 100% YOURS</span>
+          </div>
+        </div>
+
+        <a href="#idea" class="scroll-cue" aria-label="Read the idea behind Omniko">
+          <span data-i18n="hero.scrollCue">Why Omniko exists</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- The Idea (Why Omniko is different) -->
+    <section class="section" id="idea">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow eyebrow-cyan" data-i18n="idea.eyebrow">The Idea</p>
+          <h2 class="display-title section-title" data-i18n="idea.title">Not a model. The home for all your local models.</h2>
+          <p class="section-subtitle" data-i18n="idea.subtitle">
+            Running local models shouldn't mean juggling five separate tools or living inside a blank chat box. Omniko connects every model you choose into one calm personal assistant built around your daily life.
+          </p>
+        </div>
+
+        <div class="idea-grid">
+          <article class="idea-card reveal">
+            <span class="idea-tag" data-i18n="idea.c1.tag">Cloud Assistants</span>
+            <h3 data-i18n="idea.c1.title">Convenient, but you don't own them.</h3>
+            <p data-i18n="idea.c1.desc">Memory, voice, and apps are handy, until your health notes, habits, documents, and personal life live on someone else's servers under shifting rules.</p>
+          </article>
+
+          <article class="idea-card reveal">
+            <span class="idea-tag" data-i18n="idea.c2.tag">Raw Local Chat UIs</span>
+            <h3 data-i18n="idea.c2.title">Private, yet still an empty shell.</h3>
+            <p data-i18n="idea.c2.desc">Fine for chatting with a single LLM, but you start from zero every time: no health tracking, no built-in apps, no live voice companion, and hours of CLI setup.</p>
+          </article>
+
+          <article class="idea-card idea-card-highlight spotlight reveal">
+            <span class="idea-tag idea-tag-accent" data-i18n="idea.c3.tag">Omniko</span>
+            <h3 data-i18n="idea.c3.title">All your local models, one personal assistant.</h3>
+            <p data-i18n="idea.c3.desc">Unify text, live voice, audio, photos, video, isolated domain agents, and ready-made apps, powered by the local engines you choose, strictly on your hardware.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive System Walkthrough -->
+    <section class="section journey-section" id="journey" aria-label="Omniko interactive walkthrough">
+      <div class="container">
+        <div class="section-head journey-head reveal">
+          <p class="eyebrow eyebrow-cyan" data-i18n="journey.eyebrow">System Walkthrough · 01 / 06</p>
+          <h2 class="display-title section-title" data-i18n="journey.title">Inside Omniko.</h2>
+          <p class="section-subtitle" data-i18n="journey.subtitle">
+            Explore real screenshots from a clean local install. Click any step, tilt the preview, or open full screen.
+          </p>
+        </div>
+
+        <div class="journey-grid reveal" id="journeyWrap">
+          <!-- Left interactive 6-step timeline rail -->
+          <div class="journey-copy-col">
+            <div class="journey-progress-meta">
+              <span class="journey-phase-code" id="journeyPhaseCode">STEP 01 / 06</span>
+              <span class="journey-phase-line"><span id="journeyPhaseFill"></span></span>
+              <button type="button" class="journey-play-btn is-playing" id="journeyPlayBtn" aria-label="Toggle automatic tour">
+                <span class="play-dot" aria-hidden="true"></span>
+                <span data-i18n="journey.auto">Auto</span>
+              </button>
+            </div>
+
+            <div class="journey-accordion" id="journeyAccordion" role="tablist" aria-label="Walkthrough steps">
+              <button type="button" class="journey-step-card is-active" role="tab" aria-selected="true" data-step="0">
+                <span class="step-index">01</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s1.title">Smart Setup in two steps.</strong>
+                  <span class="step-desc" data-i18n="j.s1.desc">Pick what you need, text, images, voice, or full multimodal, and let Omniko scan your local GPU and engines automatically, with zero jargon.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+
+              <button type="button" class="journey-step-card" role="tab" aria-selected="false" data-step="1">
+                <span class="step-index">02</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s2.title">Enter Cosmos.</strong>
+                  <span class="step-desc" data-i18n="j.s2.desc">A calm midnight workspace with personal greeting, quick agent shortcuts, live voice, and instant switching between all your local models.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+
+              <button type="button" class="journey-step-card" role="tab" aria-selected="false" data-step="2">
+                <span class="step-index">03</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s3.title">Simple &amp; Advanced Settings.</strong>
+                  <span class="step-desc" data-i18n="j.s3.desc">Manage engine, models, language, and five atmospheric themes including Cosmos and Linear Aurora in five clean cards, or open Advanced anytime.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+
+              <button type="button" class="journey-step-card" role="tab" aria-selected="false" data-step="3">
+                <span class="step-index">04</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s4.title">Compartmentalize your life.</strong>
+                  <span class="step-desc" data-i18n="j.s4.desc">Run @health, @coach, @home, and @mail as isolated domain agents with separate prompts, voices, runtimes, and memory stores.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+
+              <button type="button" class="journey-step-card" role="tab" aria-selected="false" data-step="4">
+                <span class="step-index">05</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s5.title">Local Accounts &amp; Teams.</strong>
+                  <span class="step-desc" data-i18n="j.s5.desc">Create isolated profiles with optional PINs and shared LAN or Tailscale team channels, while keeping personal @health data strictly private.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+
+              <button type="button" class="journey-step-card" role="tab" aria-selected="false" data-step="5">
+                <span class="step-index">06</span>
+                <span class="step-body">
+                  <strong class="step-title" data-i18n="j.s6.title">Shift effortlessly to Light Forest.</strong>
+                  <span class="step-desc" data-i18n="j.s6.desc">Switch to Light Forest anytime, keeping clean typography, crisp contrast, and zero visual noise for daytime work.</span>
+                </span>
+                <span class="step-timer-bar" aria-hidden="true"><span></span></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right interactive 3D glass viewport with mouse tilt, glare, aura, and full-res zoom -->
+          <div class="journey-stage-col">
+            <div class="holo-aura" id="holoAura" data-active-step="0" aria-hidden="true"></div>
+            <div class="holo-stage hud-brackets" id="holoStage">
+              <div class="holo-glare" id="holoGlare" aria-hidden="true"></div>
+              <div class="holo-scanline" aria-hidden="true"></div>
+              <div class="window-chrome holo-chrome">
+                <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <div class="window-address" id="holoLabel">01 / 06 · Smart Setup Wizard</div>
+                <div class="holo-controls">
+                  <button type="button" class="holo-ctrl-btn" id="journeyPrevBtn" aria-label="Previous screen">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                  <button type="button" class="holo-ctrl-btn" id="journeyNextBtn" aria-label="Next screen">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                  </button>
+                  <button type="button" class="zoom-trigger" id="openLightbox" aria-label="Expand screenshot">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                    <span data-i18n="showcase.zoom">Inspect</span>
+                  </button>
+                </div>
+              </div>
+              <div class="holo-viewport" id="holoViewport" role="button" tabindex="0" aria-label="Open full-size screenshot">
+                <figure class="holo-screen is-active" data-step="0">
+                  <img src="assets/smart-setup.webp" alt="Omniko Smart Setup Wizard" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.smartSetup.alt">
+                </figure>
+                <figure class="holo-screen is-next" data-step="1">
+                  <img src="assets/cosmos-home.webp" alt="Omniko Cosmos home workspace" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.cosmosHome.alt">
+                </figure>
+                <figure class="holo-screen is-next" data-step="2">
+                  <img src="assets/settings-simple.webp" alt="Omniko Simple Settings with atmospheric themes" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.settingsSimple.alt">
+                </figure>
+                <figure class="holo-screen is-next" data-step="3">
+                  <img src="assets/agents-studio-v3.webp" alt="Omniko Agents Studio isolated domains" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.agents.alt">
+                </figure>
+                <figure class="holo-screen is-next" data-step="4">
+                  <img src="assets/team-workspace.webp" alt="Omniko Local Accounts and Teams workspace" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.teamWorkspace.alt">
+                </figure>
+                <figure class="holo-screen is-next" data-step="5">
+                  <img src="assets/light-forest-v3.webp" alt="Omniko Light Forest daylight theme" width="2160" height="1350" decoding="sync" data-i18n-alt="shot.lightForest.alt">
+                </figure>
+              </div>
+            </div>
+            <p class="journey-hint" data-i18n="journey.hint">Click any step, use arrow keys, or click the screen to zoom</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three Core Pillars (concise, non-repetitive) -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="features.eyebrow">Three Pillars</p>
+          <h2 class="display-title section-title" data-i18n="features.title">Built around how you actually live.</h2>
+          <p class="section-subtitle" data-i18n="features.subtitle">
+            Everything you need to use local models in daily life, unified in one calm workspace instead of five separate tools.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card spotlight reveal">
+            <div class="feature-icon icon-cyan" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>
+              </svg>
+            </div>
+            <h3 data-i18n="feat.multimodal.title">All Modalities, Any Engine</h3>
+            <p data-i18n="feat.multimodal.desc">
+              Chat, real-time voice, audio, vision, video, and local files inside one interface. Plug in whatever engine fits your GPU, and switch freely without losing your history or apps.
+            </p>
+            <div class="pill-cloud" aria-label="Modalities">
+              <span class="pill">Text</span>
+              <span class="pill">Live Voice</span>
+              <span class="pill">Vision</span>
+              <span class="pill">Video</span>
+              <span class="pill pill-accent">BYO Engine</span>
+            </div>
+          </article>
+
+          <article class="feature-card spotlight reveal">
+            <div class="feature-icon icon-mint" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2 2 7l10 5 10-5-10-5Z"/>
+                <path d="m2 17 10 5 10-5"/>
+                <path d="m2 12 10 5 10-5"/>
+              </svg>
+            </div>
+            <h3 data-i18n="feat.apps.title">Real Apps + App Factory</h3>
+            <p data-i18n="feat.apps.desc">
+              Start immediately with visual local tools instead of an empty chat. Need something custom? Ask in chat and App Factory builds and launches a self-contained mini-app with persistent local state.
+            </p>
+            <div class="pill-cloud" aria-label="Built-in apps">
+              <span class="pill">Health</span>
+              <span class="pill">Workout Pro</span>
+              <span class="pill">Pantry</span>
+              <span class="pill">CAD &amp; PCB</span>
+              <span class="pill pill-accent">App Factory</span>
+            </div>
+          </article>
+
+          <article class="feature-card spotlight reveal">
+            <div class="feature-icon icon-indigo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <h3 data-i18n="feat.isolation.title">Strict Isolation &amp; Everywhere Access</h3>
+            <p data-i18n="feat.isolation.desc">
+              Your health data stays separate from work, mail, and code, enforced locally. Install on Windows in minutes and reach your PC privately from Android via Tailscale, or run fully offline.
+            </p>
+            <div class="pill-cloud">
+              <span class="pill">local_only</span>
+              <span class="pill">Zero Telemetry</span>
+              <span class="pill">Android APK</span>
+              <span class="pill pill-accent">Tailscale</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Open-Source Core vs Pro -->
+    <section class="section" id="open-core">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="core.eyebrow">Open-Core Model</p>
+          <h2 class="display-title section-title" data-i18n="core.title">Transparent foundations. Optional power.</h2>
+          <p class="section-subtitle" data-i18n="core.subtitle">
+            Inspect, self-host, and fork the AGPL-3.0 core freely. Unlock specialized Pro modules when you need them.
+          </p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card spotlight reveal">
+            <div class="compare-head">
+              <span class="badge badge-core">AGPL-3.0</span>
+              <h3 data-i18n="core.left.title">Open-Source Core</h3>
+              <p data-i18n="core.left.sub">Free forever for personal local self-hosting, research, and open-source forks.</p>
+            </div>
+            <ul class="check-list">
+              <li data-i18n="core.left.i1">Local chat with SSE streaming &amp; model presets</li>
+              <li data-i18n="core.left.i2">Engine-agnostic providers (llama.cpp, Strata, Ollama, LM Studio, vLLM)</li>
+              <li data-i18n="core.left.i3">OpenAI-compatible gateway (<code>/v1/chat/completions</code>)</li>
+              <li data-i18n="core.left.i4">Voice (STT/TTS), streaming PDF uploads &amp; local backups</li>
+              <li data-i18n="core.left.i5">Privacy Lock (<code>local_only</code>), Docker &amp; Android companion</li>
+            </ul>
+            <a class="text-link" href="https://github.com/todda98/omnilocal-ai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="core.left.link">Read AGPL-3.0 License →</a>
+          </div>
+
+          <div class="compare-card compare-card-pro spotlight reveal">
+            <div class="compare-head">
+              <span class="badge badge-pro" data-i18n="core.right.badge">Commercial License</span>
+              <h3 data-i18n="core.right.title">Omniko Pro</h3>
+              <p data-i18n="core.right.sub">Optional closed modules for power users, local teams, and commercial setups.</p>
+            </div>
+            <ul class="check-list">
+              <li data-i18n="core.right.i1">Domain-isolated agents, scheduler &amp; semantic Memory v2 / RAG</li>
+              <li data-i18n="core.right.i2">App Factory &amp; built-in Personal OS apps (Health, Workout Pro, Pantry)</li>
+              <li data-i18n="core.right.i3">3D CAD, KiCad PCB, Fusion 360 MCP &amp; CalculiX FEA studio</li>
+              <li data-i18n="core.right.i4">Media Studio (image/video/3D pipelines) &amp; Live Voice</li>
+              <li data-i18n="core.right.i5">Email, Google, Health, MCP integrations, PC control &amp; Mesh relay</li>
+            </ul>
+            <a class="text-link text-link-accent" href="https://github.com/todda98/omnilocal-ai/blob/main/LICENSE-COMMERCIAL.md" target="_blank" rel="noopener noreferrer" data-i18n="core.right.link">Read Commercial License →</a>
+          </div>
+        </div>
+
+        <p class="honest-note reveal">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span data-i18n="core.honesty">
+            Transparency note: <code>local_only</code> is an application-level backend lock, not an OS firewall. Manual model downloads and update checks still use the network when triggered.
+          </span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Pro Beta Access (Ed25519) -->
+    <section class="section" id="pro-beta">
+      <div class="container">
+        <div class="pro-panel spotlight hud-brackets reveal">
+          <div class="scan-beam scan-beam-slow" aria-hidden="true"></div>
+          <div class="pro-panel-top">
+            <div class="pro-copy">
+              <p class="eyebrow eyebrow-cyan" data-i18n="beta.eyebrow">Zero Telemetry · Offline Cryptography</p>
+              <h2 class="display-title pro-title" data-i18n="beta.title">Pro Beta Access</h2>
+              <p class="pro-lead" data-i18n="beta.subtitle">
+                Pro features unlock with a signed <code>OMNI1.*</code> token verified completely offline using an embedded <strong>Ed25519</strong> public key. No account creation, no license server, and no phone-home checks, ever.
+              </p>
+            </div>
+            <div class="ed-seal" aria-label="Cryptographic properties">
+              <span class="ed-orbit" aria-hidden="true"></span>
+              <span class="ed-label">Ed25519</span>
+              <span class="ed-sub" data-i18n="beta.badgeSub">100% Offline Verify</span>
+            </div>
+          </div>
+
+          <ol class="steps-grid">
+            <li class="step-item">
+              <span class="step-num">01</span>
+              <h3 data-i18n="beta.s1.title">Install the Beta</h3>
+              <p data-i18n="beta.s1.desc">Download Windows (<code>.exe</code>) or Android (<code>.apk</code>) from GitHub Releases and complete the 6-step onboarding.</p>
+            </li>
+            <li class="step-item">
+              <span class="step-num">02</span>
+              <h3 data-i18n="beta.s2.title">Get Your Instant Beta Key</h3>
+              <p data-i18n="beta.s2.desc">Enter your email below to receive a free 180-day signed <code>OMNI1.*</code> key generated automatically on Cloudflare Workers with zero tracking.</p>
+            </li>
+            <li class="step-item">
+              <span class="step-num">03</span>
+              <h3 data-i18n="beta.s3.title">Activate Offline</h3>
+              <p data-i18n="beta.s3.desc">Paste your signed <code>OMNI1.*</code> key under Settings → License / Account. Verification runs locally in milliseconds with zero network traffic.</p>
+            </li>
+          </ol>
+
+          <form class="beta-request-form" id="betaKeyForm" novalidate>
+            <div class="beta-form-row">
+              <input
+                type="email"
+                id="betaEmailInput"
+                class="beta-email-input"
+                placeholder="you@domain.com"
+                autocomplete="email"
+                required
+                aria-label="Email address for Community Beta key"
+              >
+              <button type="submit" class="btn btn-primary btn-shimmer" id="betaSubmitBtn">
+                <span data-i18n="beta.ctaInstant">Get Free Beta Key</span>
+              </button>
+            </div>
+            <p class="beta-form-status" id="betaFormStatus" role="status" aria-live="polite"></p>
+          </form>
+
+          <div class="pro-panel-bottom">
+            <div class="env-snippet">
+              <span class="env-caption" data-i18n="beta.envLabel">Or activate headless via environment variable</span>
+              <div class="code-bar">
+                <code id="envCode">OMNILOCAL_LICENSE_KEY=OMNI1.&lt;your-signed-token&gt;</code>
+                <button type="button" class="copy-btn" id="copyEnvBtn" data-i18n="beta.copy">Copy</button>
+              </div>
+            </div>
+
+            <div class="pro-actions">
+              <a class="btn btn-primary btn-shimmer" href="https://github.com/todda98/omnilocal-ai/issues/new?title=Pro%20Beta%20Access%20Request" target="_blank" rel="noopener noreferrer">
+                <span data-i18n="beta.ctaRequest">Request Pro Beta Key</span>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+              </a>
+              <a class="btn btn-ghost" href="https://github.com/todda98" target="_blank" rel="noopener noreferrer" data-i18n="beta.ctaMaintainer">
+                Maintainer (@todda98)
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ (SEO & Clarity) -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head reveal">
+          <p class="eyebrow" data-i18n="faq.eyebrow">Frequently Asked Questions</p>
+          <h2 class="display-title section-title" data-i18n="faq.title">Clear answers, zero hype.</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <details class="faq-item" open>
+            <summary data-i18n="faq.q1">What is Omniko?</summary>
+            <p data-i18n="faq.a1">Omniko is a 100% local personal assistant workspace for Windows, Linux, and Android. Instead of locking you to a single cloud model, it unifies your local models (llama.cpp, Strata, Ollama, LM Studio, vLLM) with live voice, vision, built-in apps, and isolated agents.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q2">Does Omniko send my chats or health data to the cloud?</summary>
+            <p data-i18n="faq.a2">No. Chats, memories, files, and health metrics stay in local SQLite on your machine. Sensitive domains like @health use a local-only privacy lock, and Pro license verification runs completely offline with Ed25519 cryptography.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q3">How is Omniko different from Open WebUI or LM Studio?</summary>
+            <p data-i18n="faq.a3">LM Studio and Ollama run the models, while typical chat UIs leave you an empty prompt box. Omniko connects to those engines and gives you a complete personal workspace with built-in apps (Health, Workout Pro, Pantry, CAD &amp; PCB), App Factory, live voice, local teams, and an Android companion.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq.q4">Is Omniko free to use?</summary>
+            <p data-i18n="faq.a4">Yes. Omniko Open-Source Core is free forever under GNU AGPL-3.0. During the v3.0 Community Beta, you can also request a free 180-day offline Pro key directly above.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="section section-closing">
+      <div class="container closing-inner reveal">
+        <div class="closing-emblem">
+          <span class="emblem-ring" aria-hidden="true"></span>
+          <img src="assets/logo-circle.png" alt="" width="64" height="64" class="closing-logo" aria-hidden="true">
+        </div>
+        <h2 class="display-title closing-title" data-i18n="closing.title">Your models. Your apps. Your rules.</h2>
+        <p class="closing-sub" data-i18n="closing.sub">Free to download, fast to launch, 100% yours on PC and Android.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg btn-shimmer" href="/download/windows">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M3 5.5 10.5 4.4v7.1H3V5.5Zm8.5-1.3L21 2.8v8.7h-9.5V4.2ZM3 12.5h7.5v7.1L3 18.5v-6Zm8.5 0H21v8.7l-9.5-1.4v-7.3Z"/>
+            </svg>
+            <span class="btn-text">
+              <strong data-i18n="cta.windows">Download for Windows (.exe)</strong>
+              <small data-i18n="cta.windowsMeta">x64 standalone · No Python setup</small>
+            </span>
+          </a>
+          <a class="btn btn-secondary btn-lg btn-shimmer" href="/download/android">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+              <path d="M10 18h4"/>
+              <path d="M9.5 6.5h5"/>
+            </svg>
+            <span class="btn-text">
+              <strong data-i18n="cta.android">Download Android (.apk)</strong>
+              <small data-i18n="cta.androidMeta">LiteRT-LM offline &amp; Tailscale</small>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="brand">
+            <img src="assets/logo-circle.png" alt="Omniko logo" width="28" height="28" class="brand-logo">
+            <span class="brand-name">Omniko</span>
+          </div>
+          <p data-i18n="footer.tagline">
+            Your 100% local personal assistant for Windows, Linux, web, and Android, powered by the models you choose.
+          </p>
+          <div class="privacy-seal">
+            <span class="seal-dot" aria-hidden="true"></span>
+            <span data-i18n="footer.seal">Zero external trackers · Zero analytics · Zero third-party CDNs</span>
+          </div>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.colProject">Project</h4>
+          <a href="https://github.com/todda98/omnilocal-ai" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://github.com/todda98/omnilocal-ai/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="footer.releases">Latest Release</a>
+          <a href="https://github.com/todda98/omnilocal-ai/issues" target="_blank" rel="noopener noreferrer" data-i18n="footer.issues">Issues &amp; Beta</a>
+          <a href="https://github.com/todda98/omnilocal-ai/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+          <a href="mailto:hello@omniko.space">hello@omniko.space</a>
+          <a href="mailto:support@omniko.space">support@omniko.space</a>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.colDocs">Docs &amp; Legal</h4>
+          <a href="https://github.com/todda98/omnilocal-ai/blob/main/docs/PRIVACY_ENFORCEMENT.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.privacyDoc">Privacy Model</a>
+          <a href="https://github.com/todda98/omnilocal-ai/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.security">Security</a>
+          <a href="https://github.com/todda98/omnilocal-ai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0 (Core)</a>
+          <a href="https://github.com/todda98/omnilocal-ai/blob/main/LICENSE-COMMERCIAL.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.commercial">Commercial License (Pro)</a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p data-i18n="footer.disclaimer">
+          Omniko Open-Source Core is licensed under GNU AGPL-3.0. Optional Omniko Pro modules require a separate commercial license or signed offline beta key. This site (omniko.space) loads zero external scripts, fonts, or cookies.
+        </p>
+        <p class="footer-copy">© 2026 Matteo Todaro (todda98)</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Back to Top button -->
+  <a href="#top" class="back-to-top" id="backToTop" aria-label="Back to top" data-i18n-title="nav.backToTop">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 19V5"/>
+      <path d="m5 12 7-7 7 7"/>
+    </svg>
+  </a>
+
+  <!-- Full-resolution Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-label="Screenshot preview">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <span id="lightboxCaption">Dark Ocean</span>
+        <button type="button" class="lightbox-close" id="closeLightbox" aria-label="Close preview">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <img id="lightboxImg" src="assets/cosmos-home.webp" alt="">
+    </div>
+  </dialog>
+
+  <script src="app.js?v=3.0.4" defer></script>
+</body>
+</html>

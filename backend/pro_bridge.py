@@ -48,6 +48,7 @@ PRO_CAPABILITY_PROBES: Dict[str, str] = {
     "integrations": "routers.integrations",
     "extensions": "extensions_engine",
     "device_bridge": "device_bridge",
+    "teams": "teams_manager",
     "mesh": "mesh_relay",
     "worldfin": "worldfin_connector",
     "vinted": "vinted_connector",

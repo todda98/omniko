@@ -15,6 +15,7 @@ import { ChatComposer } from '../components/ChatComposer';
 import { CordLoopBanner } from '../components/CordLoopBanner';
 import { HomeHero } from '../components/HomeHero';
 import { WorkspacePreviewDrawer } from '../components/WorkspacePreviewDrawer';
+import { ModelCompareModal } from '../components/ModelCompareModal';
 import { TaskPlanCard } from '../components/TaskPlanCard';
 import { getHomeAppearance, type HomeAppearanceConfig } from '../lib/theme';
 import { useI18n } from '../lib/i18n';
@@ -188,6 +189,7 @@ export function ChatView(props: ChatViewProps) {
   const [homeCfg, setHomeCfg] = useState<HomeAppearanceConfig>(() => getHomeAppearance());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewPath, setPreviewPath] = useState<string | null>(null);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(40);
 
   useEffect(() => {
@@ -613,6 +615,7 @@ export function ChatView(props: ChatViewProps) {
         onDismissExtensionClip={onDismissExtensionClip}
         onExportChat={onExportChat}
         canExportChat={messages.length > 0}
+        onOpenCompareModels={() => setCompareOpen(true)}
         routePreview={routePreview}
         pendingRouteConfirm={pendingRouteConfirm}
         routeBlockedNotice={routeBlockedNotice}
@@ -629,6 +632,13 @@ export function ChatView(props: ChatViewProps) {
         getApi={getApi}
         onSelectPath={p => setPreviewPath(p)}
         onClose={() => setPreviewOpen(false)}
+      />
+
+      <ModelCompareModal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        getApi={getApi || ((p: string) => p)}
+        models={props.models.map(m => ({ id: m.id, label: m.name || m.id }))}
       />
     </div>
   );

@@ -11,6 +11,7 @@ export type NavTitleKey =
   | 'navCad'
   | 'navProjects'
   | 'navAgents'
+  | 'navTeam'
   | 'navApps'
   | 'navModels'
   | 'navHub'
@@ -31,6 +32,7 @@ export type NavIconKey =
   | 'cad'
   | 'projects'
   | 'agents'
+  | 'team'
   | 'pantry'
   | 'dashboard'
   | 'programs'
@@ -64,6 +66,7 @@ export const APP_TABS: readonly AppTab[] = [
   'cad',
   'projects',
   'agents',
+  'team',
   'apps',
   'hub',
   'dashboard',
@@ -78,6 +81,7 @@ export const PRIMARY_NAV_ORDER: readonly AppTab[] = [
   'media',
   'projects',
   'agents',
+  'team',
   'apps',
 ] as const;
 
@@ -142,6 +146,17 @@ export const NAV_ROUTES: Record<AppTab, NavRouteMeta> = {
     bottomNavId: 'agents',
     sidebarGroup: 'agents',
     actions: ['pc_widget', 'theme_toggle', 'settings_link'],
+  },
+  team: {
+    id: 'team',
+    kind: 'internal',
+    titleKey: 'navTeam',
+    parent: null,
+    iconKey: 'team',
+    supportsModelPicker: false,
+    bottomNavId: null,
+    sidebarGroup: 'team',
+    actions: ['theme_toggle', 'settings_link'],
   },
   apps: {
     id: 'apps',

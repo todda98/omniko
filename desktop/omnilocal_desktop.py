@@ -27,7 +27,7 @@ from typing import Any, Dict, Optional, Tuple
 
 logger = logging.getLogger("omnilocal.desktop")
 
-APP_NAME = "OmniLocal AI"
+APP_NAME = "Omniko"
 DEFAULT_PORT = 8000
 MUTEX_NAME = "Global\\OmniLocalDesktopSingleInstanceMutex_v1"
 RUN_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"

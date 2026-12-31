@@ -111,6 +111,17 @@ export const MessageBubble = React.memo(function MessageBubble({
               rehypePlugins={[rehypeKatex]}
               urlTransform={safeMarkdownUrlTransform}
               components={{
+                strong({ children }: any) {
+                  const text = Array.isArray(children) ? children.join('') : String(children ?? '');
+                  if (/^@[A-Za-z0-9_-]{2,28}$/.test(text.trim())) {
+                    return (
+                      <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-emerald-500/25 text-emerald-200 border border-emerald-400/40 font-semibold text-[0.92em]">
+                        {text}
+                      </span>
+                    );
+                  }
+                  return <strong className="font-semibold text-white">{children}</strong>;
+                },
                 img({ src, alt }: any) {
                   const url = resolveUrl(String(src || ''));
                   return (
@@ -306,7 +317,18 @@ export const MessageBubble = React.memo(function MessageBubble({
                       </code>
                     );
                   },
-                  img({ src, alt }: any) {
+                  strong({ children }: any) {
+                  const text = Array.isArray(children) ? children.join('') : String(children ?? '');
+                  if (/^@[A-Za-z0-9_-]{2,28}$/.test(text.trim())) {
+                    return (
+                      <span className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[0.92em]">
+                        {text}
+                      </span>
+                    );
+                  }
+                  return <strong className="font-semibold">{children}</strong>;
+                },
+                img({ src, alt }: any) {
                     const url = appendApiTokenQuery(resolveUrl(String(src || '')));
                     const rel = String(src || '').replace(/^\/api\/workspace\/raw\//, '');
                     return (
@@ -469,6 +491,30 @@ export const MessageBubble = React.memo(function MessageBubble({
                 })}
               </div>
             )}
+
+            {/* Interactive App Factory live launch cards (when /apps/<slug>/ appears in reply) */}
+            {(() => {
+              const matches = Array.from(new Set(
+                Array.from(String(msg.content || '').matchAll(/\/apps\/([a-z0-9][a-z0-9-]{1,39})\/?/gi)).map(m => m[1].toLowerCase())
+              ));
+              if (!matches.length) return null;
+              return (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {matches.map(slug => (
+                    <a
+                      key={slug}
+                      href={resolveUrl(`/apps/${slug}/`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 transition-colors"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                      <span>Open /apps/{slug}/</span>
+                    </a>
+                  ))}
+                </div>
+              );
+            })()}
 
             <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap text-[11px] text-zinc-500">
               <div className="flex items-center gap-2">

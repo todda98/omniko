@@ -21,6 +21,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Explicit hardening: never emit JavaScript source maps in production bundles.
+    sourcemap: false,
+  },
   server: {
     host: '0.0.0.0',
     port: 5173,

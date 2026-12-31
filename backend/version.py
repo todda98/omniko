@@ -1,4 +1,4 @@
-"""Versione di prodotto di OmniLocal AI.
+"""Versione di prodotto di Omniko (ex OmniLocal AI).
 
 Unica fonte di verità per la versione di prodotto: gli altri punti
 (`backend/main.py`, `backend/config.py`, `frontend/package.json`,
@@ -6,4 +6,4 @@ Unica fonte di verità per la versione di prodotto: gli altri punti
 restare allineati e sono verificati da `scripts/check_versions.py`.
 """
 
-PRODUCT_VERSION = "2.12.0"
+PRODUCT_VERSION = "3.0.0"

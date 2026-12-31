@@ -128,8 +128,8 @@ export function PairingScan({ open, onClose, onPaired }: PairingScanProps) {
             }
             setErrMsg(
               L(
-                'QR rilevato ma non è un codice di pairing OmniLocal.',
-                'QR detected, but it is not a valid OmniLocal pairing code.',
+                'QR rilevato ma non è un codice di pairing Omniko.',
+                'QR detected, but it is not a valid Omniko pairing code.',
               ),
             );
           }
@@ -201,8 +201,8 @@ export function PairingScan({ open, onClose, onPaired }: PairingScanProps) {
         setStatus('error');
         setErrMsg(
           L(
-            'Questo QR non è un codice di pairing OmniLocal (versione o formato non riconosciuto).',
-            'This QR is not a valid OmniLocal pairing code.',
+            'Questo QR non è un codice di pairing Omniko (versione o formato non riconosciuto).',
+            'This QR is not a valid Omniko pairing code.',
           ),
         );
         return;

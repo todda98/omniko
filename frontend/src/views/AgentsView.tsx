@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { ProactiveTriggersPanel } from '../components/ProactiveTriggersPanel';
 import {
   Bot,
   Brain,
@@ -1268,12 +1269,15 @@ export function AgentsView({
 
         {/* Conversazioni tra agenti */}
         <div className="mt-8">
-          <h2 className="text-sm font-semibold text-zinc-700 mb-1">Cosa si dicono</h2>
+          <h2 className="text-sm font-semibold text-zinc-700 mb-1">{L('Cosa si dicono', 'Agent conversations')}</h2>
           <p className="text-[11px] text-zinc-500 mb-3">
-            Quando un agente consulta un altro agente durante un task o una chat, lo scambio finisce qui.
+            {L(
+              'Quando un agente consulta un altro agente durante un task o una chat, lo scambio finisce qui.',
+              'When an agent consults another agent during a task or chat, the exchange appears here.',
+            )}
           </p>
           {interactions.length === 0 ? (
-            <p className="text-xs text-zinc-500">Nessuna conversazione tra agenti registrata.</p>
+            <p className="text-xs text-zinc-500">{L('Nessuna conversazione tra agenti registrata.', 'No agent-to-agent conversations recorded yet.')}</p>
           ) : (
             <div className="space-y-2">
               {interactions.map(it => {
@@ -1301,6 +1305,11 @@ export function AgentsView({
               })}
             </div>
           )}
+        </div>
+
+        {/* Proactive Agents: Geofences & Trigger -> Agent Rules (opt-in) */}
+        <div className="mt-8">
+          <ProactiveTriggersPanel getApi={getApi} />
         </div>
       </div>
 

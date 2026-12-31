@@ -30,6 +30,24 @@ pc_noca_layer = pro_bridge.optional_import("pc_noca_layer")
 projects_manager = pro_bridge.optional_import("projects_manager")
 rag = pro_bridge.optional_import("rag")
 supervisor_loop = pro_bridge.optional_import("supervisor_loop")
+teams_manager = pro_bridge.optional_import("teams_manager")
+
+
+def _resolve_active_user_id(request: Request) -> str:
+    """Resolve authenticated local user ID for per-account conversation isolation."""
+    if teams_manager is None:
+        return "default"
+    tok = request.headers.get("X-Omniko-Session", "").strip()
+    uid, auth_err = teams_manager.resolve_request_user(tok)
+    if auth_err or not uid:
+        raise HTTPException(status_code=401, detail="Login required for this local account.")
+    return uid
+
+
+def _assert_conv_owner(conv: Dict[str, Any], active_user_id: str) -> None:
+    owner = (conv.get("owner_id") or "default").strip() or "default"
+    if owner != active_user_id:
+        raise HTTPException(status_code=403, detail="Access denied: conversation belongs to another local account.")
 
 
 def _scrub_env_fallback() -> Dict[str, str]:
@@ -179,8 +197,9 @@ class ChatMessageRequest(BaseModel):
     attachments: List[ChatAttachment] = Field(default_factory=list)
 
 @router.get("/api/conversations")
-def api_get_conversations():
-    return list_conversations()
+def api_get_conversations(request: Request):
+    uid = _resolve_active_user_id(request)
+    return list_conversations(owner_id=uid)
 
 
 class MemoryCreateRequest(BaseModel):
@@ -467,9 +486,13 @@ def _update_active_chat_state_from_chunk(conv_id: str, chunk: str) -> None:
 
 
 @router.get("/api/conversations/{conv_id}/active")
-async def api_get_active_conversation_task(conv_id: str, after_seq: int = 0):
+async def api_get_active_conversation_task(conv_id: str, request: Request, after_seq: int = 0):
     """Restituisce lo stato live dell'eventuale task/generazione in corso, con cursore `after_seq`
     e cache terminale 90s (`completed_message_id`) per riconnessione APK Android pulita."""
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if conv:
+        _assert_conv_owner(conv, uid)
     _prune_terminal_cache()
     task = _ACTIVE_CHAT_TASKS.get(conv_id)
     running = bool(task is not None and not task.done())
@@ -519,8 +542,12 @@ class SteerMessageRequest(BaseModel):
 
 
 @router.post("/api/conversations/{conv_id}/inject")
-async def api_inject_conversation_context(conv_id: str, req: SteerMessageRequest):
+async def api_inject_conversation_context(conv_id: str, req: SteerMessageRequest, request: Request):
     """Inietta informazioni aggiuntive nel turno attivo di una conversazione in corso (mid-turn steering / btw)."""
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if conv:
+        _assert_conv_owner(conv, uid)
     note = (req.message or "").strip()
     if not note:
         raise HTTPException(status_code=400, detail="Messaggio vuoto.")
@@ -533,8 +560,12 @@ async def api_inject_conversation_context(conv_id: str, req: SteerMessageRequest
 
 
 @router.post("/api/conversations/{conv_id}/stop")
-async def api_stop_conversation_stream(conv_id: str):
+async def api_stop_conversation_stream(conv_id: str, request: Request):
     """Interrompe esplicitamente la generazione attiva per questa conversazione (pulsante Stop)."""
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if conv:
+        _assert_conv_owner(conv, uid)
     try:
         import pc_computer_agent
         pc_computer_agent.request_stop()
@@ -549,10 +580,12 @@ async def api_stop_conversation_stream(conv_id: str):
 
 
 @router.post("/api/conversations/{conv_id}/compact")
-async def api_compact_conversation(conv_id: str):
+async def api_compact_conversation(conv_id: str, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     msgs = get_messages(conv_id)
     cfg = get_settings()
     ctx_win = int(cfg.get("context_window", 51200) or 51200)
@@ -618,16 +651,22 @@ class GoalUpdateRequest(BaseModel):
 
 
 @router.get("/api/conversations/{conv_id}/goal")
-def api_get_conversation_goal(conv_id: str):
-    if not get_conversation(conv_id):
+def api_get_conversation_goal(conv_id: str, request: Request):
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     return {"goal": database.get_session_goal(conv_id)}
 
 
 @router.put("/api/conversations/{conv_id}/goal")
-def api_set_conversation_goal(conv_id: str, req: GoalUpdateRequest):
-    if not get_conversation(conv_id):
+def api_set_conversation_goal(conv_id: str, req: GoalUpdateRequest, request: Request):
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     if not (req.title or "").strip():
         raise HTTPException(status_code=400, detail="Titolo obiettivo obbligatorio")
     goal = database.upsert_session_goal(
@@ -641,9 +680,12 @@ def api_set_conversation_goal(conv_id: str, req: GoalUpdateRequest):
 
 
 @router.delete("/api/conversations/{conv_id}/goal")
-def api_delete_conversation_goal(conv_id: str):
-    if not get_conversation(conv_id):
+def api_delete_conversation_goal(conv_id: str, request: Request):
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     return {"ok": True, "cleared": database.clear_session_goal(conv_id)}
 
 
@@ -655,7 +697,12 @@ class ForkConversationRequest(BaseModel):
 
 
 @router.post("/api/conversations/{conv_id}/fork")
-def api_fork_conversation(conv_id: str, req: ForkConversationRequest):
+def api_fork_conversation(conv_id: str, req: ForkConversationRequest, request: Request):
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     forked = database.fork_conversation(
         conv_id,
         up_to_message_id=req.up_to_message_id,
@@ -672,8 +719,11 @@ class MessageFeedbackRequest(BaseModel):
 
 
 @router.post("/api/conversations/{conv_id}/messages/{msg_id}/feedback")
-def api_set_message_feedback(conv_id: str, msg_id: str, req: MessageFeedbackRequest):
+def api_set_message_feedback(conv_id: str, msg_id: str, req: MessageFeedbackRequest, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
+    if conv:
+        _assert_conv_owner(conv, uid)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
     msgs = get_messages(conv_id)
@@ -788,18 +838,21 @@ def api_clear_memories(scope: Optional[str] = None, project_id: Optional[str] = 
     return {"success": True, "deleted": removed}
 
 @router.post("/api/conversations")
-def api_create_conversation(req: CreateConvRequest):
+def api_create_conversation(req: CreateConvRequest, request: Request):
+    uid = _resolve_active_user_id(request)
     real_model = req.model
     info = getattr(llama_manager, "current_model_info", None)
     if getattr(llama_manager, "status", "") == "ready" and isinstance(info, dict) and info.get("path"):
         real_model = str(info["path"])
-    return create_conversation(title=req.title, model=real_model)
+    return create_conversation(title=req.title, model=real_model, owner_id=uid)
 
 @router.get("/api/conversations/{conv_id}")
-def api_get_conversation_detail(conv_id: str):
+def api_get_conversation_detail(conv_id: str, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     messages = get_messages(conv_id)
     feedback_map = database.get_conversation_feedback_map(conv_id)
     for m in messages:
@@ -809,10 +862,12 @@ def api_get_conversation_detail(conv_id: str):
     return {**conv, "messages": messages, "goal": goal}
 
 @router.patch("/api/conversations/{conv_id}")
-def api_update_conversation(conv_id: str, req: UpdateConvRequest):
+def api_update_conversation(conv_id: str, req: UpdateConvRequest, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     update_conversation_title(conv_id, req.title)
     return {"success": True}
 
@@ -820,39 +875,48 @@ class SetConvProjectRequest(BaseModel):
     project_id: Optional[str] = None
 
 @router.put("/api/conversations/{conv_id}/project")
-def api_set_conversation_project(conv_id: str, req: SetConvProjectRequest):
+def api_set_conversation_project(conv_id: str, req: SetConvProjectRequest, request: Request):
     """Collega (o scollega, con project_id=None) una conversazione a un progetto.
 
     La chat erediterà il contesto del progetto al prossimo messaggio:
     il ramo /chat legge project_id e inietta build_project_deep_context.
     """
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     if req.project_id:
         if projects_manager is None:
-            raise HTTPException(status_code=501, detail="I Progetti richiedono OmniLocal Pro.")
+            raise HTTPException(status_code=501, detail="I Progetti richiedono Omniko Pro.")
         if not projects_manager.get_db_project(req.project_id):
             raise HTTPException(status_code=404, detail="Progetto non trovato")
     update_conversation_project(conv_id, req.project_id)
     return {"success": True, "project_id": req.project_id}
 
 @router.delete("/api/conversations/{conv_id}")
-def api_delete_conversation(conv_id: str):
+def api_delete_conversation(conv_id: str, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     delete_conversation(conv_id)
     return {"success": True}
 
 @router.delete("/api/conversations/{conv_id}/messages/{msg_id}")
-def api_delete_message(conv_id: str, msg_id: str):
+def api_delete_message(conv_id: str, msg_id: str, request: Request):
     """Elimina un messaggio e tutti i successivi nella conversazione.
 
     Usato dalle azioni UI 'modifica' e 'rigenera': la UI tronca la
     conversazione dal messaggio indicato e (per la rigenerazione) reinvia
     l'ultimo messaggio utente.
     """
+    uid = _resolve_active_user_id(request)
+    conv = get_conversation(conv_id)
+    if not conv:
+        raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
@@ -1005,9 +1069,11 @@ def _resolve_turn_persona(
 
 @router.post("/api/conversations/{conv_id}/chat")
 async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Request):
+    uid = _resolve_active_user_id(request)
     conv = get_conversation(conv_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversazione non trovata")
+    _assert_conv_owner(conv, uid)
 
     # Carica impostazioni globali e profilo dominio/persona attivo
     global_settings = get_settings()
@@ -1252,7 +1318,7 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         identity_banner = (
             f"[IDENTITA' AGENTE ATTIVO]: Il tuo nome proprio in questa chat e' '{active_profile['label']}' "
             f"(ruolo/descrizione: {active_profile.get('description') or active_domain}). "
-            f"Questo nome e' vincolante: NON adottare nomi generici o nomi di persona diversi (es. 'OmniLocal', 'Sophie' o altri) "
+            f"Questo nome e' vincolante: NON adottare nomi generici o nomi di persona diversi (es. 'Omniko', 'Assistant' o altri) "
             f"contenuti in vecchi ricordi o conversazioni. Presentati e rispondi sempre in coerenza con questo nome e ruolo; "
             f"se l'utente ti chiama con un altro nome, chiarisci con gentilezza che in questa chat sei '{active_profile['label']}'."
         )

@@ -12,6 +12,41 @@
  * verso un server protetto.
  */
 const TOKEN_KEY = 'omnilocal_api_token';
+const SESSION_KEY = 'omniko_session_token';
+
+export const SESSION_CHANGED_EVENT = 'omniko-session-changed';
+
+export function getSessionToken(): string {
+  try {
+    return localStorage.getItem(SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setSessionToken(token: string): void {
+  try {
+    const trimmed = token.trim();
+    if (trimmed) {
+      localStorage.setItem(SESSION_KEY, trimmed);
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+      } catch {
+        /* ignore */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearSessionToken(): void {
+  setSessionToken('');
+}
 
 export function getApiToken(): string {
   try {
@@ -123,11 +158,21 @@ export function installApiTokenFetch(): void {
       }
 
       const token = getApiToken();
+      const sessionToken = getSessionToken();
       const headers = new Headers(
         init?.headers ?? (input instanceof Request ? input.headers : undefined),
       );
-      if (token && !headers.has('X-OmniLocal-Token')) {
-        headers.set('X-OmniLocal-Token', token);
+      // Security: NEVER leak host master API token or local user session to a remote Team Hub!
+      const isRemoteTeamHubCall = headers.has('X-Omniko-Team-Token') || headers.has('X-Omniko-Remote-Hub');
+      if (isRemoteTeamHubCall) {
+        headers.delete('X-Omniko-Remote-Hub');
+      } else {
+        if (token && !headers.has('X-OmniLocal-Token')) {
+          headers.set('X-OmniLocal-Token', token);
+        }
+        if (sessionToken && !headers.has('X-Omniko-Session')) {
+          headers.set('X-Omniko-Session', sessionToken);
+        }
       }
 
       // Se il chiamante non ha gia' un signal, applica un timeout di sicurezza per

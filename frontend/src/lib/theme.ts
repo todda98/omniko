@@ -6,10 +6,12 @@
 const THEME_KEY = 'omnilocal_theme';
 const ACCENT_KEY = 'omnilocal_accent';
 const HOME_APPEARANCE_KEY = 'omnilocal_home_appearance_v1';
+const DISPLAY_NAME_KEY = 'omnilocal_display_name';
 
 export type Theme = 'light' | 'dark';
-export type ThemeAccentId = 'forest' | 'ocean' | 'amber' | 'graphite' | 'lavender';
-export type HomeHeroMode = 'alpine' | 'sunset_lake' | 'starry_night' | 'custom_image' | 'none';
+export type ThemeAccentId = 'forest' | 'ocean' | 'cosmos' | 'aurora' | 'amber' | 'graphite' | 'lavender';
+export type HomeHeroMode = 'alpine' | 'sunset_lake' | 'starry_night' | 'cosmos' | 'linear_aurora' | 'custom_image' | 'none';
+export type AtmosphericPresetId = 'light_forest' | 'dark_forest' | 'dark_ocean' | 'cosmos' | 'linear_aurora';
 
 export interface ThemeAccentSpec {
   id: ThemeAccentId;
@@ -18,12 +20,32 @@ export interface ThemeAccentSpec {
   mintSwatch: string;
 }
 
+export interface AtmosphericPresetSpec {
+  id: AtmosphericPresetId;
+  label: string;
+  theme: Theme;
+  accent: ThemeAccentId;
+  heroMode: HomeHeroMode;
+  swatchBg: string;
+  swatchAccent: string;
+}
+
 export const THEME_ACCENTS: readonly ThemeAccentSpec[] = [
   { id: 'forest', label: 'Foresta', swatch: '#145e50', mintSwatch: '#dcece3' },
   { id: 'ocean', label: 'Oceano', swatch: '#1e40af', mintSwatch: '#dbeafe' },
+  { id: 'cosmos', label: 'Cosmos', swatch: '#38bdf8', mintSwatch: '#0c1733' },
+  { id: 'aurora', label: 'Linear Aurora', swatch: '#6366f1', mintSwatch: '#0A0A0C' },
   { id: 'amber', label: 'Ambra', swatch: '#8a3f0e', mintSwatch: '#f6e6cf' },
   { id: 'graphite', label: 'Grafite', swatch: '#27272a', mintSwatch: '#e8e6df' },
   { id: 'lavender', label: 'Lavanda', swatch: '#5b21b6', mintSwatch: '#ebe3fb' },
+] as const;
+
+export const ATMOSPHERIC_PRESETS: readonly AtmosphericPresetSpec[] = [
+  { id: 'light_forest', label: 'Light Forest', theme: 'light', accent: 'forest', heroMode: 'alpine', swatchBg: '#fbfbf8', swatchAccent: '#145e50' },
+  { id: 'dark_forest', label: 'Dark Forest', theme: 'dark', accent: 'forest', heroMode: 'alpine', swatchBg: '#111d1c', swatchAccent: '#87dfc4' },
+  { id: 'dark_ocean', label: 'Dark Ocean', theme: 'dark', accent: 'ocean', heroMode: 'sunset_lake', swatchBg: '#0d1624', swatchAccent: '#7fb5ff' },
+  { id: 'cosmos', label: 'Cosmos', theme: 'dark', accent: 'cosmos', heroMode: 'cosmos', swatchBg: '#070c1a', swatchAccent: '#38bdf8' },
+  { id: 'linear_aurora', label: 'Linear Aurora', theme: 'dark', accent: 'aurora', heroMode: 'linear_aurora', swatchBg: '#0A0A0C', swatchAccent: '#818cf8' },
 ] as const;
 
 export interface HomeAppearanceConfig {
@@ -50,9 +72,47 @@ function dispatchAppearanceChange(): void {
         theme: getTheme(),
         accent: getThemeAccent(),
         home: getHomeAppearance(),
+        displayName: getDisplayName(),
       },
     }),
   );
+}
+
+export function getDisplayName(): string {
+  if (typeof localStorage === 'undefined') return '';
+  try {
+    return (localStorage.getItem(DISPLAY_NAME_KEY) || '').trim().slice(0, 60);
+  } catch {
+    return '';
+  }
+}
+
+export function setDisplayName(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trimStart().slice(0, 60);
+  try {
+    if (clean.trim()) {
+      localStorage.setItem(DISPLAY_NAME_KEY, clean.trim());
+    } else {
+      localStorage.removeItem(DISPLAY_NAME_KEY);
+    }
+  } catch {
+    /* ignore */
+  }
+  dispatchAppearanceChange();
+  return clean.trim();
+}
+
+export function applyAtmosphericPreset(presetId: AtmosphericPresetId): void {
+  const preset = ATMOSPHERIC_PRESETS.find(p => p.id === presetId);
+  if (!preset) return;
+  setTheme(preset.theme);
+  setThemeAccent(preset.accent);
+  setHomeAppearance({ heroMode: preset.heroMode });
+}
+
+export function getActiveAtmosphericPreset(theme: Theme, accent: ThemeAccentId): AtmosphericPresetId | null {
+  const match = ATMOSPHERIC_PRESETS.find(p => p.theme === theme && p.accent === accent);
+  return match ? match.id : null;
 }
 
 export function getTheme(): Theme {
@@ -152,6 +212,8 @@ export function normalizeHomeAppearance(raw: unknown): HomeAppearanceConfig {
     mode === 'alpine' ||
     mode === 'sunset_lake' ||
     mode === 'starry_night' ||
+    mode === 'cosmos' ||
+    mode === 'linear_aurora' ||
     mode === 'custom_image' ||
     mode === 'none'
       ? mode

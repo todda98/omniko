@@ -20,9 +20,9 @@ const FEATURE_COPY: Record<
     titleIt: 'Media Studio & Generazione Immagini',
     titleEn: 'Media Studio & Image Generation',
     descIt:
-      'Generazione immagini locale con Diffusers/FLUX, inpainting, LoRA, prompt enhancer e galleria multimediale sono inclusi in OmniLocal Pro.',
+      'Generazione immagini locale con Diffusers/FLUX, inpainting, LoRA, prompt enhancer e galleria multimediale sono inclusi in Omniko Pro.',
     descEn:
-      'Local Diffusers/FLUX image generation, inpainting, LoRA support, prompt enhancer and media gallery are included in OmniLocal Pro.',
+      'Local Diffusers/FLUX image generation, inpainting, LoRA support, prompt enhancer and media gallery are included in Omniko Pro.',
     bulletsIt: [
       'Generazione immagini locale PyTorch CUDA + Diffusers (senza ComfyUI)',
       'Img2Img, Inpainting con maschera, LoRA e miglioramento automatico del prompt',
@@ -38,9 +38,9 @@ const FEATURE_COPY: Record<
     titleIt: 'CAD 3D Parametrico & Schede Elettroniche (PCB)',
     titleEn: 'Parametric 3D CAD & Electronics (PCB) Studio',
     descIt:
-      'Progettazione 3D parametrica reale con kernel OpenCASCADE/Build123d (.STEP, .STL, .DXF), schede elettroniche KiCad (.kicad_sch, .kicad_pcb, BOM, ERC), calcoli/simulazioni SPICE e viewer 3D interattivo sono inclusi in OmniLocal Pro.',
+      'Progettazione 3D parametrica reale con kernel OpenCASCADE/Build123d (.STEP, .STL, .DXF), schede elettroniche KiCad (.kicad_sch, .kicad_pcb, BOM, ERC), calcoli/simulazioni SPICE e viewer 3D interattivo sono inclusi in Omniko Pro.',
     descEn:
-      'Real parametric 3D CAD with OpenCASCADE/Build123d (.STEP, .STL, .DXF), KiCad PCB generation (.kicad_sch, .kicad_pcb, BOM, ERC), SPICE calculations/simulations and an interactive 3D viewport are included in OmniLocal Pro.',
+      'Real parametric 3D CAD with OpenCASCADE/Build123d (.STEP, .STL, .DXF), KiCad PCB generation (.kicad_sch, .kicad_pcb, BOM, ERC), SPICE calculations/simulations and an interactive 3D viewport are included in Omniko Pro.',
     bulletsIt: [
       'Generazione solidi B-Rep reali con export .STEP (industriale), .STL (stampa 3D) e .DXF',
       'Viewer 3D interattivo integrato con controllo dimensioni, volume, massa e validità manifold',
@@ -56,9 +56,9 @@ const FEATURE_COPY: Record<
     titleIt: 'Progetti & Workspace Multi-Dispositivo',
     titleEn: 'Multi-Device Projects & Workspaces',
     descIt:
-      'Esplorazione codebase, contesto profondo di progetto, clonazione Git e chat dedicate per repository sono inclusi in OmniLocal Pro.',
+      'Esplorazione codebase, contesto profondo di progetto, clonazione Git e chat dedicate per repository sono inclusi in Omniko Pro.',
     descEn:
-      'Codebase exploration, deep project context injection, Git cloning and per-repository chats are included in OmniLocal Pro.',
+      'Codebase exploration, deep project context injection, Git cloning and per-repository chats are included in Omniko Pro.',
     bulletsIt: [
       'Scansione cartelle locali, share di rete e repository Git privati',
       'File explorer integrato con contesto file automatico in chat',
@@ -74,9 +74,9 @@ const FEATURE_COPY: Record<
     titleIt: 'Agenti di Dominio & Controllo PC',
     titleEn: 'Domain Agents & PC Computer-Use',
     descIt:
-      'Agenti specializzati (@tag multipli), scheduler autonomo, loop supervisionato (/loop) e controllo desktop PC sono inclusi in OmniLocal Pro.',
+      'Agenti specializzati (@tag multipli), scheduler autonomo, loop supervisionato (/loop) e controllo desktop PC sono inclusi in Omniko Pro.',
     descEn:
-      'Specialized domain agents (@mentions), autonomous scheduler, supervised /loop and desktop PC control are included in OmniLocal Pro.',
+      'Specialized domain agents (@mentions), autonomous scheduler, supervised /loop and desktop PC control are included in Omniko Pro.',
     bulletsIt: [
       'Agenti di dominio personalizzabili con trigger pianificati e notifiche',
       'Controllo PC desktop con widget dedicato, action gate e conferme di sicurezza',
@@ -92,9 +92,9 @@ const FEATURE_COPY: Record<
     titleIt: 'App Factory & Personal OS',
     titleEn: 'App Factory & Personal OS',
     descIt:
-      'App Factory, Workout Pro, Dispensa, Finanza, Salute e micro-app web interne con stato sincronizzato sono inclusi in OmniLocal Pro.',
+      'App Factory, Workout Pro, Dispensa, Finanza, Salute e micro-app web interne con stato sincronizzato sono inclusi in Omniko Pro.',
     descEn:
-      'App Factory, Workout Pro, Pantry, Finance, Health and internal web micro-apps with synced SQLite state are included in OmniLocal Pro.',
+      'App Factory, Workout Pro, Pantry, Finance, Health and internal web micro-apps with synced SQLite state are included in Omniko Pro.',
     bulletsIt: [
       'Crea e modifica micro-app web interne direttamente dalla chat',
       'Stato SQLite condiviso tra micro-app, browser e agenti AI',
@@ -110,9 +110,9 @@ const FEATURE_COPY: Record<
     titleIt: 'Memoria Semantica v2 & RAG',
     titleEn: 'Semantic Memory v2 & RAG',
     descIt:
-      'Memoria persistente cross-chat/progetti con embeddings neurali, FTS5 + supersede, export cifrato e RAG su allegati grandi sono inclusi in OmniLocal Pro.',
+      'Memoria persistente cross-chat/progetti con embeddings neurali, FTS5 + supersede, export cifrato e RAG su allegati grandi sono inclusi in Omniko Pro.',
     descEn:
-      'Persistent cross-chat/project memory with neural embeddings, FTS5 + supersede, encrypted export and large-file RAG are included in OmniLocal Pro.',
+      'Persistent cross-chat/project memory with neural embeddings, FTS5 + supersede, encrypted export and large-file RAG are included in Omniko Pro.',
     bulletsIt: [
       'Estrazione automatica e ricerca semantica ibrida (FTS5 + vettori)',
       'Export/import cifrato con passphrase e cronologia revisioni',
@@ -128,9 +128,9 @@ const FEATURE_COPY: Record<
     titleIt: 'Integrazioni Esterne, MCP & Mesh',
     titleEn: 'External Integrations, MCP & Mesh',
     descIt:
-      'Email IMAP/SMTP, Google Calendar/Gmail, Samsung Health, server MCP, plugin/skills, Device Bridge e GPU Mesh sono inclusi in OmniLocal Pro.',
+      'Email IMAP/SMTP, Google Calendar/Gmail, Samsung Health, server MCP, plugin/skills, Device Bridge e GPU Mesh sono inclusi in Omniko Pro.',
     descEn:
-      'Email IMAP/SMTP, Google Calendar/Gmail, Samsung Health, MCP servers, plugins/skills, Device Bridge and GPU Mesh are included in OmniLocal Pro.',
+      'Email IMAP/SMTP, Google Calendar/Gmail, Samsung Health, MCP servers, plugins/skills, Device Bridge and GPU Mesh are included in Omniko Pro.',
     bulletsIt: [
       'Hub connessioni: Email, Google OAuth, Salute & Fitness',
       'Server MCP (stdio/HTTP/SSE) con lazy schema, Plugin, SKILL.md e Hooks',
@@ -150,7 +150,7 @@ export function ProBadge({ compact = false }: { compact?: boolean }) {
       className={`inline-flex items-center gap-0.5 rounded-full border border-amber-300/80 bg-amber-50 font-semibold uppercase tracking-wide text-amber-800 shrink-0 ${
         compact ? 'px-1 py-[1px] text-[8px] leading-none' : 'px-1.5 py-0.5 text-[9px] leading-none'
       }`}
-      title="Disponibile in OmniLocal Pro"
+      title="Disponibile in Omniko Pro"
     >
       <Lock className={compact ? 'h-2 w-2' : 'h-2.5 w-2.5'} aria-hidden="true" />
       PRO
@@ -185,7 +185,7 @@ export function ProFeatureGate({
                 <ProBadge />
               </div>
               <p className="text-xs text-zinc-500 mt-0.5">
-                {L('Modulo OmniLocal Pro non installato in questa istanza Core (AGPL-3.0).', 'OmniLocal Pro module is not installed in this Core (AGPL-3.0) instance.')}
+                {L('Modulo Omniko Pro non installato in questa istanza Core (AGPL-3.0).', 'Omniko Pro module is not installed in this Core (AGPL-3.0) instance.')}
               </p>
             </div>
           </div>

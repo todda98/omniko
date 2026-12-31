@@ -17,6 +17,7 @@ import {
   Wind,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { HealthCheckinCard } from '../components/HealthCheckinCard';
 
 interface Props {
   getApi: (path: string) => string;
@@ -507,10 +508,10 @@ export function HealthView({ getApi }: Props) {
 
             {selectedProvider === 'samsung' && (
               <div className={`${SOFT_BOX} p-4 text-xs text-zinc-700 space-y-1.5`}>
-                <div className="font-semibold text-zinc-900">Samsung Health → OmniLocal</div>
+                <div className="font-semibold text-zinc-900">Samsung Health → Omniko</div>
                 <ol className="list-decimal list-inside space-y-1">
                   <li>{L('Sul telefono, apri Samsung Health → Impostazioni → Health Connect e attiva la condivisione.', 'On your phone, open Samsung Health → Settings → Health Connect and enable sharing.')}</li>
-                  <li>{L('Installa l’APK OmniLocal Android (disponibile in Impostazioni → Connessioni) e collega questo PC.', 'Install the OmniLocal Android APK (available in Settings → Connections) and pair this PC.')}</li>
+                  <li>{L('Installa l’APK Omniko Android (disponibile in Impostazioni → Info e Aggiornamenti) e collega questo PC.', 'Install the Omniko Android APK (available in Settings → About & Updates) and pair this PC.')}</li>
                   <li>{L('Apri Salute nell’app mobile e premi “Sync telefono” per inviare i tuoi dati in rete locale.', 'Open Health in the mobile app and tap "Sync phone" to push your data over your local network.')}</li>
                 </ol>
               </div>
@@ -518,24 +519,48 @@ export function HealthView({ getApi }: Props) {
 
             {selectedProvider === 'google' && (
               <div className={`${SOFT_BOX} p-4 text-xs text-zinc-700 space-y-1.5`}>
-                <div className="font-semibold text-zinc-900">Google Health Connect → OmniLocal</div>
+                <div className="font-semibold text-zinc-900">Google Health Connect → Omniko</div>
                 <ol className="list-decimal list-inside space-y-1">
                   <li>{L('Verifica che Google Health Connect sia installato su Android e collegato a Google Fit / Fitbit / Wear OS.', 'Ensure Google Health Connect is installed on Android and linked to Google Fit / Fitbit / Wear OS.')}</li>
-                  <li>{L('Apri l’APK OmniLocal Android, concedi i permessi di lettura e collega il server locale.', 'Open the OmniLocal Android APK, grant read permissions, and pair your local server.')}</li>
+                  <li>{L('Apri l’APK Omniko Android, concedi i permessi di lettura e collega il server locale.', 'Open the Omniko Android APK, grant read permissions, and pair your local server.')}</li>
                   <li>{L('Premi “Sync telefono” per importare passi, sonno, battito, SpO2 e HRV in locale.', 'Tap "Sync phone" to import steps, sleep, heart rate, SpO2, and HRV locally.')}</li>
                 </ol>
               </div>
             )}
 
             {selectedProvider === 'apple' && (
-              <div className={`${SOFT_BOX} p-4 text-xs text-zinc-700 space-y-1.5`}>
-                <div className="font-semibold text-zinc-900">Apple Health → OmniLocal</div>
+              <div className={`${SOFT_BOX} p-4 text-xs text-zinc-700 space-y-2.5`}>
+                <div className="font-semibold text-zinc-900">Apple Health → Omniko</div>
                 <p>
                   {L(
-                    'Per motivi di privacy iOS, Apple Health non espone API cloud dirette verso app desktop Windows. Esporta i dati da iPhone (Salute → Profilo → Esporta tutti i dati sanitari) per ottenere il file XML locale; il supporto import diretto Apple Health XML è pianificato in un prossimo aggiornamento.',
-                    'For iOS privacy reasons, Apple Health does not expose direct cloud APIs to Windows desktop apps. Export your data from iPhone (Health → Profile → Export All Health Data) to get your local XML archive; direct Apple Health XML import is planned in an upcoming update.',
+                    'Esporta i dati da iPhone (Salute → Profilo → Esporta tutti i dati sanitari) e carica qui l’archivio .zip o il file export.xml. Elaborazione 100% locale, nessun dato inviato al cloud.',
+                    'Export your data from iPhone (Health → Profile → Export All Health Data) and upload the .zip archive or export.xml file here. Parsed 100% locally with zero cloud uploads.',
                   )}
                 </p>
+                <label className={`${BTN_DARK} inline-flex items-center gap-1.5 cursor-pointer`}>
+                  <span>{L('Carica export.xml / .zip', 'Upload export.xml / .zip')}</span>
+                  <input
+                    type="file"
+                    accept=".xml,.zip,.csv,.json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const form = new FormData();
+                      form.append('file', file);
+                      try {
+                        const r = await fetch(getApi('/api/integrations/health/import'), { method: 'POST', body: form });
+                        if (r.ok) {
+                          window.location.reload();
+                        }
+                      } catch {
+                        // ignore upload error silently
+                      } finally {
+                        e.target.value = '';
+                      }
+                    }}
+                  />
+                </label>
               </div>
             )}
 
@@ -1135,6 +1160,9 @@ export function HealthView({ getApi }: Props) {
             )}
           </div>
         )}
+
+        {/* Automatic Health Check-in (@salute, 100% local & opt-in) */}
+        <HealthCheckinCard getApi={getApi} />
       </div>
     </div>
   );
