@@ -183,7 +183,7 @@ function InteractiveStlViewer({ stlUrl }: { stlUrl: string }) {
       ctx.fillStyle = '#94a3b8';
       ctx.font = '13px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(loading ? 'Caricamento geometria 3D...' : 'Premi "Genera 3D" per visualizzare il modello', cssW / 2, cssH / 2);
+      ctx.fillText(loading ? 'Loading 3D geometry...' : 'Click "Generate 3D" to preview the model', cssW / 2, cssH / 2);
       return;
     }
 
@@ -350,7 +350,7 @@ function InteractiveStlViewer({ stlUrl }: { stlUrl: string }) {
           onClick={() => setWireframe(w => !w)}
           className="px-2.5 py-1 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-600/70 text-[11px] font-medium text-slate-200 cursor-pointer"
         >
-          {wireframe ? 'Solido' : 'Wireframe'}
+          {wireframe ? 'Solid' : 'Wireframe'}
         </button>
         <button
           type="button"
@@ -365,11 +365,11 @@ function InteractiveStlViewer({ stlUrl }: { stlUrl: string }) {
         </button>
       </div>
       <div className="absolute bottom-2 right-3 text-[10px] font-mono text-slate-400">
-        {triangles.length > 0 ? `${triangles.length.toLocaleString()} triangoli · Trascina per ruotare` : ''}
+        {triangles.length > 0 ? `${triangles.length.toLocaleString()} triangles · Drag to orbit` : ''}
       </div>
       {error && (
         <div className="absolute inset-x-3 bottom-8 rounded-xl bg-rose-950/90 border border-rose-700 px-3 py-2 text-xs text-rose-200">
-          Errore viewer STL: {error}
+          STL viewer error: {error}
         </div>
       )}
     </div>
@@ -391,8 +391,8 @@ function PcbBoardPreview({ spec }: { spec: Record<string, any> | null }) {
   return (
     <div className="rounded-2xl border border-emerald-900/50 bg-[#071c15] p-3">
       <div className="flex items-center justify-between text-[11px] text-emerald-300 font-mono mb-2">
-        <span>Anteprima PCB 2D ({bw} × {bh} mm)</span>
-        <span>{comps.length} componenti · {nets.length} net</span>
+        <span>2D PCB Preview ({bw} × {bh} mm)</span>
+        <span>{comps.length} components · {nets.length} nets</span>
       </div>
       <svg viewBox={`-4 -4 ${bw + 8} ${bh + 8}`} className="w-full max-h-[280px] rounded-xl bg-[#04120e]">
         <rect x={0} y={0} width={bw} height={bh} rx={1.5} fill="#0d4a34" stroke="#34d399" strokeWidth={0.4} />
@@ -639,8 +639,14 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
       if (data.bridge_token) setFusionTokenInput(data.bridge_token);
       setFusionNotice(
         data.bridge_online
-          ? `Connesso a Fusion 360 (${data.active_document || 'Design attivo'}) su ${data.bridge_url}!`
-          : `Configurazione salvata (${data.bridge_url}). Apri Fusion 360 con OmniLocalFusionBridge attivo per andare Online.`,
+          ? L(
+              `Connesso a Fusion 360 (${data.active_document || 'Design attivo'}) su ${data.bridge_url}!`,
+              `Connected to Fusion 360 (${data.active_document || 'Active design'}) on ${data.bridge_url}!`,
+            )
+          : L(
+              `Configurazione salvata (${data.bridge_url}). Apri Fusion 360 con OmniLocalFusionBridge attivo per andare Online.`,
+              `Configuration saved (${data.bridge_url}). Open Fusion 360 with OmniLocalFusionBridge running to go Online.`,
+            ),
       );
     } catch (e: any) {
       setErrorMsg(String(e?.message || e));
@@ -672,7 +678,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
       const res = await fetch(getApi('/api/cad/fusion/install-addin'), { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-      setFusionNotice(data.instructions || 'Add-In installato in Fusion 360.');
+      setFusionNotice(data.instructions || L('Add-In installato in Fusion 360.', 'Add-In installed in Fusion 360.'));
       await loadFusionStatus();
     } catch (e: any) {
       setErrorMsg(String(e?.message || e));
@@ -689,7 +695,12 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
       const res = await fetch(getApi('/api/cad/fusion/register-mcp'), { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-      setFusionNotice(`Server MCP Fusion 360 registrato (${data.tools_count || 0} tool sincronizzati).`);
+      setFusionNotice(
+        L(
+          `Server MCP Fusion 360 registrato (${data.tools_count || 0} tool sincronizzati).`,
+          `Fusion 360 MCP server registered (${data.tools_count || 0} tools synced).`,
+        ),
+      );
       await loadFusionStatus();
     } catch (e: any) {
       setErrorMsg(String(e?.message || e));
@@ -711,7 +722,12 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-      setFusionNotice(`Modello '${slug}' importato in Fusion 360 (${data.document_name || 'Design attivo'}).`);
+      setFusionNotice(
+        L(
+          `Modello '${slug}' importato in Fusion 360 (${data.document_name || 'Design attivo'}).`,
+          `Model '${slug}' imported into Fusion 360 (${data.document_name || 'Active design'}).`,
+        ),
+      );
       await loadFusionStatus();
     } catch (e: any) {
       setErrorMsg(String(e?.message || e));
@@ -889,9 +905,9 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
         {/* Mode selector */}
         <div className="flex flex-wrap items-center gap-2">
           {([
-            ['3d', 'Modelli 3D (STEP / STL)', Box],
-            ['pcb', 'Schede PCB (KiCad + ERC)', Cpu],
-            ['calc', 'Calcolatore Elettronico / SPICE', Zap],
+            ['3d', L('Modelli 3D (STEP / STL)', '3D Models (STEP / STL)'), Box],
+            ['pcb', L('Schede PCB (KiCad + ERC)', 'PCB Boards (KiCad + ERC)'), Cpu],
+            ['calc', L('Calcolatore Elettronico / SPICE', 'Electronics / SPICE Calculator'), Zap],
           ] as const).map(([id, label, Icon]) => (
             <button
               key={id}
@@ -973,28 +989,28 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                 {result3d?.metrics && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="rounded-2xl bg-white border border-[#ECE9E2] p-3">
-                      <div className="text-[10px] text-zinc-500">Dimensioni (mm)</div>
+                      <div className="text-[10px] text-zinc-500">{L('Dimensioni (mm)', 'Dimensions (mm)')}</div>
                       <div className="text-xs font-mono font-semibold text-zinc-900 mt-0.5">
                         {(result3d.metrics.bbox_mm || []).join(' × ')}
                       </div>
                     </div>
                     <div className="rounded-2xl bg-white border border-[#ECE9E2] p-3">
-                      <div className="text-[10px] text-zinc-500">Volume / Massa ({result3d.metrics.material})</div>
+                      <div className="text-[10px] text-zinc-500">{L('Volume / Massa', 'Volume / Mass')} ({result3d.metrics.material})</div>
                       <div className="text-xs font-mono font-semibold text-zinc-900 mt-0.5">
                         {result3d.metrics.volume_cm3} cm³ · {result3d.metrics.mass_g} g
                       </div>
                     </div>
                     <div className="rounded-2xl bg-white border border-[#ECE9E2] p-3">
-                      <div className="text-[10px] text-zinc-500">Topologia B-Rep</div>
+                      <div className="text-[10px] text-zinc-500">{L('Topologia B-Rep', 'B-Rep Topology')}</div>
                       <div className="text-xs font-mono font-semibold text-zinc-900 mt-0.5">
-                        {result3d.metrics.faces} facce · {result3d.metrics.edges} spigoli
+                        {result3d.metrics.faces} {L('facce', 'faces')} · {result3d.metrics.edges} {L('spigoli', 'edges')}
                       </div>
                     </div>
                     <div className="rounded-2xl bg-white border border-[#ECE9E2] p-3">
-                      <div className="text-[10px] text-zinc-500">Validità Solido</div>
+                      <div className="text-[10px] text-zinc-500">{L('Validità Solido', 'Solid Validity')}</div>
                       <div className={`text-xs font-semibold mt-0.5 flex items-center gap-1 ${result3d.metrics.is_valid ? 'text-emerald-700' : 'text-rose-700'}`}>
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        {result3d.metrics.is_valid ? 'Manifold OK' : 'Da verificare'}
+                        {result3d.metrics.is_valid ? 'Manifold OK' : L('Da verificare', 'Needs check')}
                       </div>
                     </div>
                   </div>
@@ -1070,7 +1086,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                       <FileCode2 className="h-4 w-4 text-blue-600" />
-                      Script Parametrico Build123d (Python)
+                      {L('Script Parametrico Build123d (Python)', 'Parametric Build123d Script (Python)')}
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {templates.filter(t => t.kind === '3d').map(tpl => (
@@ -1098,7 +1114,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                         setName3d(e.target.value);
                         setSlug3d(e.target.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 40));
                       }}
-                      placeholder="Nome pezzo 3D"
+                      placeholder={L('Nome pezzo 3D', '3D part name')}
                       className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-1.5 text-xs text-zinc-900"
                     />
                     <select
@@ -1112,7 +1128,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                     </select>
                     <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] text-xs text-zinc-700 cursor-pointer">
                       <input type="checkbox" checked={exportDxf} onChange={e => setExportDxf(e.target.checked)} />
-                      Esporta anche 2D .DXF
+                      {L('Esporta anche 2D .DXF', 'Also export 2D .DXF')}
                     </label>
                   </div>
 
@@ -1132,7 +1148,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                     >
                       {busy3d ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                      {busy3d ? 'Compilazione B-Rep...' : 'Genera 3D (.STEP + .STL)'}
+                      {busy3d ? L('Compilazione B-Rep...', 'Compiling B-Rep...') : L('Genera 3D (.STEP + .STL)', 'Generate 3D (.STEP + .STL)')}
                     </button>
                   </div>
                 </div>
@@ -1148,10 +1164,12 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-zinc-900 flex items-center gap-1.5">
                         <Layers className="h-4 w-4 text-emerald-600" />
-                        Risultato ERC & Export KiCad
+                        {L('Risultato ERC & Export KiCad', 'ERC Results & KiCad Export')}
                       </span>
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${resultPcb.metrics.erc_passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                        {resultPcb.metrics.erc_passed ? 'ERC OK (0 errori)' : `${resultPcb.metrics.erc_errors.length} errori ERC`}
+                        {resultPcb.metrics.erc_passed
+                          ? L('ERC OK (0 errori)', 'ERC OK (0 errors)')
+                          : L(`${resultPcb.metrics.erc_errors.length} errori ERC`, `${resultPcb.metrics.erc_errors.length} ERC errors`)}
                       </span>
                     </div>
                     {(resultPcb.metrics.erc_warnings || []).map((w: string, i: number) => (
@@ -1175,11 +1193,11 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
 
                 <div className="rounded-3xl bg-white border border-[#ECE9E2] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-zinc-800">Specifica Circuito KiCad (JSON)</span>
+                    <span className="text-xs font-semibold text-zinc-800">{L('Specifica Circuito KiCad (JSON)', 'KiCad Circuit Spec (JSON)')}</span>
                     <input
                       value={slugPcb}
                       onChange={e => setSlugPcb(e.target.value)}
-                      placeholder="slug scheda"
+                      placeholder={L('slug scheda', 'board slug')}
                       className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-1 text-xs font-mono text-zinc-900"
                     />
                   </div>
@@ -1198,7 +1216,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                     >
                       {busyPcb ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Cpu className="h-3.5 w-3.5" />}
-                      Genera KiCad (.kicad_sch + .kicad_pcb + BOM + SPICE)
+                      {L('Genera KiCad (.kicad_sch + .kicad_pcb + BOM + SPICE)', 'Generate KiCad (.kicad_sch + .kicad_pcb + BOM + SPICE)')}
                     </button>
                   </div>
                 </div>
@@ -1209,10 +1227,10 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
               <div className="rounded-3xl bg-white border border-[#ECE9E2] p-5 space-y-4">
                 <div className="flex flex-wrap gap-2">
                   {([
-                    ['buck_stage', 'Convertitore Buck'],
-                    ['rc_filter', 'Filtro RC'],
-                    ['voltage_divider', 'Partitore Tensione'],
-                    ['led_resistor', 'Resistenza LED'],
+                    ['buck_stage', L('Convertitore Buck', 'Buck Converter')],
+                    ['rc_filter', L('Filtro RC', 'RC Filter')],
+                    ['voltage_divider', L('Partitore Tensione', 'Voltage Divider')],
+                    ['led_resistor', L('Resistenza LED', 'LED Resistor')],
                   ] as const).map(([cid, lbl]) => (
                     <button
                       key={cid}
@@ -1276,7 +1294,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer"
                 >
                   <Wrench className="h-3.5 w-3.5" />
-                  Calcola
+                  {L('Calcola', 'Calculate')}
                 </button>
 
                 {calcResult && (
@@ -1308,22 +1326,28 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   {fusionStatus?.bridge_online
                     ? 'Online'
                     : fusionStatus?.addin_installed
-                      ? 'Add-In pronto'
-                      : 'Da configurare'}
+                      ? L('Add-In pronto', 'Add-In ready')
+                      : L('Da configurare', 'Setup needed')}
                 </span>
               </div>
 
               <p className="text-[11px] text-zinc-600 leading-relaxed">
                 {fusionStatus?.bridge_online
-                  ? `Connesso a Fusion 360 (${fusionStatus.active_document || 'nessun design aperto'}) · ${fusionStatus.bodies_count || 0} corpi · ${fusionStatus.parameters_count || 0} parametri.`
-                  : 'Comanda Fusion 360 da telefono, browser o chat (locale o su un altro PC via Tailscale/LAN). Scarica lo ZIP sul PC con Fusion, lancia Installa_Su_Questo_PC.bat e incolla qui l’URL.'}
+                  ? L(
+                      `Connesso a Fusion 360 (${fusionStatus.active_document || 'nessun design aperto'}) · ${fusionStatus.bodies_count || 0} corpi · ${fusionStatus.parameters_count || 0} parametri.`,
+                      `Connected to Fusion 360 (${fusionStatus.active_document || 'no active design'}) · ${fusionStatus.bodies_count || 0} bodies · ${fusionStatus.parameters_count || 0} parameters.`,
+                    )
+                  : L(
+                      'Comanda Fusion 360 da telefono, browser o chat (locale o su un altro PC via Tailscale/LAN). Scarica lo ZIP sul PC con Fusion, lancia Installa_Su_Questo_PC.bat e incolla qui l’URL.',
+                      'Control Fusion 360 from phone, browser, or chat (locally or on another PC via Tailscale/LAN). Download the ZIP on the Fusion PC, run Installa_Su_Questo_PC.bat, and paste the URL here.',
+                    )}
               </p>
 
               {/* URL & Token per controllo locale o remoto via Tailscale/LAN */}
               <div className="space-y-1.5 rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] p-2.5">
                 <label className="block space-y-0.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                    URL Fusion Bridge (locale o IP Tailscale:9099)
+                    {L('URL Fusion Bridge (locale o IP Tailscale:9099)', 'Fusion Bridge URL (local or Tailscale IP:9099)')}
                   </span>
                   <input
                     value={fusionUrlInput}
@@ -1334,7 +1358,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                 </label>
                 <label className="block space-y-0.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                    Token Bridge (già incluso nello ZIP)
+                    {L('Token Bridge (già incluso nello ZIP)', 'Bridge Token (included in the ZIP)')}
                   </span>
                   <input
                     value={fusionTokenInput}
@@ -1350,13 +1374,13 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                     onClick={() => void handleSaveFusionConfig()}
                     className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
                   >
-                    {fusionBusy === 'config' ? 'Test...' : 'Salva e testa'}
+                    {fusionBusy === 'config' ? L('Test...', 'Testing...') : L('Salva e testa', 'Save & test')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void loadFusionStatus()}
                     className="p-1.5 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-600 cursor-pointer"
-                    title="Ricontrolla stato Fusion 360"
+                    title={L('Ricontrolla stato Fusion 360', 'Refresh Fusion 360 status')}
                   >
                     <RefreshCw className="h-3 w-3" />
                   </button>
@@ -1370,7 +1394,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-semibold"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Pacchetto .ZIP (altro PC)
+                  {L('Pacchetto .ZIP (altro PC)', '.ZIP Package (other PC)')}
                 </a>
                 <button
                   type="button"
@@ -1379,10 +1403,10 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   className="px-3 py-1.5 rounded-full bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] disabled:opacity-50 text-zinc-800 text-[11px] font-semibold cursor-pointer"
                 >
                   {fusionBusy === 'install'
-                    ? 'Installazione...'
+                    ? L('Installazione...', 'Installing...')
                     : fusionStatus?.addin_installed
-                      ? 'Aggiorna su questo PC'
-                      : 'Installa su questo PC'}
+                      ? L('Aggiorna su questo PC', 'Update on this PC')
+                      : L('Installa su questo PC', 'Install on this PC')}
                 </button>
                 <button
                   type="button"
@@ -1393,8 +1417,8 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                   {fusionBusy === 'mcp'
                     ? 'Sync MCP...'
                     : fusionStatus?.mcp_registered
-                      ? `MCP attivo (${fusionStatus.mcp_tools_count || 0} tool)`
-                      : 'Attiva Server MCP'}
+                      ? L(`MCP attivo (${fusionStatus.mcp_tools_count || 0} tool)`, `MCP active (${fusionStatus.mcp_tools_count || 0} tools)`)
+                      : L('Attiva Server MCP', 'Enable MCP Server')}
                 </button>
                 {fusionStatus?.bridge_online && (
                   <button
@@ -1403,7 +1427,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                     onClick={() => void handleCaptureFusionViewport()}
                     className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
                   >
-                    {fusionBusy === 'shot' ? 'Cattura...' : 'Vedi schermo Fusion'}
+                    {fusionBusy === 'shot' ? L('Cattura...', 'Capturing...') : L('Vedi schermo Fusion', 'Capture Fusion viewport')}
                   </button>
                 )}
               </div>
@@ -1559,15 +1583,19 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                 <FolderOpen className="h-4 w-4 text-blue-600" />
-                Progetti CAD / PCB ({projects.length})
+                {L(`Progetti CAD / PCB (${projects.length})`, `CAD / PCB Projects (${projects.length})`)}
               </span>
-              <button type="button" onClick={() => void loadAll()} className="p-1 text-zinc-400 hover:text-zinc-800 cursor-pointer" title="Aggiorna">
+              <button type="button" onClick={() => void loadAll()} className="p-1 text-zinc-400 hover:text-zinc-800 cursor-pointer" title={L('Aggiorna', 'Refresh')}>
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
             </div>
             {projects.length === 0 ? (
               <p className="text-xs text-zinc-500">
-                Nessun progetto generato ancora. Premi &quot;Genera 3D&quot; oppure chiedi in chat con <code className="font-mono">/cad</code>.
+                {L(
+                  'Nessun progetto generato ancora. Premi "Genera 3D" oppure chiedi in chat con ',
+                  'No projects generated yet. Click "Generate 3D" or ask in chat with ',
+                )}
+                <code className="font-mono">/cad</code>.
               </p>
             ) : (
               <div className="space-y-2 max-h-[540px] overflow-y-auto pr-1">
@@ -1588,7 +1616,7 @@ export function CadStudioView({ getApi }: { getApi: (path: string) => string }) 
                           await loadAll();
                         }}
                         className="p-1 text-zinc-400 hover:text-rose-600 cursor-pointer shrink-0"
-                        title="Elimina progetto"
+                        title={L('Elimina progetto', 'Delete project')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

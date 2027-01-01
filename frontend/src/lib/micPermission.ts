@@ -19,12 +19,18 @@ export async function micBlockReason(): Promise<string | null> {
       httpsUrl = String(st?.tailscale_https_url || '').trim();
     }
   } catch { /* rete: messaggio generico sotto */ }
-  return (
-    'Microfono bloccato: il browser richiede una connessione sicura (HTTPS) per il microfono. ' +
-    (httpsUrl
-      ? `Apri OmniLocal da ${httpsUrl} (stesso server, via Tailscale) invece che dall'indirizzo http:// attuale, poi riprova a dettare.`
-      : 'Apri OmniLocal dall\'URL https:// (Tailscale, porta 8443) invece che dall\'IP http:// attuale, poi riprova.')
-  );
+  const isIt = (() => {
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it'; } catch { return false; }
+  })();
+  return isIt
+    ? 'Microfono bloccato: il browser richiede una connessione sicura (HTTPS) per il microfono. ' +
+      (httpsUrl
+        ? `Apri Omniko da ${httpsUrl} (stesso server, via Tailscale) invece che dall'indirizzo http:// attuale, poi riprova a dettare.`
+        : "Apri Omniko dall'URL https:// (Tailscale, porta 8443) invece che dall'IP http:// attuale, poi riprova.")
+    : 'Microphone blocked: the browser requires a secure connection (HTTPS) for microphone access. ' +
+      (httpsUrl
+        ? `Open Omniko at ${httpsUrl} (same server, via Tailscale) instead of the current http:// address, then try again.`
+        : 'Open Omniko via https:// (Tailscale, port 8443) instead of the current http:// IP, then try again.');
 }
 
 export async function ensureMicPermission(): Promise<boolean> {

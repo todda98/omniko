@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, FolderGit2, MessageSquare, Search, X } from 'lucide-react';
 import type { Conversation, ProjectItem } from '../types';
 import { buildSearchIndex, filterSearchResults, type SearchPaletteItem } from '../lib/searchPalette';
+import { useI18n } from '../lib/i18n';
 
 interface SearchPaletteModalProps {
   open: boolean;
@@ -11,10 +12,10 @@ interface SearchPaletteModalProps {
   onSelectResult: (item: SearchPaletteItem) => void | Promise<void>;
 }
 
-const KIND_LABELS: Record<SearchPaletteItem['kind'], string> = {
-  destination: 'Destinazione',
-  chat: 'Chat recente',
-  project: 'Progetto',
+const KIND_LABELS: Record<SearchPaletteItem['kind'], { it: string; en: string }> = {
+  destination: { it: 'Destinazione', en: 'Screen' },
+  chat: { it: 'Chat recente', en: 'Recent chat' },
+  project: { it: 'Progetto', en: 'Project' },
 };
 
 /**
@@ -30,6 +31,7 @@ export function SearchPaletteModal({
   projects,
   onSelectResult,
 }: SearchPaletteModalProps) {
+  const { lang, L } = useI18n();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -94,7 +96,7 @@ export function SearchPaletteModal({
       className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-[8vh] sm:pt-[12vh]"
       role="dialog"
       aria-modal="true"
-      aria-label="Ricerca rapida"
+      aria-label={L('Ricerca rapida', 'Quick search')}
       onKeyDown={handleKeyDown}
     >
       <div className="fixed inset-0 bg-black/45 backdrop-blur-[1px]" onClick={handleCloseOnly} aria-hidden="true" />
@@ -109,25 +111,28 @@ export function SearchPaletteModal({
               setQuery(e.target.value);
               setActiveIdx(0);
             }}
-            placeholder="Vai a schermata, chat recente o progetto..."
-            aria-label="Cerca destinazioni, chat recenti e progetti"
+            placeholder={L('Vai a schermata, chat recente o progetto...', 'Go to screen, recent chat, or project...')}
+            aria-label={L('Cerca destinazioni, chat recenti e progetti', 'Search screens, recent chats, and projects')}
             aria-activedescendant={boundedIdx >= 0 && results[boundedIdx] ? `ol-sp-opt-${results[boundedIdx].id}` : undefined}
             className="flex-1 min-w-0 bg-transparent border-0 text-sm text-zinc-900 placeholder-zinc-400 outline-none"
           />
           <button
             type="button"
             onClick={handleCloseOnly}
-            aria-label="Chiudi ricerca rapida"
+            aria-label={L('Chiudi ricerca rapida', 'Close quick search')}
             className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full text-zinc-500 hover:bg-[#F3F1EA] hover:text-zinc-900 cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div role="listbox" aria-label="Risultati ricerca" className="overflow-y-auto p-1.5 space-y-0.5">
+        <div role="listbox" aria-label={L('Risultati ricerca', 'Search results')} className="overflow-y-auto p-1.5 space-y-0.5">
           {results.length === 0 ? (
             <div className="px-4 py-8 text-center text-xs text-zinc-500">
-              Nessuna corrispondenza per &quot;{query}&quot; tra destinazioni, chat e progetti.
+              {L(
+                `Nessuna corrispondenza per "${query}" tra destinazioni, chat e progetti.`,
+                `No matches for "${query}" across screens, chats, and projects.`,
+              )}
             </div>
           ) : (
             results.map((item, idx) => {
@@ -159,7 +164,7 @@ export function SearchPaletteModal({
                     <div className="text-[11px] text-zinc-500 truncate">{item.subtitle}</div>
                   </div>
                   <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-[#ECE9E2] bg-white text-zinc-600 shrink-0">
-                    {KIND_LABELS[item.kind]}
+                    {KIND_LABELS[item.kind][lang]}
                   </span>
                 </button>
               );
@@ -168,8 +173,8 @@ export function SearchPaletteModal({
         </div>
 
         <div className="px-3.5 py-2 border-t border-[#ECE9E2] bg-[#FBFAF7] flex items-center justify-between gap-2 text-[11px] text-zinc-500">
-          <span>Destinazioni · Chat · Progetti</span>
-          <span className="hidden sm:inline font-mono">↑↓ scorri · Invio apri · Esc chiudi</span>
+          <span>{L('Destinazioni · Chat · Progetti', 'Screens · Chats · Projects')}</span>
+          <span className="hidden sm:inline font-mono">{L('↑↓ scorri · Invio apri · Esc chiudi', '↑↓ navigate · Enter open · Esc close')}</span>
         </div>
       </div>
     </div>

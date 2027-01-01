@@ -3,6 +3,7 @@ import type { AppTab, GalleryItem, ImageModel, MediaJobStatus } from '../types';
 import type { ApiUrlResolver } from '../lib/api';
 import { ensureNotificationPermission, notifyCompletion } from '../lib/notifications';
 import { rememberMediaTicket, withApiToken } from '../lib/server';
+import { pickLang } from '../lib/i18n';
 import {
   isMediaJobBusyUi,
   isMediaJobGpuActive,
@@ -123,11 +124,14 @@ export function useMediaStudio(
       });
       if (!d.browser_connected) {
         setRequestError(
-          'Daemon Colab attivo, ma la scheda Google Colab non ha completato il collegamento entro 60s. Accedi a Google Colab nel browser (imposta GPU L4/A100/T4) e clicca di nuovo "Apri Colab & Collega".',
+          pickLang(
+            'Daemon Colab attivo, ma la scheda Google Colab non ha completato il collegamento entro 60s. Accedi a Google Colab nel browser (imposta GPU L4/A100/T4) e clicca di nuovo "Apri Colab & Collega".',
+            'Colab daemon is active, but the Google Colab tab did not finish connecting within 60s. Sign into Google Colab in your browser (select L4/A100/T4 GPU) and click "Open Colab & Connect" again.',
+          ),
         );
       }
     } catch (err: any) {
-      setRequestError(`Errore collegamento Google Colab: ${String(err?.message || err)}`);
+      setRequestError(pickLang(`Errore collegamento Google Colab: ${String(err?.message || err)}`, `Google Colab connection error: ${String(err?.message || err)}`));
     } finally {
       setColabConnecting(false);
     }
@@ -156,14 +160,14 @@ export function useMediaStudio(
         .map((m: any) => ({
           id: m.path,
           name: m.name.replace(/\.(safetensors|ckpt)$/i, ''),
-          badge: 'Locale',
-          family: 'Rilevato',
-          description: `Pesi rilevati sul disco (${m.size_gb} GB): ${m.path}`,
+          badge: pickLang('Locale', 'Local'),
+          family: pickLang('Rilevato', 'Detected'),
+          description: pickLang(`Pesi rilevati sul disco (${m.size_gb} GB): ${m.path}`, `Weights found on disk (${m.size_gb} GB): ${m.path}`),
           vram_mb: Math.round(m.size_gb * 1024),
           default_steps: 20,
           default_guidance: 4.0,
           recommended: false,
-          tags: ['Locale', 'Auto-Scan'],
+          tags: [pickLang('Locale', 'Local'), 'Auto-Scan'],
           is_cached: true,
           cached_gb: m.size_gb,
           total_gb: m.size_gb,
@@ -266,8 +270,8 @@ export function useMediaStudio(
         fetchGallery();
         if (shouldNotifyJobCompletion(data, notifiedJobIdsRef.current)) {
           void notifyCompletion(
-            'Immagine pronta',
-            data.message || 'La generazione in Media Studio è completata.',
+            pickLang('Immagine pronta', 'Image ready'),
+            data.message || pickLang('La generazione in Media Studio è completata.', 'Media Studio generation is complete.'),
           );
         }
       }
@@ -372,7 +376,7 @@ export function useMediaStudio(
         }
       } else {
         const err = await res.json();
-        alert(err.detail || 'Impossibile migliorare il prompt in questo momento.');
+        alert(err.detail || pickLang('Impossibile migliorare il prompt in questo momento.', 'Unable to enhance prompt right now.'));
       }
     } catch (e) {
       console.error('Errore miglioramento prompt:', e);
@@ -385,7 +389,7 @@ export function useMediaStudio(
     const selectedCfg = imageModels.find(m => m.id === selectedImageModel);
     const is3dModel = selectedCfg?.media_type === '3d' || selectedImageModel === 'Hunyuan3D-2';
     const effectivePrompt =
-      imagePrompt.trim() || (is3dModel && inputImage ? 'Foto -> Modello 3D .GLB (Hunyuan3D-2)' : '');
+      imagePrompt.trim() || (is3dModel && inputImage ? pickLang('Foto -> Modello 3D .GLB (Hunyuan3D-2)', 'Photo -> 3D .GLB Model (Hunyuan3D-2)') : '');
     if (!effectivePrompt || isMediaJobBusyUi(mediaJob.status)) return;
     void ensureNotificationPermission();
 
@@ -402,12 +406,12 @@ export function useMediaStudio(
       status: 'submitting',
       progress_pct: 0,
       message: is3dModel
-        ? `Invio richiesta Foto -> 3D .GLB su ${targetGpuLabel}...`
+        ? pickLang(`Invio richiesta Foto -> 3D .GLB su ${targetGpuLabel}...`, `Sending Photo -> 3D .GLB request to ${targetGpuLabel}...`)
         : maskImage && inputImage
-        ? `Invio richiesta inpainting su ${targetGpuLabel}...`
+        ? pickLang(`Invio richiesta inpainting su ${targetGpuLabel}...`, `Sending inpainting request to ${targetGpuLabel}...`)
         : inputImage
-        ? `Invio richiesta modifica immagine su ${targetGpuLabel}...`
-        : `Invio richiesta generazione su ${targetGpuLabel}...`,
+        ? pickLang(`Invio richiesta modifica immagine su ${targetGpuLabel}...`, `Sending image-edit request to ${targetGpuLabel}...`)
+        : pickLang(`Invio richiesta generazione su ${targetGpuLabel}...`, `Sending generation request to ${targetGpuLabel}...`),
     });
 
     try {
@@ -463,7 +467,12 @@ export function useMediaStudio(
       console.error('Errore generazione immagine:', e);
       if (reqEpoch !== serverEpochRef.current) return;
       setMediaJob(prevJob.status === 'submitting' ? { status: 'idle', progress_pct: 0, message: '' } : prevJob);
-      setRequestError('Connessione al server assente o interrotta. Prompt e parametri sono stati conservati.');
+      setRequestError(
+        pickLang(
+          'Connessione al server assente o interrotta. Prompt e parametri sono stati conservati.',
+          'Server connection missing or lost. Your prompt and parameters were kept.',
+        ),
+      );
     }
   };
 
@@ -491,7 +500,7 @@ export function useMediaStudio(
     setMediaJob({
       ...prevJob,
       status: 'cancelling',
-      message: 'Annullamento richiesto...',
+      message: pickLang('Annullamento richiesto...', 'Cancellation requested...'),
     });
 
     try {
@@ -525,13 +534,13 @@ export function useMediaStudio(
       console.error('Errore annullamento operazione media:', e);
       if (reqEpoch !== serverEpochRef.current) return;
       setMediaJob(prevJob);
-      setRequestError('Impossibile contattare il server per annullare la generazione.');
+      setRequestError(pickLang('Impossibile contattare il server per annullare la generazione.', 'Unable to reach server to cancel generation.'));
     }
   };
 
   const handleDeleteGalleryItem = async (imgId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Vuoi eliminare questa immagine dalla galleria?')) return;
+    if (!confirm(pickLang('Vuoi eliminare questa immagine dalla galleria?', 'Delete this image from the gallery?'))) return;
     try {
       const res = await fetch(getApi(`/api/media/gallery/${imgId}`), {
         method: 'DELETE',

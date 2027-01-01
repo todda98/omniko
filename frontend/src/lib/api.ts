@@ -50,7 +50,7 @@ export async function apiJson<T>(
 export async function createConversationApi(
   getApi: ApiUrlResolver,
   model: string,
-  title = 'Nuova Chat',
+  title = 'New Chat',
 ): Promise<Conversation> {
   return apiJson<Conversation>(getApi, '/api/conversations', {
     method: 'POST',

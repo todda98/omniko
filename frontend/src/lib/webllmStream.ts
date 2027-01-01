@@ -63,7 +63,7 @@ export async function executeWebLlmStreamWithEngine(
     }
     return {
       status: 'error',
-      message: err?.message || 'Errore inizializzazione WebGPU locale.',
+      message: err?.message || (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? 'Errore inizializzazione WebGPU locale.' : 'Local WebGPU initialization error.'),
       partialText: '',
     };
   }
@@ -140,7 +140,7 @@ export async function executeWebLlmStreamWithEngine(
     }
     return {
       status: 'error',
-      message: err?.message || 'Errore esecuzione WebGPU locale.',
+      message: err?.message || (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? 'Errore esecuzione WebGPU locale.' : 'Local WebGPU execution error.'),
       partialText: full,
     };
   } finally {
@@ -186,7 +186,7 @@ export function resolveWebLlmUiAction(params: {
   if (outcome.status === 'completed') {
     return {
       action: 'append_completed',
-      content: outcome.text || '⚠️ Nessun token generato on-device.',
+      content: outcome.text || (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? '⚠️ Nessun token generato on-device.' : '⚠️ No tokens generated on-device.'),
       shouldFallbackToServer: false,
     };
   }

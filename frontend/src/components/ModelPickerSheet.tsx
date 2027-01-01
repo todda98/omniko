@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Cpu, Globe, X, Zap } from 'lucide-react';
 import type { AppTab, GlobalSettings, ImageModel, ModelItem, ServerStatus } from '../types';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   open: boolean;
@@ -48,6 +49,7 @@ export function ModelPickerSheet({
   onSelectImageModel,
   onOpenSettings,
 }: Props) {
+  const { L } = useI18n();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -65,7 +67,7 @@ export function ModelPickerSheet({
   const close = () => onClose();
 
   const content = (
-    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={activeTab === 'media' ? 'Modello immagine' : 'Modello e provider'}>
+    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={activeTab === 'media' ? L('Modello immagine', 'Image model') : L('Modello e provider', 'Model & provider')}>
       {/* backdrop */}
       <div
         className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
@@ -79,13 +81,13 @@ export function ModelPickerSheet({
             <span className="h-1 w-8 rounded-full bg-[#E3E0D6]" aria-hidden="true" />
           </div>
           <span className="text-xs font-semibold text-zinc-700">
-            {activeTab === 'media' ? 'Modello immagine' : 'Modello & provider'}
+            {activeTab === 'media' ? L('Modello immagine', 'Image model') : L('Modello & provider', 'Model & provider')}
           </span>
           <button
             type="button"
             onClick={close}
             className="p-1.5 rounded-full text-zinc-500 hover:bg-[#F3F1EA] cursor-pointer"
-            aria-label="Chiudi"
+            aria-label={L('Chiudi', 'Close')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -120,7 +122,7 @@ export function ModelPickerSheet({
           ) : (
             <>
               <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                In locale (PC / GPU)
+                {L('In locale (PC / GPU)', 'Local (PC / GPU)')}
               </p>
               <button
                 type="button"
@@ -135,7 +137,7 @@ export function ModelPickerSheet({
                 }`}
               >
                 <span className="flex items-center gap-2 truncate">
-                  <Cpu className="h-4 w-4 shrink-0" /> GPU locale (llama.cpp GGUF)
+                  <Cpu className="h-4 w-4 shrink-0" /> {L('GPU locale (llama.cpp GGUF)', 'Local GPU (llama.cpp GGUF)')}
                 </span>
                 {provider === 'local' && <Check className="h-4 w-4 shrink-0" />}
               </button>
@@ -157,7 +159,7 @@ export function ModelPickerSheet({
                 <span className="flex items-center gap-2 truncate">
                   <Zap className="h-4 w-4 shrink-0" />
                   <span className="truncate">
-                    Strata{strataInstances.length ? ' ●' : ''} (Locale via API) ·{' '}
+                    Strata{strataInstances.length ? ' ●' : ''} ({L('Locale via API', 'Local via API')}) ·{' '}
                     {strataInstances[0]?.model_id || settings.strata_model || 'qwen4-35b-a3b-balanced'}
                   </span>
                 </span>
@@ -165,7 +167,7 @@ export function ModelPickerSheet({
               </button>
 
               <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 border-t border-[#ECE9E2]">
-                Tramite API (Cloud / Esterno)
+                {L('Tramite API (Cloud / Esterno)', 'Via API (Cloud / External)')}
               </p>
               <button
                 type="button"
@@ -191,7 +193,7 @@ export function ModelPickerSheet({
                   <Globe className="h-4 w-4 shrink-0" />
                   {settings.api_model
                     ? `${(settings.api_provider_preset || 'API').replace(/^./, c => c.toUpperCase())} · ${settings.api_model}`
-                    : 'Configura API esterna (OpenRouter, OpenAI...)'}
+                    : L('Configura API esterna (OpenRouter, OpenAI...)', 'Configure external API (OpenRouter, OpenAI...)')}
                 </span>
                 {provider === 'api' && <Check className="h-4 w-4 shrink-0" />}
               </button>
@@ -199,7 +201,7 @@ export function ModelPickerSheet({
               {provider === 'local' && (
                 <>
                   <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-                    {deviceTarget === 'device' ? 'Modelli dispositivo' : 'Modelli GPU'}
+                    {deviceTarget === 'device' ? L('Modelli dispositivo', 'On-device models') : L('Modelli GPU', 'GPU models')}
                   </p>
                   {localModels.map(m => {
                     const active = m.id === selectedModel;
@@ -223,7 +225,7 @@ export function ModelPickerSheet({
                           <div className="break-all leading-snug">{cleanLabel}</div>
                           <div className="text-[10px] text-zinc-500 flex items-center gap-1.5 mt-0.5">
                             {m.vram_mb ? <span>{(m.vram_mb / 1024).toFixed(1)} GB</span> : null}
-                            {m.active && <span className="text-emerald-700 font-semibold">• Attivo su GPU</span>}
+                            {m.active && <span className="text-emerald-700 font-semibold">• {L('Attivo su GPU', 'Active on GPU')}</span>}
                           </div>
                         </div>
                         {active && <Check className="h-4 w-4 shrink-0" />}

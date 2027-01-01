@@ -349,6 +349,14 @@ export type ProgramNavigationResult =
   | { type: 'action'; kind: 'cli' | 'mcp' }
   | { type: 'invalid'; fallbackTab: AppTab; message: string };
 
+function pickLang(it: string, en: string): string {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? it : en;
+  } catch {
+    return en;
+  }
+}
+
 export function resolveProgramNavigation(program: {
   id?: unknown;
   name?: unknown;
@@ -360,20 +368,23 @@ export function resolveProgramNavigation(program: {
     return {
       type: 'invalid',
       fallbackTab: 'programs',
-      message: 'Programma non valido o mancante.',
+      message: pickLang('Programma non valido o mancante.', 'Invalid or missing program.'),
     };
   }
   const kind = String(program.kind || '').trim().toLowerCase();
-  const title = String(program.name || program.id || 'Programma').trim();
+  const title = String(program.name || program.id || pickLang('Programma', 'Program')).trim();
   if (kind === 'internal') {
     if (isAppTab(program.target_tab)) {
       return { type: 'internal', tab: program.target_tab };
     }
-    const rawTarget = String(program.target_tab || '').trim() || '(mancante)';
+    const rawTarget = String(program.target_tab || '').trim() || pickLang('(mancante)', '(missing)');
     return {
       type: 'invalid',
       fallbackTab: 'programs',
-      message: `La vista interna "${title}" punta a una destinazione non valida ("${rawTarget}").`,
+      message: pickLang(
+        `La vista interna "${title}" punta a una destinazione non valida ("${rawTarget}").`,
+        `Internal view "${title}" points to an invalid target ("${rawTarget}").`,
+      ),
     };
   }
   if (kind === 'webapp') {
@@ -382,7 +393,10 @@ export function resolveProgramNavigation(program: {
       return {
         type: 'invalid',
         fallbackTab: 'programs',
-        message: `La webapp "${title}" non ha un indirizzo valido.`,
+        message: pickLang(
+          `La webapp "${title}" non ha un indirizzo valido.`,
+          `Web app "${title}" does not have a valid URL.`,
+        ),
       };
     }
     return { type: 'webapp', url: rawUrl, title };
@@ -393,6 +407,9 @@ export function resolveProgramNavigation(program: {
   return {
     type: 'invalid',
     fallbackTab: 'programs',
-    message: `Tipo di programma non supportato per "${title}": "${kind || 'sconosciuto'}".`,
+    message: pickLang(
+      `Tipo di programma non supportato per "${title}": "${kind || 'sconosciuto'}".`,
+      `Unsupported program type for "${title}": "${kind || 'unknown'}".`,
+    ),
   };
 }

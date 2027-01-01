@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Radio, ShieldCheck, Coins, Play, Square, RefreshCw, Send } from 'lucide-react';
+import { useI18n } from './lib/i18n';
 
 interface MeshPanelProps {
   getApi: (path: string) => string;
 }
 
 export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
+  const { L } = useI18n();
   const [meshStatus, setMeshStatus] = useState<any>(null);
   const [peers, setPeers] = useState<any[]>([]);
   const [relayUrl, setRelayUrl] = useState<string>('ws://127.0.0.1:8000/ws/mesh/worker');
   const [workerMode, setWorkerMode] = useState<'auto' | 'llm' | 'media'>('auto');
   const [busy, setBusy] = useState(false);
-  const [testPrompt, setTestPrompt] = useState('Ciao, rispondi in 1 riga confermando E2EE attiva.');
+  const [testPrompt, setTestPrompt] = useState(() =>
+    L('Ciao, rispondi in 1 riga confermando E2EE attiva.', 'Hello, reply in 1 line confirming E2EE is active.'),
+  );
   const [testOutput, setTestOutput] = useState<string | null>(null);
 
   const refresh = async () => {
@@ -60,7 +64,7 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
   const runE2eeTest = async () => {
     if (!testPrompt.trim()) return;
     setBusy(true);
-    setTestOutput('Invio job cifrato X25519 al peer Mesh...');
+    setTestOutput(L('Invio job cifrato X25519 al peer Mesh...', 'Sending X25519-encrypted job to Mesh peer...'));
     try {
       const res = await fetch(getApi('/api/mesh/dispatch'), {
         method: 'POST',
@@ -76,7 +80,7 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
       });
       const data = await res.json();
       if (!res.ok) {
-        setTestOutput(`Errore: ${data.detail || 'Impossibile completare job Mesh'}`);
+        setTestOutput(`${L('Errore', 'Error')}: ${data.detail || L('Impossibile completare job Mesh', 'Could not complete Mesh job')}`);
       } else {
         setTestOutput(
           `[${data.worker_gpu} • ${data.points_settled} pts]\n${data.result?.content || ''}`
@@ -84,7 +88,7 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
         refresh();
       }
     } catch (e: any) {
-      setTestOutput(`Errore: ${e?.message || e}`);
+      setTestOutput(`${L('Errore', 'Error')}: ${e?.message || e}`);
     } finally {
       setBusy(false);
     }
@@ -112,7 +116,7 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
                 : 'bg-[#F3F1EA] text-zinc-600 border border-[#E3E0D6]'
             }`}
           >
-            {worker.connected ? 'Tunnel Attivo' : 'Offline'}
+            {worker.connected ? L('Tunnel Attivo', 'Tunnel Active') : 'Offline'}
           </span>
         </div>
       </div>
@@ -122,9 +126,9 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
           <ShieldCheck className="h-3.5 w-3.5" /> X25519 + AES-256-GCM Blind Relay
         </span>
         <span>•</span>
-        <span>Ruolo: <strong className="text-zinc-900">{worker.role || 'node'}</strong></span>
+        <span>{L('Ruolo:', 'Role:')} <strong className="text-zinc-900">{worker.role || 'node'}</strong></span>
         <span>•</span>
-        <span>Peer online: <strong className="text-zinc-900">{peers.length}</strong></span>
+        <span>{L('Peer online:', 'Online peers:')} <strong className="text-zinc-900">{peers.length}</strong></span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -141,8 +145,8 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
           className="bg-white border border-[#E3E0D6] rounded-lg px-2 py-1.5 text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
         >
           <option value="auto">LLM + Media</option>
-          <option value="llm">Solo LLM</option>
-          <option value="media">Solo Media</option>
+          <option value="llm">{L('Solo LLM', 'LLM only')}</option>
+          <option value="media">{L('Solo Media', 'Media only')}</option>
         </select>
         <div className="flex gap-1.5">
           <button
@@ -156,13 +160,13 @@ export const MeshPanel: React.FC<MeshPanelProps> = ({ getApi }) => {
             }`}
           >
             {worker.running ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-            <span>{worker.running ? 'Stop' : 'Connetti'}</span>
+            <span>{worker.running ? 'Stop' : L('Connetti', 'Connect')}</span>
           </button>
           <button
             type="button"
             onClick={refresh}
             className="px-2 py-1.5 rounded-lg bg-white border border-[#E3E0D6] text-zinc-600 hover:text-zinc-900 cursor-pointer"
-            title="Aggiorna Mesh"
+            title={L('Aggiorna Mesh', 'Refresh Mesh')}
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>

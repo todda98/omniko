@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppWindow, AlertCircle, Loader2, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 import type { McpAppMeta } from '../types';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   app: McpAppMeta;
@@ -15,6 +16,7 @@ interface Props {
  * isolato dal DOM e dai token di OmniLocal, e comunica solo via bridge controllato.
  */
 export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props) {
+  const { L } = useI18n();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [html, setHtml] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -33,11 +35,11 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
       const res = await fetch(getApi(`/api/integrations/mcp/apps/resource?${qs.toString()}`));
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json.detail || `Errore HTTP ${res.status}`);
+        throw new Error(json.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
       }
       setHtml(String(json.html || ''));
     } catch (e: any) {
-      setError(e?.message || 'Impossibile caricare la MCP App.');
+      setError(e?.message || L('Impossibile caricare la MCP App.', 'Unable to load MCP App.'));
     } finally {
       setLoading(false);
     }
@@ -130,7 +132,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
           window.open(rawUrl, '_blank', 'noopener,noreferrer');
           reply(msg.id, { ok: true });
         } else {
-          reply(msg.id, undefined, { code: -32602, message: 'Solo URL http/https consentiti.' });
+          reply(msg.id, undefined, { code: -32602, message: L('Solo URL http/https consentiti.', 'Only http/https URLs allowed.') });
         }
         return;
       }
@@ -141,7 +143,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
           onSendMessage(text);
           reply(msg.id, { ok: true });
         } else {
-          reply(msg.id, undefined, { code: -32601, message: 'Messaggi non disponibili in questa vista.' });
+          reply(msg.id, undefined, { code: -32601, message: L('Messaggi non disponibili in questa vista.', 'Messages unavailable in this view.') });
         }
         return;
       }
@@ -170,13 +172,13 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
             isError: Boolean(data.isError),
           });
         } catch (e: any) {
-          reply(msg.id, undefined, { code: -32000, message: e?.message || 'Errore chiamata tool MCP' });
+          reply(msg.id, undefined, { code: -32000, message: e?.message || L('Errore chiamata tool MCP', 'MCP tool call error') });
         }
         return;
       }
 
       if (msg.id !== undefined) {
-        reply(msg.id, undefined, { code: -32601, message: `Metodo non supportato: ${method}` });
+        reply(msg.id, undefined, { code: -32601, message: L(`Metodo non supportato: ${method}`, `Unsupported method: ${method}`) });
       }
     };
 
@@ -199,7 +201,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
             type="button"
             onClick={() => void loadResource()}
             className="p-1 rounded-lg hover:bg-white text-zinc-500 cursor-pointer"
-            title="Ricarica MCP App"
+            title={L('Ricarica MCP App', 'Reload MCP App')}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -208,7 +210,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
               type="button"
               onClick={() => setExpanded(e => !e)}
               className="p-1 rounded-lg hover:bg-white text-zinc-500 cursor-pointer"
-              title={expanded ? 'Riduci altezza' : 'Espandi'}
+              title={expanded ? L('Riduci altezza', 'Collapse') : L('Espandi', 'Expand')}
             >
               {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
@@ -219,7 +221,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
       {loading ? (
         <div className="p-6 flex items-center justify-center gap-2 text-xs text-zinc-500">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Caricamento MCP App sandboxata...
+          {L('Caricamento MCP App sandboxata...', 'Loading sandboxed MCP App...')}
         </div>
       ) : error ? (
         <div className="p-4 flex items-center gap-2 text-xs text-red-700 bg-red-50/70">

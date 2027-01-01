@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { FileTreeItem, NetworkDeviceInfo, ProjectItem, ServerStatus } from '../types';
+import { useI18n } from '../lib/i18n';
 
 interface ProjectsViewProps {
   projects: ProjectItem[];
@@ -124,6 +125,7 @@ export function ProjectsView(props: ProjectsViewProps) {
     onStartProjectChat,
     onDiscussFileWithAI,
   } = props;
+  const { L } = useI18n();
 
   return (
     <div className="flex-1 p-4 sm:p-6 pb-28 safe-bottom-padding overflow-y-auto max-w-6xl mx-auto w-full space-y-6">
@@ -136,14 +138,17 @@ export function ProjectsView(props: ProjectsViewProps) {
             </div>
             <div>
               <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                Workspace Progetti Multi-Dispositivo
+                {L('Workspace Progetti Multi-Dispositivo', 'Multi-Device Projects Workspace')}
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-700 border border-emerald-500/30">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                  LAN & Tailscale Attivi
+                  {L('LAN & Tailscale Attivi', 'LAN & Tailscale Active')}
                 </span>
               </h2>
               <p className="text-xs text-zinc-600 mt-0.5">
-                Accedi a tutti i tuoi progetti da qualsiasi dispositivo (telefoni, tablet, laptop e workstation) ed esegui modifiche con l&apos;Agente AI.
+                {L(
+                  "Accedi a tutti i tuoi progetti da qualsiasi dispositivo (telefoni, tablet, laptop e workstation) ed esegui modifiche con l'Agente AI.",
+                  'Access all your projects from any device (phone, tablet, laptop, workstation) and edit them with the AI agent.',
+                )}
               </p>
             </div>
           </div>
@@ -154,10 +159,10 @@ export function ProjectsView(props: ProjectsViewProps) {
               onClick={() => onFetchProjects(true)}
               disabled={projectsLoading}
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-xs font-semibold border border-[#ECE9E2] shadow-sm transition-all cursor-pointer disabled:opacity-50"
-              title="Esegui una nuova scansione delle cartelle progetti sul disco"
+              title={L('Esegui una nuova scansione delle cartelle progetti sul disco', 'Rescan project folders on disk')}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${projectsLoading ? 'animate-spin text-blue-700' : ''}`} />
-              <span>{projectsLoading ? 'Scansione...' : 'Riscansiona'}</span>
+              <span>{projectsLoading ? L('Scansione...', 'Scanning...') : L('Riscansiona', 'Rescan')}</span>
             </button>
 
             <button
@@ -166,7 +171,7 @@ export function ProjectsView(props: ProjectsViewProps) {
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-900/15 transition-all cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              <span>Collega Progetto</span>
+              <span>{L('Collega Progetto', 'Connect Project')}</span>
             </button>
           </div>
         </div>
@@ -189,7 +194,7 @@ export function ProjectsView(props: ProjectsViewProps) {
             <div className="flex items-center gap-2.5">
               <Wifi className="h-4 w-4 text-emerald-700 shrink-0" />
               <div>
-                <div className="text-[10px] uppercase font-semibold text-zinc-500">Rete Locale (LAN)</div>
+                <div className="text-[10px] uppercase font-semibold text-zinc-500">{L('Rete Locale (LAN)', 'Local Network (LAN)')}</div>
                 <div className="font-mono text-zinc-800 text-xs font-medium">
                   {networkInfo?.lan_url || (status?.lan_ip ? `http://${status.lan_ip}:8000` : 'http://127.0.0.1:8000')}
                 </div>
@@ -204,7 +209,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                 )
               }
               className="text-zinc-500 hover:text-zinc-800 p-1"
-              title="Copia URL LAN"
+              title={L('Copia URL LAN', 'Copy LAN URL')}
             >
               {copiedId === 'lan-url' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
@@ -214,9 +219,9 @@ export function ProjectsView(props: ProjectsViewProps) {
             <div className="flex items-center gap-2.5">
               <Radio className="h-4 w-4 text-blue-700 shrink-0" />
               <div>
-                <div className="text-[10px] uppercase font-semibold text-zinc-500">Tailscale (Da ovunque)</div>
+                <div className="text-[10px] uppercase font-semibold text-zinc-500">{L('Tailscale (Da ovunque)', 'Tailscale (Anywhere)')}</div>
                 <div className="font-mono text-zinc-800 text-xs font-medium">
-                  {networkInfo?.tailscale_url || (status?.tailscale_ip ? `http://${status.tailscale_ip}:8000` : 'Non rilevato')}
+                  {networkInfo?.tailscale_url || (status?.tailscale_ip ? `http://${status.tailscale_ip}:8000` : L('Non rilevato', 'Not detected'))}
                 </div>
               </div>
             </div>
@@ -225,7 +230,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                 type="button"
                 onClick={() => onCopy(networkInfo?.tailscale_url || `http://${status?.tailscale_ip}:8000`, 'ts-url')}
                 className="text-zinc-500 hover:text-zinc-800 p-1"
-                title="Copia URL Tailscale"
+                title={L('Copia URL Tailscale', 'Copy Tailscale URL')}
               >
                 {copiedId === 'ts-url' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
@@ -242,7 +247,7 @@ export function ProjectsView(props: ProjectsViewProps) {
             type="text"
             value={projectSearch}
             onChange={e => setProjectSearch(e.target.value)}
-            placeholder="Cerca progetti per nome, stack (es. React, Python, FastAPI)..."
+            placeholder={L('Cerca progetti per nome, stack (es. React, Python, FastAPI)...', 'Search projects by name or stack (e.g. React, Python, FastAPI)...')}
             className="w-full bg-white border border-[#ECE9E2] rounded-xl pl-10 pr-4 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600 transition-colors"
           />
           {projectSearch && (
@@ -264,7 +269,7 @@ export function ProjectsView(props: ProjectsViewProps) {
               projectFilter === 'all' ? 'bg-[#2563EB] text-white shadow-xs' : 'bg-white text-zinc-600 hover:text-zinc-800 border border-[#ECE9E2]'
             }`}
           >
-            Tutti ({projects.length})
+            {L('Tutti', 'All')} ({projects.length})
           </button>
           <button
             type="button"
@@ -274,7 +279,7 @@ export function ProjectsView(props: ProjectsViewProps) {
             }`}
           >
             <Star className={`h-3 w-3 fill-current ${projectFilter === 'fav' ? 'text-white' : 'text-amber-600'}`} />
-            Preferiti ({projects.filter(p => p.is_favorite).length})
+            {L('Preferiti', 'Favorites')} ({projects.filter(p => p.is_favorite).length})
           </button>
           <button
             type="button"
@@ -293,7 +298,7 @@ export function ProjectsView(props: ProjectsViewProps) {
               projectFilter === 'local' ? 'bg-zinc-900 text-white shadow-xs' : 'bg-white text-zinc-600 hover:text-zinc-800 border border-[#ECE9E2]'
             }`}
           >
-            Locali ({projects.filter(p => p.type === 'local').length})
+            {L('Locali', 'Local')} ({projects.filter(p => p.type === 'local').length})
           </button>
         </div>
       </div>
@@ -302,13 +307,13 @@ export function ProjectsView(props: ProjectsViewProps) {
       {projectsLoading && projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-16 rounded-2xl border border-[#ECE9E2] bg-white text-center space-y-3">
           <RefreshCw className="h-8 w-8 text-blue-700 animate-spin" />
-          <p className="text-sm font-medium text-zinc-700">Scansione e indicizzazione progetti in corso...</p>
-          <p className="text-xs text-zinc-500">Rilevamento stack tecnologico, branch Git e file di configurazione.</p>
+          <p className="text-sm font-medium text-zinc-700">{L('Scansione e indicizzazione progetti in corso...', 'Scanning and indexing projects...')}</p>
+          <p className="text-xs text-zinc-500">{L('Rilevamento stack tecnologico, branch Git e file di configurazione.', 'Detecting tech stack, Git branches, and config files.')}</p>
         </div>
       ) : projectsError && projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-16 rounded-2xl border border-red-200 bg-red-50/60 text-center space-y-3">
           <AlertCircle className="h-10 w-10 text-red-600" />
-          <h4 className="text-sm font-semibold text-zinc-700">Impossibile caricare i progetti</h4>
+          <h4 className="text-sm font-semibold text-zinc-700">{L('Impossibile caricare i progetti', 'Unable to load projects')}</h4>
           <p className="text-xs text-red-700 max-w-md">{projectsError}</p>
           <div className="flex items-center justify-center gap-2 flex-wrap">
             <button
@@ -317,7 +322,7 @@ export function ProjectsView(props: ProjectsViewProps) {
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-md transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Riprova
+              {L('Riprova', 'Retry')}
             </button>
             <button
               type="button"
@@ -325,23 +330,26 @@ export function ProjectsView(props: ProjectsViewProps) {
               className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-zinc-700 text-xs font-semibold transition-colors"
             >
               <Server className="h-3.5 w-3.5" />
-              Apri impostazioni server
+              {L('Apri impostazioni server', 'Open server settings')}
             </button>
           </div>
         </div>
       ) : projects.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-16 rounded-2xl border border-dashed border-[#ECE9E2] bg-white text-center space-y-3">
           <FolderGit2 className="h-10 w-10 text-zinc-600" />
-          <h4 className="text-sm font-semibold text-zinc-700">Nessun progetto trovato</h4>
+          <h4 className="text-sm font-semibold text-zinc-700">{L('Nessun progetto trovato', 'No projects found')}</h4>
           <p className="text-xs text-zinc-500 max-w-md">
-            Non sono stati rilevati progetti nelle cartelle predefinite. Clicca su &quot;Collega Progetto&quot; per aggiungere una directory locale, una share di rete o un repository Git.
+            {L(
+              'Non sono stati rilevati progetti nelle cartelle predefinite. Clicca su "Collega Progetto" per aggiungere una directory locale, una share di rete o un repository Git.',
+              'No projects detected in default folders. Click "Connect Project" to add a local directory, network share, or Git repo.',
+            )}
           </p>
           <button
             type="button"
             onClick={() => setConnectModalOpen(true)}
             className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-md transition-colors"
           >
-            Collega il tuo primo progetto
+            {L('Collega il tuo primo progetto', 'Connect your first project')}
           </button>
         </div>
       ) : (
@@ -368,7 +376,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                 <div
                   key={project.id}
                   onClick={() => onStartProjectChat(project)}
-                  title="Apri la chat AI su questo progetto"
+                  title={L('Apri la chat AI su questo progetto', 'Open AI chat for this project')}
                   className="group relative rounded-2xl border border-[#ECE9E2] bg-white hover:bg-white hover:border-blue-600/40 p-4 transition-all duration-200 shadow-md hover:shadow-purple-950/20 flex flex-col justify-between space-y-3 cursor-pointer"
                 >
                   <div className="space-y-2">
@@ -394,7 +402,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           className={`p-1.5 rounded-lg transition-colors ${
                             project.is_favorite ? 'text-amber-700 bg-amber-600/10' : 'text-zinc-600 hover:text-amber-700 hover:bg-[#F3F1EA]'
                           }`}
-                          title={project.is_favorite ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
+                          title={project.is_favorite ? L('Rimuovi dai preferiti', 'Remove from favorites') : L('Aggiungi ai preferiti', 'Add to favorites')}
                         >
                           <Star className={`h-4 w-4 ${project.is_favorite ? 'fill-current' : ''}`} />
                         </button>
@@ -402,7 +410,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           type="button"
                           onClick={e => onDeleteProject(project.id, e)}
                           className="p-1.5 rounded-lg text-zinc-600 hover:text-red-700 hover:bg-[#F3F1EA] transition-colors"
-                          title="Rimuovi dal workspace"
+                          title={L('Rimuovi dal workspace', 'Remove from workspace')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -410,7 +418,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                     </div>
 
                     <p className="text-[11px] text-zinc-600 line-clamp-2 leading-relaxed">
-                      {project.description || 'Nessuna descrizione disponibile.'}
+                      {project.description || L('Nessuna descrizione disponibile.', 'No description available.')}
                     </p>
                   </div>
 
@@ -435,7 +443,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           <span className="truncate">{project.git_branch || project.git_info?.branch || 'main'}</span>
                         </span>
                         {project.git_info?.is_clean ? (
-                          <span className="text-emerald-700 text-[9px] font-sans px-1.5 rounded bg-emerald-500/10">Pulito</span>
+                          <span className="text-emerald-700 text-[9px] font-sans px-1.5 rounded bg-emerald-500/10">{L('Pulito', 'Clean')}</span>
                         ) : project.git_info?.modified_count ? (
                           <span className="text-amber-700 text-[9px] font-sans px-1.5 rounded bg-amber-500/10">
                             {project.git_info.modified_count} mod
@@ -453,7 +461,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           onCopy(project.path, `path-${project.id}`);
                         }}
                         className="text-zinc-500 hover:text-zinc-800 shrink-0 p-1"
-                        title="Copia percorso"
+                        title={L('Copia percorso', 'Copy path')}
                       >
                         {copiedId === `path-${project.id}` ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
                       </button>
@@ -467,10 +475,10 @@ export function ProjectsView(props: ProjectsViewProps) {
                           onOpenProjectExplorer(project);
                         }}
                         className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-xs font-semibold transition-colors cursor-pointer"
-                        title="Esplora cartelle e file di codice sorgente"
+                        title={L('Esplora cartelle e file di codice sorgente', 'Browse source code folders and files')}
                       >
                         <FileCode className="h-3.5 w-3.5 text-blue-700" />
-                        <span>Esplora Codice</span>
+                        <span>{L('Esplora Codice', 'Browse Code')}</span>
                       </button>
 
                       <button
@@ -480,10 +488,10 @@ export function ProjectsView(props: ProjectsViewProps) {
                           onStartProjectChat(project);
                         }}
                         className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-[#2563EB]/90 hover:bg-[#2563EB] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                        title="Apri una sessione chat con l'Agente AI su questo progetto"
+                        title={L("Apri una sessione chat con l'Agente AI su questo progetto", 'Start an AI chat session on this project')}
                       >
                         <Sparkles className="h-3.5 w-3.5" />
-                        <span>Chiedi ad AI</span>
+                        <span>{L('Chiedi ad AI', 'Ask AI')}</span>
                       </button>
                     </div>
                   </div>
@@ -520,7 +528,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-md transition-colors"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  <span>Apri Chat con Agente AI</span>
+                  <span>{L('Apri Chat con Agente AI', 'Open AI Agent Chat')}</span>
                 </button>
                 <button
                   type="button"
@@ -538,17 +546,17 @@ export function ProjectsView(props: ProjectsViewProps) {
             <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
               <div className="w-full md:w-72 border-r border-[#ECE9E2] bg-[#FBFAF7] p-3 overflow-y-auto shrink-0 flex flex-col">
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#ECE9E2] text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">
-                  <span>File Progetto</span>
-                  <span className="text-[10px] text-zinc-600 font-mono">{fileTree.length} elementi</span>
+                  <span>{L('File Progetto', 'Project Files')}</span>
+                  <span className="text-[10px] text-zinc-600 font-mono">{fileTree.length} {L('elementi', 'items')}</span>
                 </div>
 
                 {loadingTree ? (
                   <div className="flex flex-col items-center justify-center py-10 space-y-2">
                     <RefreshCw className="h-5 w-5 text-blue-700 animate-spin" />
-                    <span className="text-xs text-zinc-500">Lettura albero directory...</span>
+                    <span className="text-xs text-zinc-500">{L('Lettura albero directory...', 'Reading directory tree...')}</span>
                   </div>
                 ) : fileTree.length === 0 ? (
-                  <div className="text-center py-8 text-xs text-zinc-500">Nessun file accessibile in questa directory.</div>
+                  <div className="text-center py-8 text-xs text-zinc-500">{L('Nessun file accessibile in questa directory.', 'No accessible files in this directory.')}</div>
                 ) : (
                   <div className="space-y-0.5 text-xs">
                     {(() => {
@@ -611,7 +619,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                 {loadingFile ? (
                   <div className="flex-1 flex flex-col items-center justify-center space-y-2">
                     <RefreshCw className="h-6 w-6 text-blue-700 animate-spin" />
-                    <span className="text-xs text-zinc-500">Caricamento contenuto file...</span>
+                    <span className="text-xs text-zinc-500">{L('Caricamento contenuto file...', 'Loading file content...')}</span>
                   </div>
                 ) : selectedFile ? (
                   <div className="flex-1 flex flex-col overflow-hidden">
@@ -631,7 +639,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600/10 hover:bg-[#2563EB]/30 text-blue-700 border border-blue-600/30 text-[11px] font-semibold transition-colors"
                         >
                           <Sparkles className="h-3 w-3" />
-                          <span>Chiedi ad AI su questo file</span>
+                          <span>{L('Chiedi ad AI su questo file', 'Ask AI about this file')}</span>
                         </button>
                         <button
                           type="button"
@@ -639,7 +647,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 text-[11px] transition-colors"
                         >
                           {copiedId === 'file-content' ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
-                          <span>Copia</span>
+                          <span>{L('Copia', 'Copy')}</span>
                         </button>
                       </div>
                     </div>
@@ -660,7 +668,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                 ) : (
                   <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-zinc-500 space-y-2">
                     <FileCode className="h-10 w-10 text-zinc-700" />
-                    <p className="text-xs">Seleziona un file dall&apos;albero a sinistra per visualizzarne il codice sorgente o analizzarlo con l&apos;AI.</p>
+                    <p className="text-xs">{L("Seleziona un file dall'albero a sinistra per visualizzarne il codice sorgente o analizzarlo con l'AI.", 'Select a file from the left tree to inspect its source code or analyze it with AI.')}</p>
                   </div>
                 )}
               </div>
@@ -679,8 +687,8 @@ export function ProjectsView(props: ProjectsViewProps) {
                   <FolderGit2 className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-zinc-900">Collega Progetto o Git</h3>
-                  <p className="text-xs text-zinc-600">Aggiungi una cartella locale, share di rete o repo Git.</p>
+                  <h3 className="text-base font-bold text-zinc-900">{L('Collega Progetto o Git', 'Connect Project or Git')}</h3>
+                  <p className="text-xs text-zinc-600">{L('Aggiungi una cartella locale, share di rete o repo Git.', 'Add a local folder, network share, or Git repo.')}</p>
                 </div>
               </div>
               <button
@@ -704,52 +712,58 @@ export function ProjectsView(props: ProjectsViewProps) {
 
             <form onSubmit={onConnectProjectSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-700">Percorso o URL Repository Git</label>
+                <label className="text-xs font-semibold text-zinc-700">{L('Percorso o URL Repository Git', 'Path or Git Repository URL')}</label>
                 <input
                   type="text"
                   required
                   value={newProjectPath}
                   onChange={e => setNewProjectPath(e.target.value)}
-                  placeholder="Es: C:\progetti\mio-app oppure https://github.com/utente/repo.git"
+                  placeholder={L('Es: C:\\progetti\\mio-app oppure https://github.com/utente/repo.git', 'e.g. C:\\projects\\my-app or https://github.com/user/repo.git')}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600 font-mono"
                 />
                 <span className="text-[10px] text-zinc-500">
-                  Supporta percorsi assoluti, cartelle condivise di rete (\\server\share) o link HTTPS Git.
+                  {L(
+                    'Supporta percorsi assoluti, cartelle condivise di rete (\\\\server\\share) o link HTTPS Git.',
+                    'Supports absolute paths, network shares (\\\\server\\share), or HTTPS Git URLs.',
+                  )}
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-700">Nome Progetto (Opzionale)</label>
+                <label className="text-xs font-semibold text-zinc-700">{L('Nome Progetto (Opzionale)', 'Project Name (Optional)')}</label>
                 <input
                   type="text"
                   value={newProjectName}
                   onChange={e => setNewProjectName(e.target.value)}
-                  placeholder="Viene dedotto automaticamente se lasciato vuoto"
+                  placeholder={L('Viene dedotto automaticamente se lasciato vuoto', 'Auto-detected if left blank')}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-700">Token GitHub (opzionale — solo per repo privati)</label>
+                <label className="text-xs font-semibold text-zinc-700">{L('Token GitHub (opzionale — solo per repo privati)', 'GitHub Token (optional — private repos only)')}</label>
                 <input
                   type="password"
                   value={newProjectToken}
                   onChange={e => setNewProjectToken(e.target.value)}
-                  placeholder="ghp_… / github_pat_… (non viene salvato)"
+                  placeholder={L('ghp_… / github_pat_… (non viene salvato)', 'ghp_… / github_pat_… (not saved)')}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600 font-mono"
                 />
                 <span className="text-[10px] text-zinc-500">
-                  I repo Git vengono clonati in <span className="font-mono">~/OmniLocalProjects</span> sul PC server; il token serve solo per i repository privati e non viene memorizzato.
+                  {L(
+                    'I repo Git vengono clonati in ~/OmnikoProjects sul PC server; il token serve solo per i repository privati e non viene memorizzato.',
+                    'Git repos are cloned on the PC server; the token is only used for private repos and never stored.',
+                  )}
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-zinc-700">Etichetta Dispositivo / Origine</label>
+                <label className="text-xs font-semibold text-zinc-700">{L('Etichetta Dispositivo / Origine', 'Device / Origin Label')}</label>
                 <input
                   type="text"
                   value={newProjectDevice}
                   onChange={e => setNewProjectDevice(e.target.value)}
-                  placeholder="Es: Workstation, PC Laptop, Server Linux..."
+                  placeholder={L('Es: Workstation, PC Laptop, Server Linux...', 'e.g. Workstation, Laptop, Linux Server...')}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3.5 py-2.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600"
                 />
               </div>
@@ -763,7 +777,7 @@ export function ProjectsView(props: ProjectsViewProps) {
                   }}
                   className="px-4 py-2 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 text-xs font-semibold transition-colors"
                 >
-                  Annulla
+                  {L('Annulla', 'Cancel')}
                 </button>
                 <button
                   type="submit"
@@ -773,12 +787,12 @@ export function ProjectsView(props: ProjectsViewProps) {
                   {connectingProject ? (
                     <>
                       <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                      <span>Connessione in corso...</span>
+                      <span>{L('Connessione in corso...', 'Connecting...')}</span>
                     </>
                   ) : (
                     <>
                       <Check className="h-3.5 w-3.5" />
-                      <span>Collega e Salva</span>
+                      <span>{L('Collega e Salva', 'Connect & Save')}</span>
                     </>
                   )}
                 </button>

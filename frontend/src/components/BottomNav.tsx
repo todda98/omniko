@@ -55,12 +55,12 @@ export function BottomNav({
   chatUnreadCount?: number;
   proAvailable?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, L } = useI18n();
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#ECE9E2]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-      aria-label="Navigazione principale"
+      aria-label={L('Navigazione principale', 'Main navigation')}
     >
       <div className="flex items-stretch justify-around min-h-[56px]">
         {BOTTOM_NAV_ENTRIES.map(({ id, labelKey, iconKey }) => {
@@ -90,7 +90,7 @@ export function BottomNav({
                 {hasBadge && (
                   <span
                     className="absolute top-0 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white"
-                    aria-label="Messaggi non letti"
+                    aria-label={L('Messaggi non letti', 'Unread messages')}
                   />
                 )}
                 {isProLocked && (

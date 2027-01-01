@@ -124,10 +124,10 @@ const DAY_LABELS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 function resizeAvatarFileToDataUrl(file: File, size = 192): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Lettura immagine fallita.'));
+    reader.onerror = () => reject(new Error('Image read failed.'));
     reader.onload = () => {
       const img = new window.Image();
-      img.onerror = () => reject(new Error('Formato immagine non supportato.'));
+      img.onerror = () => reject(new Error('Unsupported image format.'));
       img.onload = () => {
         const minSide = Math.min(img.width, img.height);
         const sx = Math.max(0, (img.width - minSide) / 2);
@@ -136,7 +136,7 @@ function resizeAvatarFileToDataUrl(file: File, size = 192): Promise<string> {
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext('2d');
-        if (!ctx) return reject(new Error('Canvas non disponibile.'));
+        if (!ctx) return reject(new Error('Canvas unavailable.'));
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
         const out = canvas.toDataURL('image/webp', 0.85);
         resolve(out.startsWith('data:image/webp') ? out : canvas.toDataURL('image/jpeg', 0.85));
@@ -147,18 +147,21 @@ function resizeAvatarFileToDataUrl(file: File, size = 192): Promise<string> {
   });
 }
 
-const ACCESS_LABELS: Record<string, string> = {
-  sandbox: 'Sandbox (sola lettura)',
-  standard: 'Standard (protetto)',
-  full: 'Completo (fidato)',
+const ACCESS_LABELS: Record<string, { it: string; en: string }> = {
+  sandbox: { it: 'Sandbox (sola lettura)', en: 'Sandbox (read-only)' },
+  standard: { it: 'Standard (protetto)', en: 'Standard (protected)' },
+  full: { it: 'Completo (fidato)', en: 'Full (trusted)' },
 };
 
-function scheduleLabel(agent: CustomAgent): string {
-  if (agent.schedule === 'daily') return `Ogni giorno alle ${agent.schedule_time}`;
+function scheduleLabel(agent: CustomAgent, lang: 'it' | 'en' = 'en'): string {
+  if (agent.schedule === 'daily') return lang === 'en' ? `Daily at ${agent.schedule_time}` : `Ogni giorno alle ${agent.schedule_time}`;
   if (agent.schedule === 'weekly') {
-    return `${DAY_LABELS[agent.schedule_day % 7] ?? '?'} alle ${agent.schedule_time}`;
+    const days = lang === 'en' ? DAY_LABELS_EN : DAY_LABELS;
+    return lang === 'en'
+      ? `${days[agent.schedule_day % 7] ?? '?'} at ${agent.schedule_time}`
+      : `${days[agent.schedule_day % 7] ?? '?'} alle ${agent.schedule_time}`;
   }
-  return 'Solo manuale';
+  return lang === 'en' ? 'Manual only' : 'Solo manuale';
 }
 
 function formatDateTime(iso: string | null): string {
@@ -449,9 +452,9 @@ export function AgentsView({
     try {
       const dataUrl = await resizeAvatarFileToDataUrl(file, 192);
       setPersonaForm(prev => ({ ...prev, avatar_url: dataUrl }));
-      setImproveNotice('Avatar aggiornato — premi Salva profilo per applicarlo ovunque.');
+      setImproveNotice(L('Avatar aggiornato — premi Salva profilo per applicarlo ovunque.', 'Avatar updated — click Save profile to apply everywhere.'));
     } catch (err: any) {
-      setImproveNotice(err?.message || 'Impossibile leggere immagine avatar.');
+      setImproveNotice(err?.message || L('Impossibile leggere immagine avatar.', 'Unable to read avatar image.'));
     }
   };
 
@@ -494,8 +497,8 @@ export function AgentsView({
 
     setImproveNotice(
       canReusePreview
-        ? `Salvataggio voce "${chosenSaveName}" in corso...`
-        : 'Generazione VoiceDesign (1.7B) in corso (~10-20s)...',
+        ? L(`Salvataggio voce "${chosenSaveName}" in corso...`, `Saving voice "${chosenSaveName}"...`)
+        : L('Generazione VoiceDesign (1.7B) in corso (~10-20s)...', 'Generating VoiceDesign (1.7B) (~10-20s)...'),
     );
     try {
       if (canReusePreview && vdLastBlob) {
@@ -520,7 +523,7 @@ export function AgentsView({
         await fetchVoices();
         setPersonaForm(prev => ({ ...prev, voice: data.voice.id }));
         await persistAssignedVoiceToPersona(data.voice.id);
-        setImproveNotice(`Voce "${data.voice.name}" salvata e assegnata all'agente!`);
+        setImproveNotice(L(`Voce "${data.voice.name}" salvata e assegnata all'agente!`, `Voice "${data.voice.name}" saved and assigned to agent!`));
         return;
       }
 
@@ -550,16 +553,16 @@ export function AgentsView({
       setVdPreviewUrl(url);
       if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1500);
       if (!saveNow) {
-        setImproveNotice('Anteprima generata! Se ti piace, premi "Salva & Assegna all\'agente".');
+        setImproveNotice(L('Anteprima generata! Se ti piace, premi "Salva & Assegna all\'agente".', 'Preview generated! If you like it, click "Save & Assign to agent".'));
       }
       if (saveNow && data.saved_voice?.id) {
         await fetchVoices();
         setPersonaForm(prev => ({ ...prev, voice: data.saved_voice.id }));
         await persistAssignedVoiceToPersona(data.saved_voice.id);
-        setImproveNotice(`Voce "${data.saved_voice.name}" salvata e assegnata all'agente!`);
+        setImproveNotice(L(`Voce "${data.saved_voice.name}" salvata e assegnata all'agente!`, `Voice "${data.saved_voice.name}" saved and assigned to agent!`));
       }
     } catch (e: any) {
-      setImproveNotice(e?.message || 'Errore VoiceDesign Qwen3-TTS.');
+      setImproveNotice(e?.message || L('Errore VoiceDesign Qwen3-TTS.', 'Qwen3-TTS VoiceDesign error.'));
     } finally {
       setVdBusy(false);
     }
@@ -631,10 +634,10 @@ export function AgentsView({
         // Ignora errori secondari sull'anteprima clip
       }
 
-      const clipTitle = data?.clip_meta?.title ? ` da "${String(data.clip_meta.title).slice(0, 42)}"` : '';
-      setImproveNotice(`Campione "${data.voice.name}" estratto${clipTitle}, salvato e assegnato all'agente!`);
+      const clipTitle = data?.clip_meta?.title ? ` (${String(data.clip_meta.title).slice(0, 42)})` : '';
+      setImproveNotice(L(`Campione "${data.voice.name}" estratto${clipTitle}, salvato e assegnato all'agente!`, `Sample "${data.voice.name}" extracted${clipTitle}, saved, and assigned!`));
     } catch (e: any) {
-      setImproveNotice(e?.message || 'Errore estrazione o clonazione voce.');
+      setImproveNotice(e?.message || L('Errore estrazione o clonazione voce.', 'Voice extraction or cloning error.'));
     } finally {
       setCloneBusy(false);
     }
@@ -649,7 +652,7 @@ export function AgentsView({
       if (res.ok) {
         await fetchVoices();
         setPersonaForm(prev => (prev.voice === voiceId ? { ...prev, voice: '' } : prev));
-        setImproveNotice('Voce custom rimossa.');
+        setImproveNotice(L('Voce custom rimossa.', 'Custom voice removed.'));
       }
     } catch {}
   };
@@ -658,12 +661,12 @@ export function AgentsView({
     if (testingVoice) return;
     stopPreviewAudio();
     setTestingVoice(true);
-    setImproveNotice('Sintesi voce in corso (al 1° utilizzo carica il modello Qwen3-TTS sulla GPU)...');
+    setImproveNotice(L('Sintesi voce in corso (al 1° utilizzo carica il modello Qwen3-TTS sulla GPU)...', 'Synthesizing voice preview (1st run loads Qwen3-TTS on GPU)...'));
     try {
       const sampleName = (personaForm.label || editingPersona?.id || 'Omniko').replace(/^[^\wÀ-ÿ]+\s*/, '').trim() || 'Omniko';
       const spokenText =
         testSampleText.trim() ||
-        `Ciao, sono ${sampleName}. Questa è una prova della mia voce.`;
+        L(`Ciao, sono ${sampleName}. Questa è una prova della mia voce.`, `Hello, I am ${sampleName}. This is a preview of my voice.`);
       const res = await fetch(getApi('/api/voice/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -684,9 +687,9 @@ export function AgentsView({
       const url = URL.createObjectURL(blob);
       setTestVoicePreviewUrl(url);
       if (prevUrl) setTimeout(() => URL.revokeObjectURL(prevUrl), 1500);
-      setImproveNotice('Anteprima vocale pronta!');
+      setImproveNotice(L('Anteprima vocale pronta!', 'Voice preview ready!'));
     } catch (e: any) {
-      setImproveNotice(`Errore prova voce: ${e?.message || 'sintesi non riuscita.'}`);
+      setImproveNotice(L(`Errore prova voce: ${e?.message || 'sintesi non riuscita.'}`, `Voice preview error: ${e?.message || 'synthesis failed.'}`));
     } finally {
       setTestingVoice(false);
     }
@@ -715,12 +718,12 @@ export function AgentsView({
         setPersonaForm(prev => ({ ...prev, prompt: data.improved_prompt }));
         setImproveNotice(
           data.source === 'llm'
-            ? `Prompt migliorato con ${data.model || 'LLM locale'} — rivedi e clicca Salva profilo.`
-            : (data.notice || 'Prompt strutturato generato — rivedi e clicca Salva profilo.'),
+            ? L(`Prompt migliorato con ${data.model || 'LLM locale'} — rivedi e clicca Salva profilo.`, `Prompt improved with ${data.model || 'local LLM'} — review and click Save profile.`)
+            : (data.notice || L('Prompt strutturato generato — rivedi e clicca Salva profilo.', 'Structured prompt generated — review and click Save profile.')),
         );
       }
     } catch (e: any) {
-      setImproveNotice(e?.message || 'Impossibile migliorare il prompt ora.');
+      setImproveNotice(e?.message || L('Impossibile migliorare il prompt ora.', 'Unable to improve prompt right now.'));
     } finally {
       setPersonaImproving(false);
     }
@@ -743,7 +746,7 @@ export function AgentsView({
       onRefreshPersonas?.();
       setEditingPersona(null);
     } catch (e: any) {
-      setError(e?.message || 'Errore salvataggio profilo agente.');
+      setError(e?.message || L('Errore salvataggio profilo agente.', 'Error saving agent profile.'));
     } finally {
       setPersonaSaving(false);
     }
@@ -777,10 +780,10 @@ export function AgentsView({
           setEditingPersona(data.persona);
         }
         onRefreshPersonas?.();
-        setImproveNotice('Profilo ripristinato ai valori predefiniti.');
+        setImproveNotice(L('Profilo ripristinato ai valori predefiniti.', 'Profile reset to defaults.'));
       }
     } catch (e: any) {
-      setError(e?.message || 'Errore ripristino profilo.');
+      setError(e?.message || L('Errore ripristino profilo.', 'Error resetting profile.'));
     } finally {
       setPersonaSaving(false);
     }
@@ -1029,8 +1032,8 @@ export function AgentsView({
                         type="button"
                         onClick={e => { e.stopPropagation(); openPersonaEditor(p); }}
                         className="inline-flex items-center justify-center px-3 py-1.5 rounded-full border border-[#ECE9E2] bg-white hover:bg-[#F3F1EA] text-zinc-700 cursor-pointer"
-                        title="Gestisci agente: memorie, stile, umore, voce, prompt"
-                        aria-label={`Gestisci ${p.label}`}
+                        title={L('Gestisci agente: memorie, stile, umore, voce, prompt', 'Manage agent: memories, style, tone, voice, prompt')}
+                        aria-label={`${L('Gestisci', 'Manage')} ${p.label}`}
                       >
                         <Settings className="h-4 w-4" />
                       </button>
@@ -1070,7 +1073,7 @@ export function AgentsView({
               <div
                 key={agent.id}
                 onClick={() => void openChat(agent.id)}
-                title="Apri la chat con questo agente"
+                title={L('Apri la chat con questo agente', 'Open chat with this agent')}
                 className="rounded-3xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,16,16,0.04)] hover:border-zinc-300 transition-colors cursor-pointer"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
@@ -1088,12 +1091,12 @@ export function AgentsView({
                       )}
                       {!agent.enabled && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-500 font-medium whitespace-nowrap">
-                          in pausa
+                          {L('in pausa', 'paused')}
                         </span>
                       )}
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium inline-flex items-center gap-1 whitespace-nowrap">
                         <CalendarClock className="h-3 w-3 shrink-0" />
-                        {scheduleLabel(agent)}
+                        {scheduleLabel(agent, lang)}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-50 text-zinc-500 inline-flex items-center gap-1 whitespace-nowrap">
                         {agent.access_level === 'full' ? (
@@ -1101,7 +1104,7 @@ export function AgentsView({
                         ) : (
                           <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600" />
                         )}
-                        {ACCESS_LABELS[agent.access_level] ?? agent.access_level}
+                        {ACCESS_LABELS[agent.access_level]?.[lang] ?? agent.access_level}
                       </span>
                       {agent.voice && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 font-medium flex items-center gap-1">
@@ -1133,14 +1136,14 @@ export function AgentsView({
                       </ul>
                     )}
                     <p className="text-[11px] text-zinc-400 mt-2">
-                      Ultima esecuzione: {formatDateTime(agent.last_run_at)}
+                      {L('Ultima esecuzione:', 'Last run:')} {formatDateTime(agent.last_run_at)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100">
                     <button
                       onClick={() => void openChat(agent.id)}
                       className="relative flex items-center gap-1 px-3 py-1.5 rounded-full border border-emerald-200 text-emerald-700 text-xs font-medium hover:bg-emerald-50 transition-colors cursor-pointer"
-                      title="Apri la chat con questo agente"
+                      title={L('Apri la chat con questo agente', 'Open chat with this agent')}
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       Chat
@@ -1152,30 +1155,30 @@ export function AgentsView({
                       onClick={e => { e.stopPropagation(); void runAgent(agent.id); }}
                       disabled={runningId === agent.id}
                       className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
-                      title="Esegui ora"
+                      title={L('Esegui ora', 'Run now')}
                     >
                       <Play className="h-3.5 w-3.5" />
-                      {runningId === agent.id ? 'In corso…' : 'Esegui'}
+                      {runningId === agent.id ? L('In corso…', 'Running…') : L('Esegui', 'Run')}
                     </button>
                     <button
                       onClick={e => { e.stopPropagation(); void toggleEnabled(agent); }}
                       className="px-2.5 py-1.5 rounded-full text-xs font-medium border border-zinc-200 text-zinc-600 hover:bg-zinc-50 transition-colors cursor-pointer"
-                      title={agent.enabled ? 'Metti in pausa' : 'Riattiva'}
+                      title={agent.enabled ? L('Metti in pausa', 'Pause') : L('Riattiva', 'Resume')}
                     >
-                      {agent.enabled ? 'Pausa' : 'Riattiva'}
+                      {agent.enabled ? L('Pausa', 'Pause') : L('Riattiva', 'Resume')}
                     </button>
                     <button
                       onClick={e => { e.stopPropagation(); openEdit(agent); }}
                       className="p-1.5 rounded-full text-zinc-500 hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
-                      title="Gestisci agente"
-                      aria-label={`Gestisci ${agent.name}`}
+                      title={L('Gestisci agente', 'Manage agent')}
+                      aria-label={`${L('Gestisci', 'Manage')} ${agent.name}`}
                     >
                       <Settings className="h-4 w-4" />
                     </button>
                     <button
                       onClick={e => { e.stopPropagation(); setConfirmDeleteId(agent.id); }}
                       className="p-1.5 rounded-full text-zinc-500 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
-                      title="Elimina"
+                      title={L('Elimina', 'Delete')}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1185,14 +1188,14 @@ export function AgentsView({
                 {confirmDeleteId === agent.id && (
                   <div onClick={e => e.stopPropagation()} className="mt-3 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-50 border border-red-200">
                     <span className="text-xs text-red-700">
-                      Eliminare "{agent.name}"? Lo storico delle esecuzioni verrà rimosso.
+                      {L(`Eliminare "${agent.name}"? Lo storico delle esecuzioni verrà rimosso.`, `Delete "${agent.name}"? Run history will also be removed.`)}
                     </span>
                     <div className="flex gap-2">
                       <button
                         onClick={() => setConfirmDeleteId(null)}
                         className="px-3 py-1 rounded-full text-xs border border-zinc-200 text-zinc-600 cursor-pointer"
                       >
-                        Annulla
+                        {L('Annulla', 'Cancel')}
                       </button>
                       <button
                         onClick={() => {
@@ -1201,7 +1204,7 @@ export function AgentsView({
                         }}
                         className="px-3 py-1 rounded-full text-xs bg-red-600 text-white cursor-pointer"
                       >
-                        Elimina
+                        {L('Elimina', 'Delete')}
                       </button>
                     </div>
                   </div>
@@ -1280,7 +1283,7 @@ export function AgentsView({
                     {expanded && (
                       <div className="px-4 pb-3">
                         <div className="text-xs text-zinc-700 bg-zinc-50 rounded-lg p-3 max-h-80 overflow-y-auto">
-                          {run.output ? <AgentMarkdown text={run.output} /> : <span className="text-zinc-400">(nessun output)</span>}
+                          {run.output ? <AgentMarkdown text={run.output} /> : <span className="text-zinc-400">{L('(nessun output)', '(no output)')}</span>}
                         </div>
                       </div>
                     )}
@@ -1318,11 +1321,11 @@ export function AgentsView({
                       </span>
                     </div>
                     <p className="text-xs text-zinc-600 mt-1.5 whitespace-pre-wrap">
-                      <span className="text-zinc-400">Domanda: </span>
+                      <span className="text-zinc-400">{L('Domanda: ', 'Question: ')}</span>
                       {it.message}
                     </p>
                     <pre className="text-xs text-zinc-700 whitespace-pre-wrap bg-zinc-50 rounded-lg p-2.5 mt-1.5 max-h-40 overflow-y-auto">
-                      {it.reply || '(nessuna risposta)'}
+                      {it.reply || L('(nessuna risposta)', '(no reply)')}
                     </pre>
                   </div>
                 );

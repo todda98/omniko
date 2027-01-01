@@ -5,7 +5,7 @@ import 'katex/dist/katex.min.css'
 import App from './App.tsx'
 import { installApiTokenFetch, getApiToken, setApiToken } from './lib/token'
 import { isCapacitorNative } from './lib/server'
-import { I18nProvider } from './lib/i18n'
+import { I18nProvider, pickLang } from './lib/i18n'
 import { initTheme } from './lib/theme'
 
 initTheme()
@@ -100,9 +100,12 @@ class ErrorBoundary extends Component<Props, State> {
               !
             </div>
             <div className="space-y-1">
-              <h2 className="text-lg font-bold text-zinc-100">Centro di Ripristino OmniLocal</h2>
+              <h2 className="text-lg font-bold text-zinc-100">{pickLang('Centro di Ripristino Omniko', 'Omniko Recovery Center')}</h2>
               <p className="text-xs text-zinc-400">
-                Si è verificato un errore imprevisto durante il rendering dell'interfaccia.
+                {pickLang(
+                  "Si è verificato un errore imprevisto durante il rendering dell'interfaccia.",
+                  'An unexpected error occurred while rendering the interface.',
+                )}
               </p>
             </div>
 
@@ -118,7 +121,7 @@ class ErrorBoundary extends Component<Props, State> {
                 onClick={() => window.location.reload()}
                 className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md active:scale-95 transition-all"
               >
-                Ricarica Applicazione
+                {pickLang('Ricarica Applicazione', 'Reload App')}
               </button>
               <button
                 type="button"
@@ -128,7 +131,7 @@ class ErrorBoundary extends Component<Props, State> {
                 }}
                 className="w-full py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-medium active:scale-95 transition-all"
               >
-                Ripristina Impostazioni Predefinite & Cache
+                {pickLang('Ripristina Impostazioni Predefinite & Cache', 'Reset Default Settings & Cache')}
               </button>
             </div>
           </div>

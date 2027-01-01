@@ -3,6 +3,7 @@ import type { AgentInteraction, AgentMessage, AgentRun, AgentRuntimeConfig, Cust
 import type { ApiUrlResolver } from '../lib/api';
 import { ensureNotificationPermission } from '../lib/notifications';
 import { stripMarkdownForSpeech, unlockSharedAudioSync } from '../lib/ttsPlayer';
+import { pickLang } from '../lib/i18n';
 
 export interface AgentFormState {
   name: string;
@@ -124,7 +125,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
           body: JSON.stringify({ text: text.slice(0, 2500), voice: voice || undefined }),
         });
         if (!res.ok) {
-          setError('Sintesi vocale non disponibile');
+          setError(pickLang('Sintesi vocale non disponibile', 'Text-to-speech unavailable'));
           setSpeakingMsgId(null);
           return;
         }
@@ -178,7 +179,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       );
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        setError(typeof data?.detail === 'string' ? data.detail : 'Salvataggio fallito');
+        setError(typeof data?.detail === 'string' ? data.detail : pickLang('Salvataggio fallito', 'Save failed'));
         return false;
       }
       await fetchAgents();
@@ -188,7 +189,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       return true;
     } catch (e) {
       console.error('Errore salvataggio agente:', e);
-      setError('Errore di rete');
+      setError(pickLang('Errore di rete', 'Network error'));
       return false;
     }
   };
@@ -229,14 +230,14 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       const res = await fetch(getApi(`/api/agents/${agentId}/run`), { method: 'POST' });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Esecuzione fallita');
+        setError(typeof data?.detail === 'string' ? data.detail : pickLang('Esecuzione fallita', 'Execution failed'));
       } else if (data && data.ok === false) {
         setError(
           typeof data.output === 'string' && data.output.trim()
             ? data.output
             : typeof data.error === 'string' && data.error.trim()
               ? data.error
-              : 'Esecuzione fallita',
+              : pickLang('Esecuzione fallita', 'Execution failed'),
         );
       }
       await fetchRuns();
@@ -245,7 +246,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       onUnreadChange?.();
     } catch (e) {
       console.error('Errore esecuzione agente:', e);
-      setError('Errore di rete');
+      setError(pickLang('Errore di rete', 'Network error'));
     } finally {
       setRunningId(null);
     }
@@ -290,7 +291,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Invio messaggio fallito');
+        setError(typeof data?.detail === 'string' ? data.detail : pickLang('Invio messaggio fallito', 'Failed to send message'));
         setChatMessages(prev => prev.filter(m => m.id !== optimistic.id));
         return false;
       }
@@ -308,7 +309,7 @@ export function useAgents(getApi: ApiUrlResolver, onUnreadChange?: () => void) {
       return true;
     } catch (e) {
       console.error('Errore invio chat agente:', e);
-      setError('Errore di rete');
+      setError(pickLang('Errore di rete', 'Network error'));
       setChatMessages(prev => prev.filter(m => m.id !== optimistic.id));
       return false;
     } finally {

@@ -4,7 +4,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(reader.error || new Error('Lettura file fallita'));
+    reader.onerror = () => reject(reader.error || new Error('File read failed'));
     reader.readAsDataURL(file);
   });
 }
@@ -13,7 +13,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Immagine non decodificabile'));
+    img.onerror = () => reject(new Error('Image cannot be decoded'));
     img.src = src;
   });
 }

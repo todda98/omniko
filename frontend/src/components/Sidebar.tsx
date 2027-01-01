@@ -237,15 +237,15 @@ export function Sidebar({
                   setSidebarOpen(false);
                 }}
                 className="p-1.5 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
-                title="Ricerca rapida (Ctrl+K)"
-                aria-label="Ricerca rapida"
+                title={L('Ricerca rapida (Ctrl+K)', 'Quick search (Ctrl+K)')}
+                aria-label={L('Ricerca rapida', 'Quick search')}
               >
                 <Search className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                aria-label="Chiudi barra laterale"
+                aria-label={L('Chiudi barra laterale', 'Close sidebar')}
                 className="p-1.5 rounded-full text-zinc-500 hover:text-zinc-900 hover:bg-[#F3F1EA] md:hidden"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -360,7 +360,7 @@ export function Sidebar({
               {hasPro('agents') ? (
                 <button
                   type="button"
-                  aria-label="Sottomenu agenti"
+                  aria-label={L('Sottomenu agenti', 'Agents submenu')}
                   onClick={() => setAgentsMenuOpen(v => !v)}
                   className="p-0.5 text-zinc-400 hover:text-zinc-800 cursor-pointer shrink-0"
                 >
@@ -391,8 +391,8 @@ export function Sidebar({
                     <button
                       type="button"
                       className="p-1.5 rounded-full text-zinc-400 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer shrink-0"
-                      title={`Gestisci ${p.label}: memorie, stile, umore, voce`}
-                      aria-label={`Gestisci ${p.label}`}
+                      title={L(`Gestisci ${p.label}: memorie, stile, umore, voce`, `Manage ${p.label}: memories, style, tone, voice`)}
+                      aria-label={L(`Gestisci ${p.label}`, `Manage ${p.label}`)}
                       onClick={() => {
                         onManagePersona?.(p.id);
                         setSidebarOpen(false);
@@ -635,7 +635,7 @@ export function Sidebar({
               <>
                 {groups.length > 0 && (
                   <div className="px-2 pt-1 pb-1 flex items-center justify-between">
-                    <span className="text-[12px] text-zinc-400">Progetti</span>
+                    <span className="text-[12px] text-zinc-400">{L('Progetti', 'Projects')}</span>
                     <button
                       type="button"
                       aria-label={L('Aggiungi progetto', 'Add project')}

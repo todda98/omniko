@@ -7,6 +7,7 @@ import {
   startApkDownload,
   type ApkVersionInfo,
 } from '../lib/apkUpdate';
+import { useI18n } from '../lib/i18n';
 
 const DISMISS_KEY = 'omnilocal_apk_dismissed_mtime';
 
@@ -16,6 +17,7 @@ const DISMISS_KEY = 'omnilocal_apk_dismissed_mtime';
  * manualmente l'APK da una pagina web.
  */
 export function ApkUpdateBanner() {
+  const { L } = useI18n();
   const [info, setInfo] = useState<ApkVersionInfo | null>(null);
   const [dismissedMtime, setDismissedMtime] = useState<number>(() => {
     try {
@@ -58,7 +60,7 @@ export function ApkUpdateBanner() {
           <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-600"></span>
         </span>
         <span className="font-medium text-[11px] sm:text-xs truncate">
-          Nuova versione dell'app disponibile sul server
+          {L("Nuova versione dell'app disponibile sul server", 'New app update available on server')}
         </span>
       </div>
 
@@ -69,7 +71,7 @@ export function ApkUpdateBanner() {
           className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold transition-all cursor-pointer flex items-center gap-1"
         >
           <Download className="h-3 w-3" />
-          <span>Aggiorna ora</span>
+          <span>{L('Aggiorna ora', 'Update now')}</span>
         </button>
         <button
           type="button"
@@ -84,7 +86,7 @@ export function ApkUpdateBanner() {
             }
           }}
           className="p-1 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-800 text-[10px] font-semibold transition-all cursor-pointer"
-          title="Non avvisare di questa versione"
+          title={L('Non avvisare di questa versione', 'Dismiss this version')}
         >
           <X className="h-3 w-3" />
         </button>

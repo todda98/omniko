@@ -28,6 +28,7 @@ import {
 } from '../lib/chatStreamReducer';
 import { consumeSseJsonStream, type ChatSseEvent } from '../lib/sse';
 import { notifyCompletion } from '../lib/notifications';
+import { pickLang } from '../lib/i18n';
 import type { VoiceLiveTurnResult } from '../hooks/useVoiceLiveSession';
 import { imageFileToResizedDataUrl } from '../lib/imageResize';
 import {
@@ -195,11 +196,11 @@ export function useChat(deps: {
       } else if (isPdf) {
         const MAX_PDF_BYTES = 250 * 1024 * 1024;
         if (file.size > MAX_PDF_BYTES) {
-          alert(`Il PDF "${file.name}" supera il limite di 250 MB.`);
+          alert(pickLang(`Il PDF "${file.name}" supera il limite di 250 MB.`, `PDF "${file.name}" exceeds the 250 MB limit.`));
           continue;
         }
         // Upload binario streaming via multipart FormData: evita il base64 in RAM/WebView su PDF grandi
-        const placeholderName = `${file.name} (caricamento...)`;
+        const placeholderName = `${file.name} (${pickLang('caricamento...', 'uploading...')})`;
         setAttachments(prev =>
           prev.slice(0, 5).concat({
             id,
@@ -235,7 +236,7 @@ export function useChat(deps: {
             // Fallback inline dataUrl solo se il PDF e' <= 25 MB e l'endpoint upload non e' raggiungibile
             if (file.size > 25 * 1024 * 1024) {
               setAttachments(prev => prev.filter(a => a.id !== id));
-              alert(`Impossibile caricare il PDF "${file.name}" sul server. Verifica la connessione e riprova.`);
+              alert(pickLang(`Impossibile caricare il PDF "${file.name}" sul server. Verifica la connessione e riprova.`, `Unable to upload PDF "${file.name}" to the server. Check your connection and try again.`));
               return;
             }
             const reader = new FileReader();
@@ -420,7 +421,7 @@ export function useChat(deps: {
     } catch (e) {
       console.error('Errore load conversazione:', e);
       // Feedback visibile: senza, il tap sembrava "non aprire niente".
-      alert('Impossibile aprire la chat: connessione al server fallita. Controlla la connessione e riprova.');
+      alert(pickLang('Impossibile aprire la chat: connessione al server fallita. Controlla la connessione e riprova.', 'Unable to open chat: failed to connect to server. Check your connection and try again.'));
     }
   };
 
@@ -454,7 +455,7 @@ export function useChat(deps: {
    * messaggio salvato dal DB senza mostrare falsi errori di rete.
    */
   const recoverActiveConversationTask = async (convId: string, signal: AbortSignal): Promise<boolean> => {
-    setWebSearchProgress('Riconnessione al task in corso sul server...');
+    setWebSearchProgress(pickLang('Riconnessione al task in corso sul server...', 'Reconnecting to running task on server...'));
     let consecutiveNetErrors = 0;
     const maxForegroundErrors = 20;
     let lastSeq = 0;
@@ -488,7 +489,7 @@ export function useChat(deps: {
           if (Array.isArray(act.tool_events)) setStreamingTools(act.tool_events);
           if (Array.isArray(act.plan_steps)) setStreamingPlanSteps(act.plan_steps);
           if (act.agent_meta) setStreamingAgentMeta(act.agent_meta);
-          setWebSearchProgress(act.status_message || 'Task in esecuzione sul server...');
+          setWebSearchProgress(act.status_message || pickLang('Task in esecuzione sul server...', 'Task running on server...'));
           await new Promise(r => window.setTimeout(r, 1100));
           continue;
         }
@@ -526,7 +527,7 @@ export function useChat(deps: {
           return false;
         }
         const backoffMs = Math.min(3000, 450 * Math.pow(1.4, consecutiveNetErrors - 1));
-        setWebSearchProgress('Riconnessione al server in corso...');
+        setWebSearchProgress(pickLang('Riconnessione al server in corso...', 'Reconnecting to server...'));
         await new Promise(r => window.setTimeout(r, backoffMs));
       }
     }
@@ -558,7 +559,7 @@ export function useChat(deps: {
       const newConv = await createConversationApi(
         getApi,
         getEffectiveChatModel(),
-        (title || '').trim() || 'Nuova chat',
+        (title || '').trim() || pickLang('Nuova chat', 'New chat'),
       );
       setConversations(prev => [newConv, ...prev]);
       activeConvIdRef.current = newConv.id;
@@ -694,9 +695,9 @@ export function useChat(deps: {
 
   const activeServerLabel = useMemo(() => {
     const prov = status?.llm_provider || settings.llm_provider || 'local';
-    if (prov === 'strata') return 'Server Locale (API)';
-    if (prov === 'api') return status?.provider_label || 'Provider API';
-    return serverGpuName && serverGpuName !== 'PC Server' ? 'Server GPU Locale' : 'Server Locale';
+    if (prov === 'strata') return pickLang('Server Locale (API)', 'Local Server (API)');
+    if (prov === 'api') return status?.provider_label || 'API Provider';
+    return serverGpuName && serverGpuName !== 'PC Server' ? pickLang('Server GPU Locale', 'Local GPU Server') : pickLang('Server Locale', 'Local Server');
   }, [status?.llm_provider, status?.provider_label, settings.llm_provider, serverGpuName]);
 
   const routePreview = useMemo<ChatRouteDecision>(
@@ -765,7 +766,7 @@ export function useChat(deps: {
       ]);
       return;
     }
-    const text = rawTyped || 'Analizza questi allegati.';
+    const text = rawTyped || pickLang('Analizza questi allegati.', 'Analyze these attachments.');
     const chatSettings = getChatSettings ? getChatSettings(activeConvId) : settings;
 
     // Android On-Device LiteRT-LM (.litertlm, es. MedGemma 2 E4B): funziona 100% offline sul telefono
@@ -782,7 +783,10 @@ export function useChat(deps: {
       const llmStatus = getLocalLlmStatus();
       if (!llmStatus.loaded) {
         setRouteBlockedNotice(
-          'Modalità On-Device attiva, ma nessun file .litertlm è caricato. Vai in Impostazioni → Motore On-Device Telefono (LiteRT-LM) e carica il modello (es. MedGemma 2 E4B).',
+          pickLang(
+            'Modalità On-Device attiva, ma nessun file .litertlm è caricato. Vai in Impostazioni → Motore On-Device Telefono (LiteRT-LM) e carica il modello (es. MedGemma 2 E4B).',
+            'On-Device mode is enabled, but no .litertlm file is loaded. Go to Settings → Phone On-Device Engine (LiteRT-LM) and load a model (e.g. MedGemma 2 E4B).',
+          ),
         );
         return;
       }
@@ -810,8 +814,10 @@ export function useChat(deps: {
       const controllerLocal = new AbortController();
       abortControllerRef.current = controllerLocal;
       const cancelNative = runLocalLlmPrompt(text, {
-        systemPrompt:
-          'Sei OmniLocal in esecuzione 100% offline sul telefono tramite LiteRT-LM. Rispondi in italiano in modo chiaro, conciso e preciso.',
+        systemPrompt: pickLang(
+          'Sei Omniko in esecuzione 100% offline sul telefono tramite LiteRT-LM. Rispondi in italiano in modo chiaro, conciso e preciso.',
+          'You are Omniko running 100% offline on this phone via LiteRT-LM. Reply clearly, concisely, and accurately.',
+        ),
         resetConversation: messages.length === 0,
         onChunk: delta => {
           streamedTxt += delta;
@@ -845,7 +851,7 @@ export function useChat(deps: {
               id: `err-litert-${Date.now()}`,
               conversation_id: targetConvIdLocal,
               role: 'assistant',
-              content: `⚠️ **Errore LiteRT-LM on-device:** ${errMsg}`,
+              content: `⚠️ **${pickLang('Errore LiteRT-LM on-device:', 'On-device LiteRT-LM error:')}** ${errMsg}`,
               model: llmStatus.modelName,
               created_at: new Date().toISOString(),
             },
@@ -884,7 +890,7 @@ export function useChat(deps: {
         diag && (routeDecision.code === 'server_unreachable_confirm_device' || routeDecision.code === 'server_unreachable_blocked')
           ? {
               ...routeDecision,
-              reason: `${routeDecision.reason} Dettaglio motore: ${diag} (verifica URL o API Key in Impostazioni → API e Provider).`,
+              reason: `${routeDecision.reason} ${pickLang(`Dettaglio motore: ${diag} (verifica URL o API Key in Impostazioni → API e Provider).`, `Engine detail: ${diag} (check URL or API Key in Settings → API & Providers).`)}`,
             }
           : routeDecision;
       if (enrichedDecision.requiresConfirmation) {
@@ -933,7 +939,7 @@ export function useChat(deps: {
           onConversationCreated?.(newConv.id);
         } catch (err) {
           console.error(err);
-          setRouteBlockedNotice(`Impossibile creare la conversazione su ${serverGpuName}: server non raggiungibile.`);
+          setRouteBlockedNotice(pickLang(`Impossibile creare la conversazione su ${serverGpuName}: server non raggiungibile.`, `Unable to create conversation on ${serverGpuName}: server unreachable.`));
           return;
         }
       }
@@ -979,8 +985,14 @@ export function useChat(deps: {
         content: m.content,
       }));
       const sysPrompt = liveWebContext
-        ? `Sei un assistente AI locale veloce in esecuzione su ${clientDevice.name}. Usa questi dati web solo se pertinenti:\n${liveWebContext}`
-        : `Sei un assistente AI locale veloce in esecuzione su ${clientDevice.name}. Rispondi in italiano con chiarezza.`;
+        ? pickLang(
+            `Sei un assistente AI locale veloce in esecuzione su ${clientDevice.name}. Usa questi dati web solo se pertinenti:\n${liveWebContext}`,
+            `You are a fast local AI assistant running on ${clientDevice.name}. Use these web snippets only if relevant:\n${liveWebContext}`,
+          )
+        : pickLang(
+            `Sei un assistente AI locale veloce in esecuzione su ${clientDevice.name}. Rispondi in italiano con chiarezza.`,
+            `You are a fast local AI assistant running on ${clientDevice.name}. Reply clearly and concisely.`,
+          );
       const localUserPrompt = buildLocalUserPrompt(text, currentAttachments);
       let streamedLocal = '';
       const outcome = await runWebLlmStream({
@@ -1052,7 +1064,10 @@ export function useChat(deps: {
       if (uiAction.action === 'append_error') {
         const httpsHint =
           !window.isSecureContext && status?.tailscale_dns
-            ? `\n\n💡 Apri \`https://${status.tailscale_dns}\` (con certificato Tailscale) per abilitare WebGPU e il riconoscimento modello hardware sul telefono.`
+            ? pickLang(
+                `\n\n💡 Apri \`https://${status.tailscale_dns}\` (con certificato Tailscale) per abilitare WebGPU e il riconoscimento modello hardware sul telefono.`,
+                `\n\n💡 Open \`https://${status.tailscale_dns}\` (with Tailscale HTTPS) to enable WebGPU and hardware model detection on your phone.`,
+              )
             : '';
         setMessages(prev => [
           ...prev,
@@ -1060,7 +1075,7 @@ export function useChat(deps: {
             id: `err-local-${Date.now()}`,
             conversation_id: targetConvId!,
             role: 'assistant',
-            content: `⚠️ **Impossibile eseguire il modello su ${clientDevice.name}:** ${uiAction.message}${httpsHint}`,
+            content: `⚠️ **${pickLang(`Impossibile eseguire il modello su ${clientDevice.name}:`, `Unable to run model on ${clientDevice.name}:`)}** ${uiAction.message}${httpsHint}`,
             model: selectedModel,
             created_at: new Date().toISOString(),
           },
@@ -1074,7 +1089,7 @@ export function useChat(deps: {
       }
 
       // Solo vero errore in modalita' Ibrido con server online -> fallback su PC.
-      setWebSearchProgress(`Fallback automatico su ${serverGpuName}...`);
+      setWebSearchProgress(pickLang(`Fallback automatico su ${serverGpuName}...`, `Auto-fallback to ${serverGpuName}...`));
     }
 
     const openChatStream = (cid: string) =>
@@ -1118,7 +1133,7 @@ export function useChat(deps: {
       }
 
       if (!response.ok || !response.body) {
-        throw new Error(`Errore HTTP ${response.status}`);
+        throw new Error(pickLang(`Errore HTTP ${response.status}`, `HTTP error ${response.status}`));
       }
 
       let streamState = createInitialStreamState(performance.now());
@@ -1250,7 +1265,7 @@ export function useChat(deps: {
           setWebSearchProgress('');
           setPendingApprovals([]);
           fetchConversations();
-          void notifyCompletion('OmniLocal AI', 'La risposta del modello è pronta nella chat corrente.');
+          void notifyCompletion('Omniko', pickLang('La risposta del modello è pronta nella chat corrente.', 'The model response is ready in the current chat.'));
           if (liveAutoVoice && liveChatTtsRef.current && ttsTail) {
             liveChatTtsRef.current.enqueue(ttsTail);
           }
@@ -1289,14 +1304,17 @@ export function useChat(deps: {
 
         if (!recovered && !controller.signal.aborted) {
           console.error('Errore streaming:', err);
-          const errText = err?.message ? String(err.message) : 'Connessione interrotta con il server GPU';
+          const errText = err?.message ? String(err.message) : pickLang('Connessione interrotta con il server GPU', 'Connection lost with GPU server');
           setMessages(prev => [
             ...prev,
             {
               id: `err-${Date.now()}`,
               conversation_id: targetConvId!,
               role: 'assistant',
-              content: `⚠️ **Errore connessione server GPU:** ${errText}. Riprova tra qualche secondo (il modello potrebbe essere in ricaricamento in VRAM).`,
+              content: pickLang(
+                `⚠️ **Errore connessione server GPU:** ${errText}. Riprova tra qualche secondo (il modello potrebbe essere in ricaricamento in VRAM).`,
+                `⚠️ **GPU server connection error:** ${errText}. Retry in a few seconds (the model may be reloading into VRAM).`,
+              ),
               model: effectiveChatModel,
               created_at: new Date().toISOString(),
             },
@@ -1344,7 +1362,7 @@ export function useChat(deps: {
     const model = getEffectiveChatModel();
     if (!btwConvIdRef.current) {
       try {
-        const conv = await createConversationApi(getApi, model, '[BTW] Domande a lato');
+        const conv = await createConversationApi(getApi, model, pickLang('[BTW] Domande a lato', '[BTW] Side questions'));
         btwConvIdRef.current = conv.id;
       } catch (err) {
         console.error('Creazione conversazione /btw fallita:', err);
@@ -1367,11 +1385,11 @@ export function useChat(deps: {
     // Snapshot compatto della chat principale attiva (ultimi messaggi + bozza in corso)
     // cosi /btw risponde conoscendo davvero il contesto di cui stai parlando.
     const recentMain = messages.slice(-6).map(m => {
-      const who = m.role === 'user' ? 'Utente' : 'Assistente';
+      const who = m.role === 'user' ? pickLang('Utente', 'User') : pickLang('Assistente', 'Assistant');
       return `${who}: ${(m.content || '').slice(0, 550)}`;
     });
     if (streamingContent.trim()) {
-      recentMain.push(`Assistente (in generazione ora): ${streamingContent.trim().slice(0, 700)}`);
+      recentMain.push(`${pickLang('Assistente (in generazione ora)', 'Assistant (streaming now)')}: ${streamingContent.trim().slice(0, 700)}`);
     }
     const contextSnapshot = recentMain.join('\n\n').slice(0, 4000);
     try {
@@ -1386,13 +1404,13 @@ export function useChat(deps: {
         context_snapshot: contextSnapshot || undefined,
         attachments: [],
       }, controller.signal);
-      if (!response.ok || !response.body) throw new Error(`Errore HTTP ${response.status}`);
+      if (!response.ok || !response.body) throw new Error(pickLang(`Errore HTTP ${response.status}`, `HTTP error ${response.status}`));
       await consumeSseJsonStream<ChatSseEvent>(response, data => {
         if (data.type === 'content') {
           finalContent += data.delta;
           setBtwStreamingContent(finalContent);
         } else if (data.type === 'error') {
-          finalContent += (finalContent ? '\n\n' : '') + `⚠️ ${data.error || 'Errore.'}`;
+          finalContent += (finalContent ? '\n\n' : '') + `⚠️ ${data.error || pickLang('Errore.', 'Error.')}`;
           setBtwStreamingContent(finalContent);
         } else if (data.type === 'done') {
           finalContent = data.content || finalContent;
@@ -1400,7 +1418,7 @@ export function useChat(deps: {
       });
     } catch (err) {
       if ((err as any)?.name !== 'AbortError') {
-        finalContent += (finalContent ? '\n\n' : '') + '⚠️ Errore di rete nella corsia /btw.';
+        finalContent += (finalContent ? '\n\n' : '') + pickLang('⚠️ Errore di rete nella corsia /btw.', '⚠️ Network error in /btw side thread.');
       }
     } finally {
       setBtwStreaming(false);
@@ -1501,15 +1519,18 @@ export function useChat(deps: {
 
   const handleExportChat = useCallback(() => {
     if (messages.length === 0) return;
-    const title = conversations.find(c => c.id === activeConvId)?.title || 'OmniLocal Chat';
+    const title = conversations.find(c => c.id === activeConvId)?.title || 'Omniko Chat';
     const lines: string[] = [
       `# ${title}`,
       '',
-      `*Esportato da OmniLocal AI — ${new Date().toLocaleString('it-IT')}*`,
+      pickLang(
+        `*Esportato da Omniko — ${new Date().toLocaleString('it-IT')}*`,
+        `*Exported from Omniko — ${new Date().toLocaleString('en-US')}*`,
+      ),
       '',
     ];
     for (const m of messages) {
-      lines.push(`## ${m.role === 'user' ? 'Utente' : 'Assistente'}`, '', m.content, '');
+      lines.push(`## ${m.role === 'user' ? pickLang('Utente', 'User') : pickLang('Assistente', 'Assistant')}`, '', m.content, '');
     }
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);

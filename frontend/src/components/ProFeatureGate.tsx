@@ -145,12 +145,13 @@ const FEATURE_COPY: Record<
 };
 
 export function ProBadge({ compact = false }: { compact?: boolean }) {
+  const { L } = useI18n();
   return (
     <span
       className={`inline-flex items-center gap-0.5 rounded-full border border-amber-300/80 bg-amber-50 font-semibold uppercase tracking-wide text-amber-800 shrink-0 ${
         compact ? 'px-1 py-[1px] text-[8px] leading-none' : 'px-1.5 py-0.5 text-[9px] leading-none'
       }`}
-      title="Disponibile in Omniko Pro"
+      title={L('Disponibile in Omniko Pro', 'Available in Omniko Pro')}
     >
       <Lock className={compact ? 'h-2 w-2' : 'h-2.5 w-2.5'} aria-hidden="true" />
       PRO

@@ -222,7 +222,7 @@ export function useSettings() {
       });
       const resJson = await res.json().catch(() => null);
       if (!res.ok) {
-        const msg = resJson?.detail || `Errore salvataggio impostazioni (HTTP ${res.status}). Input mantenuto.`;
+        const msg = resJson?.detail || (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? `Errore salvataggio impostazioni (HTTP ${res.status}). Input mantenuto.` : `Failed to save settings (HTTP ${res.status}). Input preserved.`);
         setSaveError(msg);
         return { ok: false, error: msg };
       }
@@ -256,7 +256,9 @@ export function useSettings() {
       ctx.onAfterSave?.();
       return { ok: true };
     } catch (e: any) {
-      const msg = e?.message ? `Server non raggiungibile (${e.message}). Input mantenuto.` : 'Errore di rete nel salvataggio.';
+      const msg = e?.message
+        ? (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? `Server non raggiungibile (${e.message}). Input mantenuto.` : `Server unreachable (${e.message}). Input preserved.`)
+        : (typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? 'Errore di rete nel salvataggio.' : 'Network error while saving settings.');
       setSaveError(msg);
       return { ok: false, error: msg };
     } finally {

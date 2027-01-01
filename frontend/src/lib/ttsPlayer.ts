@@ -359,11 +359,19 @@ export function createStreamingTtsQueue(
             played = await playViaWebAudio(wavBytes);
           }
           if (!played && !aborted) {
-            onError?.('Audio bloccato dal browser: tocca un punto della pagina o verifica il volume.');
+            onError?.(
+              (() => { try { return localStorage.getItem('omnilocal-lang') === 'it'; } catch { return false; } })()
+                ? 'Audio bloccato dal browser: tocca un punto della pagina o verifica il volume.'
+                : 'Audio blocked by the browser: tap anywhere on the page or check volume.',
+            );
             await fallbackBrowserSpeak(item.text);
           }
         } else if (!aborted) {
-          onError?.('Audio non ricevuto dal server: uso la voce di sistema.');
+          onError?.(
+            (() => { try { return localStorage.getItem('omnilocal-lang') === 'it'; } catch { return false; } })()
+              ? 'Audio non ricevuto dal server: uso la voce di sistema.'
+              : 'No audio received from server: falling back to system voice.',
+          );
           await fallbackBrowserSpeak(item.text);
         }
       }

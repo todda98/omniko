@@ -14,6 +14,14 @@
 export const HYBRID_LOCAL_CHAR_LIMIT = 180;
 export const MAX_LOCAL_DOC_CHARS = 8000;
 
+function pickLang(it: string, en: string): string {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? it : en;
+  } catch {
+    return en;
+  }
+}
+
 export type ComputePreference = 'server' | 'device' | 'hybrid';
 export type RouteTarget = 'device' | 'server' | 'blocked';
 export type NetworkScope = 'none' | 'lan_server' | 'server_and_web';
@@ -79,7 +87,7 @@ export interface ChatRouteDecision {
 }
 
 export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
-  const deviceLabel = (input.deviceName || 'Telefono').trim();
+  const deviceLabel = (input.deviceName || pickLang('Telefono', 'Phone')).trim();
   const serverLabel = (input.serverName || 'PC Server').trim();
   const trimmedText = (input.text || '').trim();
   const hasImage = input.attachments.some(a => a.kind === 'image');
@@ -96,8 +104,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           return {
             target: 'server',
             code: 'server_preferred',
-            badgeLabel: `${serverLabel} · Visione`,
-            reason: `Inviato a ${serverLabel} su tua conferma per analizzare la foto.`,
+            badgeLabel: `${serverLabel} · ${pickLang('Visione', 'Vision')}`,
+            reason: pickLang(
+              `Inviato a ${serverLabel} su tua conferma per analizzare la foto.`,
+              `Sent to ${serverLabel} after your confirmation to analyze the photo.`,
+            ),
             networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
             allowWebContextFetch: false,
             usesServerApi: true,
@@ -107,8 +118,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         return {
           target: 'blocked',
           code: 'device_no_vision_confirm_server',
-          badgeLabel: 'Conferma richiesta · Visione',
-          reason: `Il modello su ${deviceLabel} non può leggere immagini. Vuoi inviare questo messaggio a ${serverLabel}?`,
+          badgeLabel: pickLang('Conferma richiesta · Visione', 'Confirmation needed · Vision'),
+          reason: pickLang(
+            `Il modello su ${deviceLabel} non può leggere immagini. Vuoi inviare questo messaggio a ${serverLabel}?`,
+            `The model on ${deviceLabel} cannot read images. Send this message to ${serverLabel}?`,
+          ),
           networkScope: 'none',
           allowWebContextFetch: false,
           usesServerApi: false,
@@ -119,8 +133,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'blocked',
         code: 'device_no_vision_blocked',
-        badgeLabel: 'Non supportato sul dispositivo',
-        reason: `Il modello su ${deviceLabel} non può leggere foto e ${serverLabel} non è raggiungibile. Rimuovi l'immagine o collega il PC.`,
+        badgeLabel: pickLang('Non supportato sul dispositivo', 'Not supported on device'),
+        reason: pickLang(
+          `Il modello su ${deviceLabel} non può leggere foto e ${serverLabel} non è raggiungibile. Rimuovi l'immagine o collega il PC.`,
+          `The model on ${deviceLabel} cannot read photos and ${serverLabel} is unreachable. Remove the image or connect your PC.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -134,8 +151,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           return {
             target: 'server',
             code: 'server_preferred',
-            badgeLabel: `${serverLabel} · Fallback confermato`,
-            reason: `WebGPU non disponibile su ${deviceLabel}: invio a ${serverLabel} su tua conferma.`,
+            badgeLabel: `${serverLabel} · ${pickLang('Fallback confermato', 'Confirmed fallback')}`,
+            reason: pickLang(
+              `WebGPU non disponibile su ${deviceLabel}: invio a ${serverLabel} su tua conferma.`,
+              `WebGPU unavailable on ${deviceLabel}: sending to ${serverLabel} as confirmed.`,
+            ),
             networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
             allowWebContextFetch: false,
             usesServerApi: true,
@@ -145,8 +165,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         return {
           target: 'blocked',
           code: 'device_no_webgpu_confirm_server',
-          badgeLabel: 'Conferma richiesta · No WebGPU',
-          reason: `${deviceLabel} non supporta WebGPU per l'inferenza locale. Vuoi inviare il messaggio a ${serverLabel}?`,
+          badgeLabel: pickLang('Conferma richiesta · No WebGPU', 'Confirmation needed · No WebGPU'),
+          reason: pickLang(
+            `${deviceLabel} non supporta WebGPU per l'inferenza locale. Vuoi inviare il messaggio a ${serverLabel}?`,
+            `${deviceLabel} does not support WebGPU for local inference. Send this message to ${serverLabel}?`,
+          ),
           networkScope: 'none',
           allowWebContextFetch: false,
           usesServerApi: false,
@@ -157,8 +180,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'blocked',
         code: 'device_no_webgpu_blocked',
-        badgeLabel: 'WebGPU non disponibile',
-        reason: `${deviceLabel} non supporta WebGPU e ${serverLabel} non è raggiungibile.`,
+        badgeLabel: pickLang('WebGPU non disponibile', 'WebGPU unavailable'),
+        reason: pickLang(
+          `${deviceLabel} non supporta WebGPU e ${serverLabel} non è raggiungibile.`,
+          `${deviceLabel} does not support WebGPU and ${serverLabel} is unreachable.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -172,8 +198,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           return {
             target: 'server',
             code: 'server_preferred',
-            badgeLabel: `${serverLabel} · Controllo PC`,
-            reason: `Controllo PC eseguito su ${serverLabel} su tua conferma.`,
+            badgeLabel: `${serverLabel} · ${pickLang('Controllo PC', 'PC Control')}`,
+            reason: pickLang(
+              `Controllo PC eseguito su ${serverLabel} su tua conferma.`,
+              `PC Control executed on ${serverLabel} after your confirmation.`,
+            ),
             networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
             allowWebContextFetch: false,
             usesServerApi: true,
@@ -183,8 +212,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         return {
           target: 'blocked',
           code: 'device_tools_confirm_server',
-          badgeLabel: 'Conferma richiesta · Controllo PC',
-          reason: `Il Controllo PC richiede ${serverLabel}. Vuoi inviare questo messaggio al PC?`,
+          badgeLabel: pickLang('Conferma richiesta · Controllo PC', 'Confirmation needed · PC Control'),
+          reason: pickLang(
+            `Il Controllo PC richiede ${serverLabel}. Vuoi inviare questo messaggio al PC?`,
+            `PC Control requires ${serverLabel}. Send this message to your PC?`,
+          ),
           networkScope: 'none',
           allowWebContextFetch: false,
           usesServerApi: false,
@@ -195,8 +227,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'blocked',
         code: 'device_tools_blocked',
-        badgeLabel: 'PC non raggiungibile',
-        reason: `Il Controllo PC richiede ${serverLabel}, che al momento non è raggiungibile.`,
+        badgeLabel: pickLang('PC non raggiungibile', 'PC unreachable'),
+        reason: pickLang(
+          `Il Controllo PC richiede ${serverLabel}, che al momento non è raggiungibile.`,
+          `PC Control requires ${serverLabel}, which is currently unreachable.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -210,8 +245,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           return {
             target: 'blocked',
             code: 'device_requires_web_confirm',
-            badgeLabel: 'Conferma rete · Web attivo',
-            reason: `La ricerca Web è attiva: anche in modalità ${deviceLabel} la query passerà da ${serverLabel} verso Internet. Confermi l'invio con ricerca Web?`,
+            badgeLabel: pickLang('Conferma rete · Web attivo', 'Network confirm · Web enabled'),
+            reason: pickLang(
+              `La ricerca Web è attiva: anche in modalità ${deviceLabel} la query passerà da ${serverLabel} verso Internet. Confermi l'invio con ricerca Web?`,
+              `Web search is enabled: even in ${deviceLabel} mode, the query will route through ${serverLabel} to the Internet. Proceed with web search?`,
+            ),
             networkScope: 'server_and_web',
             allowWebContextFetch: false,
             usesServerApi: false,
@@ -223,7 +261,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           target: 'device',
           code: 'device_with_confirmed_web',
           badgeLabel: `${deviceLabel} + Web (via ${serverLabel})`,
-          reason: `Inferenza su ${deviceLabel} con ricerca Web via ${serverLabel} confermata.`,
+          reason: pickLang(
+            `Inferenza su ${deviceLabel} con ricerca Web via ${serverLabel} confermata.`,
+            `Inference on ${deviceLabel} with confirmed web search via ${serverLabel}.`,
+          ),
           networkScope: 'server_and_web',
           allowWebContextFetch: true,
           usesServerApi: false,
@@ -234,8 +275,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'device',
         code: hasDocument ? 'device_document_local' : 'device_local_only',
-        badgeLabel: `${deviceLabel} · Solo locale (Web offline)`,
-        reason: `Elaborazione 100% su ${deviceLabel} senza rete (${serverLabel} non raggiungibile per la ricerca Web).`,
+        badgeLabel: pickLang(`${deviceLabel} · Solo locale (Web offline)`, `${deviceLabel} · Local only (Web offline)`),
+        reason: pickLang(
+          `Elaborazione 100% su ${deviceLabel} senza rete (${serverLabel} non raggiungibile per la ricerca Web).`,
+          `100% local processing on ${deviceLabel} with no network (${serverLabel} unreachable for web search).`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -247,8 +291,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'device',
         code: 'device_document_local',
-        badgeLabel: `${deviceLabel} · Solo locale (documento)`,
-        reason: `Elaborazione 100% su ${deviceLabel} senza rete (estratto documento incluso nel contesto locale).`,
+        badgeLabel: pickLang(`${deviceLabel} · Solo locale (documento)`, `${deviceLabel} · Local only (document)`),
+        reason: pickLang(
+          `Elaborazione 100% su ${deviceLabel} senza rete (estratto documento incluso nel contesto locale).`,
+          `100% local processing on ${deviceLabel} with no network (document excerpt included locally).`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -259,8 +306,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'device',
       code: 'device_local_only',
-      badgeLabel: `${deviceLabel} · Solo locale`,
-      reason: `Elaborazione 100% su ${deviceLabel} via WebGPU, nessuna chiamata di rete.`,
+      badgeLabel: pickLang(`${deviceLabel} · Solo locale`, `${deviceLabel} · Local only`),
+      reason: pickLang(
+        `Elaborazione 100% su ${deviceLabel} via WebGPU, nessuna chiamata di rete.`,
+        `100% local processing on ${deviceLabel} via WebGPU, no network calls.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -276,7 +326,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
           target: 'server',
           code: 'server_with_web',
           badgeLabel: `${serverLabel} + Web`,
-          reason: `Elaborazione su ${serverLabel} con ricerca Web attiva.`,
+          reason: pickLang(
+            `Elaborazione su ${serverLabel} con ricerca Web attiva.`,
+            `Running on ${serverLabel} with web search enabled.`,
+          ),
           networkScope: 'server_and_web',
           allowWebContextFetch: false,
           usesServerApi: true,
@@ -287,7 +340,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         target: 'server',
         code: 'server_preferred',
         badgeLabel: `${serverLabel} · LAN`,
-        reason: `Elaborazione su ${serverLabel} nella tua rete locale (nessun accesso Web).`,
+        reason: pickLang(
+          `Elaborazione su ${serverLabel} nella tua rete locale (nessun accesso Web).`,
+          `Running on ${serverLabel} over your local network (no web access).`,
+        ),
         networkScope: 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -301,8 +357,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         return {
           target: 'device',
           code: hasDocument ? 'device_document_local' : 'device_local_only',
-          badgeLabel: `${deviceLabel} · Fallback confermato`,
-          reason: `${serverLabel} irraggiungibile: elaborazione 100% su ${deviceLabel} su tua conferma.`,
+          badgeLabel: pickLang(`${deviceLabel} · Fallback confermato`, `${deviceLabel} · Confirmed fallback`),
+          reason: pickLang(
+            `${serverLabel} irraggiungibile: elaborazione 100% su ${deviceLabel} su tua conferma.`,
+            `${serverLabel} unreachable: running 100% locally on ${deviceLabel} as confirmed.`,
+          ),
           networkScope: 'none',
           allowWebContextFetch: false,
           usesServerApi: false,
@@ -312,8 +371,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'blocked',
         code: 'server_unreachable_confirm_device',
-        badgeLabel: `${serverLabel} irraggiungibile`,
-        reason: `${serverLabel} non è raggiungibile. Vuoi elaborare il messaggio in locale su ${deviceLabel}?`,
+        badgeLabel: pickLang(`${serverLabel} irraggiungibile`, `${serverLabel} unreachable`),
+        reason: pickLang(
+          `${serverLabel} non è raggiungibile. Vuoi elaborare il messaggio in locale su ${deviceLabel}?`,
+          `${serverLabel} is unreachable. Process this message locally on ${deviceLabel}?`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -325,10 +387,16 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'server_unreachable_blocked',
-      badgeLabel: `${serverLabel} irraggiungibile`,
+      badgeLabel: pickLang(`${serverLabel} irraggiungibile`, `${serverLabel} unreachable`),
       reason: hasImage
-        ? `${serverLabel} non è raggiungibile e il modello su ${deviceLabel} non supporta la lettura di immagini.`
-        : `${serverLabel} non è raggiungibile e non è disponibile un fallback locale compatibile su ${deviceLabel}.`,
+        ? pickLang(
+            `${serverLabel} non è raggiungibile e il modello su ${deviceLabel} non supporta la lettura di immagini.`,
+            `${serverLabel} is unreachable and the model on ${deviceLabel} does not support image input.`,
+          )
+        : pickLang(
+            `${serverLabel} non è raggiungibile e non è disponibile un fallback locale compatibile su ${deviceLabel}.`,
+            `${serverLabel} is unreachable and no compatible local fallback is available on ${deviceLabel}.`,
+          ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -342,8 +410,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'server',
         code: 'hybrid_server_vision',
-        badgeLabel: `${serverLabel} · Visione`,
-        reason: `Instradato a ${serverLabel} perché contiene una foto non leggibile dal modello locale.`,
+        badgeLabel: `${serverLabel} · ${pickLang('Visione', 'Vision')}`,
+        reason: pickLang(
+          `Instradato a ${serverLabel} perché contiene una foto non leggibile dal modello locale.`,
+          `Routed to ${serverLabel} because it includes a photo the local model cannot read.`,
+        ),
         networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -353,8 +424,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'device_no_vision_blocked',
-      badgeLabel: 'Visione non disponibile',
-      reason: `Il modello su ${deviceLabel} non può leggere foto e ${serverLabel} non è raggiungibile.`,
+      badgeLabel: pickLang('Visione non disponibile', 'Vision unavailable'),
+      reason: pickLang(
+        `Il modello su ${deviceLabel} non può leggere foto e ${serverLabel} non è raggiungibile.`,
+        `The model on ${deviceLabel} cannot read photos and ${serverLabel} is unreachable.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -367,8 +441,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'server',
         code: 'hybrid_server_tools',
-        badgeLabel: `${serverLabel} · Controllo PC`,
-        reason: `Instradato a ${serverLabel} perché il Controllo PC richiede il server.`,
+        badgeLabel: `${serverLabel} · ${pickLang('Controllo PC', 'PC Control')}`,
+        reason: pickLang(
+          `Instradato a ${serverLabel} perché il Controllo PC richiede il server.`,
+          `Routed to ${serverLabel} because PC Control requires the server.`,
+        ),
         networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -378,8 +455,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'device_tools_blocked',
-      badgeLabel: 'Controllo PC non disponibile',
-      reason: `Il Controllo PC richiede ${serverLabel}, che non è raggiungibile.`,
+      badgeLabel: pickLang('Controllo PC non disponibile', 'PC Control unavailable'),
+      reason: pickLang(
+        `Il Controllo PC richiede ${serverLabel}, che non è raggiungibile.`,
+        `PC Control requires ${serverLabel}, which is unreachable.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -392,8 +472,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'server',
         code: 'hybrid_server_document',
-        badgeLabel: `${serverLabel} · Documento`,
-        reason: `Instradato a ${serverLabel} per analizzare il documento allegato.`,
+        badgeLabel: pickLang(`${serverLabel} · Documento`, `${serverLabel} · Document`),
+        reason: pickLang(
+          `Instradato a ${serverLabel} per analizzare il documento allegato.`,
+          `Routed to ${serverLabel} to analyze the attached document.`,
+        ),
         networkScope: input.webSearch ? 'server_and_web' : 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -404,8 +487,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'device',
         code: 'hybrid_device_server_offline',
-        badgeLabel: `${deviceLabel} · PC offline`,
-        reason: `${serverLabel} non raggiungibile: elaborazione locale del documento su ${deviceLabel}.`,
+        badgeLabel: pickLang(`${deviceLabel} · PC offline`, `${deviceLabel} · PC offline`),
+        reason: pickLang(
+          `${serverLabel} non raggiungibile: elaborazione locale del documento su ${deviceLabel}.`,
+          `${serverLabel} unreachable: processing document locally on ${deviceLabel}.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -415,8 +501,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'hybrid_unavailable_blocked',
-      badgeLabel: 'Nessun motore disponibile',
-      reason: `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+      badgeLabel: pickLang('Nessun motore disponibile', 'No engine available'),
+      reason: pickLang(
+        `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+        `${serverLabel} is unreachable and ${deviceLabel} does not support WebGPU.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -430,7 +519,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         target: 'server',
         code: 'hybrid_server_web',
         badgeLabel: `${serverLabel} + Web`,
-        reason: `Instradato a ${serverLabel} perché la ricerca Web è attiva.`,
+        reason: pickLang(
+          `Instradato a ${serverLabel} perché la ricerca Web è attiva.`,
+          `Routed to ${serverLabel} because web search is enabled.`,
+        ),
         networkScope: 'server_and_web',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -441,8 +533,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'device',
         code: 'hybrid_device_server_offline',
-        badgeLabel: `${deviceLabel} · Solo locale (PC offline)`,
-        reason: `${serverLabel} non raggiungibile: risposta locale su ${deviceLabel} senza ricerca Web.`,
+        badgeLabel: pickLang(`${deviceLabel} · Solo locale (PC offline)`, `${deviceLabel} · Local only (PC offline)`),
+        reason: pickLang(
+          `${serverLabel} non raggiungibile: risposta locale su ${deviceLabel} senza ricerca Web.`,
+          `${serverLabel} unreachable: answering locally on ${deviceLabel} without web search.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -452,8 +547,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'hybrid_unavailable_blocked',
-      badgeLabel: 'Nessun motore disponibile',
-      reason: `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+      badgeLabel: pickLang('Nessun motore disponibile', 'No engine available'),
+      reason: pickLang(
+        `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+        `${serverLabel} is unreachable and ${deviceLabel} does not support WebGPU.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -466,8 +564,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       return {
         target: 'server',
         code: 'hybrid_server_tools',
-        badgeLabel: `${serverLabel} · Strumenti`,
-        reason: `Instradato a ${serverLabel} perché gli strumenti agente sono attivi.`,
+        badgeLabel: pickLang(`${serverLabel} · Strumenti`, `${serverLabel} · Tools`),
+        reason: pickLang(
+          `Instradato a ${serverLabel} perché gli strumenti agente sono attivi.`,
+          `Routed to ${serverLabel} because agent tools are enabled.`,
+        ),
         networkScope: 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -479,7 +580,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         target: 'device',
         code: 'hybrid_device_server_offline',
         badgeLabel: `${deviceLabel} · PC offline`,
-        reason: `${serverLabel} non raggiungibile: risposta locale su ${deviceLabel} senza strumenti server.`,
+        reason: pickLang(
+          `${serverLabel} non raggiungibile: risposta locale su ${deviceLabel} senza strumenti server.`,
+          `${serverLabel} unreachable: answering locally on ${deviceLabel} without server tools.`,
+        ),
         networkScope: 'none',
         allowWebContextFetch: false,
         usesServerApi: false,
@@ -489,8 +593,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'hybrid_unavailable_blocked',
-      badgeLabel: 'Nessun motore disponibile',
-      reason: `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+      badgeLabel: pickLang('Nessun motore disponibile', 'No engine available'),
+      reason: pickLang(
+        `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+        `${serverLabel} is unreachable and ${deviceLabel} does not support WebGPU.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -504,7 +611,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
         target: 'server',
         code: 'hybrid_server_no_webgpu',
         badgeLabel: `${serverLabel} · No WebGPU`,
-        reason: `Instradato a ${serverLabel} perché ${deviceLabel} non supporta WebGPU.`,
+        reason: pickLang(
+          `Instradato a ${serverLabel} perché ${deviceLabel} non supporta WebGPU.`,
+          `Routed to ${serverLabel} because ${deviceLabel} does not support WebGPU.`,
+        ),
         networkScope: 'lan_server',
         allowWebContextFetch: false,
         usesServerApi: true,
@@ -514,8 +624,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'blocked',
       code: 'hybrid_unavailable_blocked',
-      badgeLabel: 'Nessun motore disponibile',
-      reason: `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+      badgeLabel: pickLang('Nessun motore disponibile', 'No engine available'),
+      reason: pickLang(
+        `${serverLabel} non è raggiungibile e ${deviceLabel} non supporta WebGPU.`,
+        `${serverLabel} is unreachable and ${deviceLabel} does not support WebGPU.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -528,7 +641,10 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
       target: 'device',
       code: 'hybrid_device_server_offline',
       badgeLabel: `${deviceLabel} · PC offline`,
-      reason: `${serverLabel} non raggiungibile: elaborazione 100% su ${deviceLabel} via WebGPU.`,
+      reason: pickLang(
+        `${serverLabel} non raggiungibile: elaborazione 100% su ${deviceLabel} via WebGPU.`,
+        `${serverLabel} unreachable: running 100% locally on ${deviceLabel} via WebGPU.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -540,8 +656,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
     return {
       target: 'device',
       code: 'hybrid_device_short_text',
-      badgeLabel: `${deviceLabel} · Messaggio breve`,
-      reason: `Messaggio breve (< ${HYBRID_LOCAL_CHAR_LIMIT} caratteri) senza allegati/web: elaborato localmente su ${deviceLabel}.`,
+      badgeLabel: pickLang(`${deviceLabel} · Messaggio breve`, `${deviceLabel} · Short message`),
+      reason: pickLang(
+        `Messaggio breve (< ${HYBRID_LOCAL_CHAR_LIMIT} caratteri) senza allegati/web: elaborato localmente su ${deviceLabel}.`,
+        `Short message (< ${HYBRID_LOCAL_CHAR_LIMIT} chars) with no attachments/web: processed locally on ${deviceLabel}.`,
+      ),
       networkScope: 'none',
       allowWebContextFetch: false,
       usesServerApi: false,
@@ -552,8 +671,11 @@ export function decideChatRoute(input: ChatRouteInput): ChatRouteDecision {
   return {
     target: 'server',
     code: 'hybrid_server_long_text',
-    badgeLabel: `${serverLabel} · Messaggio lungo`,
-    reason: `Messaggio di ${trimmedText.length} caratteri (>= ${HYBRID_LOCAL_CHAR_LIMIT}): instradato a ${serverLabel}.`,
+    badgeLabel: pickLang(`${serverLabel} · Messaggio lungo`, `${serverLabel} · Long message`),
+    reason: pickLang(
+      `Messaggio di ${trimmedText.length} caratteri (>= ${HYBRID_LOCAL_CHAR_LIMIT}): instradato a ${serverLabel}.`,
+      `Message of ${trimmedText.length} chars (>= ${HYBRID_LOCAL_CHAR_LIMIT}): routed to ${serverLabel}.`,
+    ),
     networkScope: 'lan_server',
     allowWebContextFetch: false,
     usesServerApi: true,

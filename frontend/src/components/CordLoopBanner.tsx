@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import {
   CheckCircle2,
   ChevronDown,
@@ -49,6 +50,7 @@ interface CordLoopBannerProps {
 }
 
 export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopBannerProps) {
+  const { L } = useI18n();
   const [snapshot, setSnapshot] = useState<CordLoopSnapshot | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -129,33 +131,33 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setReplyFeedback(err.detail || `Errore HTTP ${res.status}`);
+        setReplyFeedback(err.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
         return;
       }
       if (!overrideText) setReplyText('');
-      setReplyFeedback(`Risposta inviata su ${pendingHelpId}`);
+      setReplyFeedback(L(`Risposta inviata su ${pendingHelpId}`, `Reply sent on ${pendingHelpId}`));
       await fetchLatest();
     } catch (e: any) {
-      setReplyFeedback(e?.message || 'Errore invio risposta');
+      setReplyFeedback(e?.message || L('Errore invio risposta', 'Error sending reply'));
     } finally {
       setSendingReply(false);
     }
   };
 
   let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
-  let badgeLabel = 'Completato';
+  let badgeLabel = L('Completato', 'Completed');
   if (isWaitingSupervisor) {
     badgeClass = 'bg-amber-50 text-amber-800 border-amber-200';
-    badgeLabel = `Attesa ${snapshot.pending_help_id || 'H?'}`;
+    badgeLabel = L(`Attesa ${snapshot.pending_help_id || 'H?'}`, `Waiting ${snapshot.pending_help_id || 'H?'}`);
   } else if (isRunning) {
     badgeClass = 'bg-blue-50 text-blue-700 border-blue-200';
-    badgeLabel = 'Worker attivo';
+    badgeLabel = L('Worker attivo', 'Worker active');
   } else if (statusUpper.startsWith('WAITING_')) {
     badgeClass = 'bg-zinc-100 text-zinc-700 border-zinc-300';
-    badgeLabel = 'In pausa';
+    badgeLabel = L('In pausa', 'Paused');
   } else if (statusUpper.startsWith('BLOCKED')) {
     badgeClass = 'bg-red-50 text-red-700 border-red-200';
-    badgeLabel = 'Bloccato';
+    badgeLabel = L('Bloccato', 'Blocked');
   }
 
   return (
@@ -186,7 +188,7 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
             <button
               type="button"
               onClick={() => void fetchLatest(true)}
-              title="Aggiorna stato loop"
+              title={L('Aggiorna stato loop', 'Refresh loop status')}
               className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -194,7 +196,7 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
             <button
               type="button"
               onClick={() => setExpanded(v => !v)}
-              title={expanded ? 'Comprimi dettagli' : 'Espandi scambio messaggi'}
+              title={expanded ? L('Comprimi dettagli', 'Collapse details') : L('Espandi scambio messaggi', 'Expand message log')}
               className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer"
             >
               {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -206,7 +208,7 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                   setExpanded(false);
                   setDismissedLoopId(snapshot.loop_id || 'dismissed');
                 }}
-                title="Nascondi barra loop"
+                title={L('Nascondi barra loop', 'Dismiss loop bar')}
                 className="p-1 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -225,12 +227,12 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                 <span className="font-medium text-zinc-900">{snapshot.worker || '-'}</span>
               </div>
               <div className="truncate">
-                <span className="text-zinc-500">Supervisore ({snapshot.supervisor_mode || 'inbox'}):</span>{' '}
+                <span className="text-zinc-500">{L('Supervisore', 'Supervisor')} ({snapshot.supervisor_mode || 'inbox'}):</span>{' '}
                 <span className="font-medium text-zinc-900">{snapshot.supervisor || '-'}</span>
               </div>
               {snapshot.goal && (
                 <div className="sm:col-span-2 text-zinc-700 line-clamp-2">
-                  <span className="text-zinc-500">Obiettivo:</span> {snapshot.goal}
+                  <span className="text-zinc-500">{L('Obiettivo:', 'Goal:')}</span> {snapshot.goal}
                 </div>
               )}
             </div>
@@ -238,8 +240,11 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
             {loopMessages.length === 0 ? (
               <div className="text-[11px] text-zinc-500 italic px-1 py-1">
                 {isRunning
-                  ? 'Worker autonomo al lavoro: eventuali richieste <HELP_REQUEST> o verifiche finali Cord.md appariranno qui in tempo reale.'
-                  : 'Nessuno scambio H/R registrato in questo loop.'}
+                  ? L(
+                      'Worker autonomo al lavoro: eventuali richieste <HELP_REQUEST> o verifiche finali Cord.md appariranno qui in tempo reale.',
+                      'Autonomous worker running: any <HELP_REQUEST> or Cord.md checks will appear here live.',
+                    )
+                  : L('Nessuno scambio H/R registrato in questo loop.', 'No H/R exchanges recorded in this loop.')}
               </div>
             ) : (
               <div className="space-y-2">
@@ -257,7 +262,9 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <span className={`inline-flex items-center gap-1 font-semibold text-[11px] ${isHelp ? 'text-amber-800' : 'text-emerald-800'}`}>
                           {isHelp ? <Sparkles className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
-                          {isHelp ? `Worker → Supervisore (${msg.id})` : `Supervisore → Worker (${msg.id})`}
+                          {isHelp
+                            ? `Worker → ${L('Supervisore', 'Supervisor')} (${msg.id})`
+                            : `${L('Supervisore', 'Supervisor')} → Worker (${msg.id})`}
                         </span>
                         <span className="text-[10px] font-mono text-zinc-400">{msg.filename}</span>
                       </div>
@@ -274,16 +281,16 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
               <div className="pt-1 border-t border-[#F3F1EA] space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-medium text-amber-800">
-                    Risposta manuale Supervisore per {pendingHelpId}:
+                    {L(`Risposta manuale Supervisore per ${pendingHelpId}:`, `Manual supervisor reply for ${pendingHelpId}:`)}
                   </span>
                   <button
                     type="button"
                     disabled={sendingReply}
-                    onClick={() => sendReply('VERIFIED_DONE\nVerifica approvata dal pannello Omniko.')}
+                    onClick={() => sendReply(L('VERIFIED_DONE\nVerifica approvata dal pannello Omniko.', 'VERIFIED_DONE\nApproved from Omniko panel.'))}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                   >
                     <CheckCircle2 className="h-3 w-3" />
-                    Approva (VERIFIED_DONE)
+                    {L('Approva (VERIFIED_DONE)', 'Approve (VERIFIED_DONE)')}
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
@@ -297,7 +304,10 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                         sendReply();
                       }
                     }}
-                    placeholder={`Scrivi REPLY ${pendingHelpId} (observed problem -> next action -> verification)...`}
+                    placeholder={L(
+                      `Scrivi REPLY ${pendingHelpId} (observed problem -> next action -> verification)...`,
+                      `Write REPLY ${pendingHelpId} (observed problem -> next action -> verification)...`,
+                    )}
                     className="flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] text-xs text-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                   />
                   <button
@@ -307,7 +317,7 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 disabled:opacity-40 cursor-pointer shrink-0"
                   >
                     <Send className="h-3 w-3" />
-                    Invia
+                    {L('Invia', 'Send')}
                   </button>
                 </div>
                 {replyFeedback && (

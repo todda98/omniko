@@ -6,21 +6,22 @@ import {
 } from '../lib/webllm';
 import type { ApiUrlResolver } from '../lib/api';
 import { getRememberedServerUrls, rememberServerAddresses, scanLocalNetworkForServer, isCapacitorNative } from '../lib/server';
+import { pickLang } from '../lib/i18n';
 
 export const DEFAULT_SLASH_COMMANDS: SlashCommandSpec[] = [
-  { command: 'plan', title: 'Planner & Architetto', badge: 'Pianifica', description: 'Ispeziona file e progetta un piano operativo passo-passo.', placeholder: 'obiettivo o feature da progettare...' },
-  { command: 'audit', title: 'Security & Network Auditor', badge: 'Sicurezza', description: 'Analizza porte aperte, firewall OS, Tailscale e sicurezza rete.', placeholder: 'ambito da verificare (opzionale)...' },
-  { command: 'coder', title: 'Full-Stack Code Agent', badge: 'Codice', description: 'Scrive, modifica codice ed esegue build e test reali.', placeholder: 'modifica o feature da implementare...' },
-  { command: 'team', title: 'Multi-Agent Swarm', badge: 'Sub-Agenti', description: 'Coordina sotto-agenti specializzati (Analyst, Coder, Verifier).', placeholder: 'task complesso multi-agente...' },
-  { command: 'sys', title: 'SysAdmin & Hardware', badge: 'Sistema', description: 'Diagnostica OS, dischi, GPU/processi e dispositivi ADB.', placeholder: 'controllo hardware/processi (opzionale)...' },
-  { command: 'fix', title: 'Bug Hunter & Auto-Fix', badge: 'Debug', description: 'Trova errori nei file/log, applica la patch e verifica.', placeholder: 'errore o bug da risolvere...' },
-  { command: 'research', title: 'Deep Web Researcher', badge: 'Web Search', description: 'Cerca fonti e documentazione online aggiornata con URL reali.', placeholder: 'argomento o docs da cercare...' },
-  { command: 'terminal', title: 'Direct Shell Executor', badge: 'Shell', description: 'Esegue comandi reali PowerShell/Bash e spiega l’output.', placeholder: 'comando da eseguire...' },
-  { command: 'loop', title: 'Task Autonomo Supervisionato', badge: 'Worker+Sup', description: 'Worker locale supervisionato automaticamente da API esterna o agente CLI/Inbox.', placeholder: '[--openrouter | --inbox] obiettivo da completare...' },
-  { command: 'salute', title: 'Assistente Salute (100% Locale)', badge: 'Salute', description: 'Referti medici, esami e salute in modalità 100% locale e isolata.', placeholder: 'domanda sui tuoi esami o allega un referto...' },
-  { command: 'coach', title: 'Personal Trainer & Fitness', badge: 'Coach', description: 'Schede allenamento, progressioni, recupero e obiettivi fisici.', placeholder: 'obiettivo o allenamento di oggi...' },
-  { command: 'casa', title: 'Controllo Casa & Domotica', badge: 'Casa', description: 'Dispositivi smart home, stanze e routine domestiche.', placeholder: 'comando o controllo per la casa...' },
-  { command: 'mail', title: 'Segretario Email & Agenda', badge: 'Mail', description: 'Email, scadenze e bozze (sempre locale, conferma invio).', placeholder: 'cerca email, riassumi messaggi o prepara bozza...' },
+  { command: 'plan', title: 'Planner & Architect', badge: 'Plan', description: 'Inspect files and design a step-by-step action plan.', placeholder: 'goal or feature to design...' },
+  { command: 'audit', title: 'Security & Network Auditor', badge: 'Security', description: 'Check open ports, OS firewall, Tailscale, and network security.', placeholder: 'scope to audit (optional)...' },
+  { command: 'coder', title: 'Full-Stack Code Agent', badge: 'Code', description: 'Write/edit code and run real builds and tests.', placeholder: 'change or feature to implement...' },
+  { command: 'team', title: 'Multi-Agent Swarm', badge: 'Sub-Agents', description: 'Coordinate specialized sub-agents (Analyst, Coder, Verifier).', placeholder: 'complex multi-agent task...' },
+  { command: 'sys', title: 'SysAdmin & Hardware', badge: 'System', description: 'Diagnose OS, disks, GPU/processes, and ADB devices.', placeholder: 'hardware/process check (optional)...' },
+  { command: 'fix', title: 'Bug Hunter & Auto-Fix', badge: 'Debug', description: 'Find errors in files/logs, apply a patch, and verify.', placeholder: 'error or bug to fix...' },
+  { command: 'research', title: 'Deep Web Researcher', badge: 'Web Search', description: 'Search up-to-date online sources and docs with real URLs.', placeholder: 'topic or docs to search...' },
+  { command: 'terminal', title: 'Direct Shell Executor', badge: 'Shell', description: 'Run real PowerShell/Bash commands and explain the output.', placeholder: 'command to run...' },
+  { command: 'loop', title: 'Supervised Autonomous Task', badge: 'Worker+Sup', description: 'Local worker automatically supervised by an external API or CLI/Inbox agent.', placeholder: '[--openrouter | --inbox] goal to complete...' },
+  { command: 'salute', title: 'Health Assistant (100% Local)', badge: 'Health', description: 'Medical reports, labs, and health in 100% local isolated mode.', placeholder: 'question about your labs or attach a report...' },
+  { command: 'coach', title: 'Personal Trainer & Fitness', badge: 'Coach', description: 'Workout plans, progressions, recovery, and fitness goals.', placeholder: 'goal or workout for today...' },
+  { command: 'casa', title: 'Smart Home & Automation', badge: 'Home', description: 'Smart home devices, rooms, and household routines.', placeholder: 'command or control for your home...' },
+  { command: 'mail', title: 'Email & Agenda Secretary', badge: 'Mail', description: 'Emails, deadlines, and drafts (always local, send confirmation).', placeholder: 'search emails, summarize messages, or draft a reply...' },
 ];
 
 export function useModels(deps: {
@@ -68,12 +69,12 @@ export function useModels(deps: {
     { id: 'groq', name: 'Groq', base_url: 'https://api.groq.com/openai/v1', sample_model: 'llama-3.3-70b-versatile' },
     { id: 'deepseek', name: 'DeepSeek', base_url: 'https://api.deepseek.com/v1', sample_model: 'deepseek-chat' },
     { id: 'together', name: 'Together AI', base_url: 'https://api.together.xyz/v1', sample_model: 'Qwen/Qwen2.5-72B-Instruct-Turbo' },
-    { id: 'ollama', name: 'Ollama Locale', base_url: 'http://127.0.0.1:11434/v1', sample_model: 'qwen2.5:14b' },
-    { id: 'lmstudio', name: 'LM Studio Locale', base_url: 'http://127.0.0.1:1234/v1', sample_model: 'local-model' },
+    { id: 'ollama', name: pickLang('Ollama Locale', 'Local Ollama'), base_url: 'http://127.0.0.1:11434/v1', sample_model: 'qwen2.5:14b' },
+    { id: 'lmstudio', name: pickLang('LM Studio Locale', 'Local LM Studio'), base_url: 'http://127.0.0.1:1234/v1', sample_model: 'local-model' },
     { id: 'magnitude', name: 'Magnitude (GPU+RAM+SSD / :10100)', base_url: 'http://127.0.0.1:10100/v1', sample_model: 'qwen3.8-flash-next' },
     { id: 'ninfer_v100', name: 'ninfer-v100 (CUDA sm_70 / :8080)', base_url: 'http://127.0.0.1:8080/v1', sample_model: 'qwen4-35b-a3b' },
-    { id: 'vllm', name: 'vLLM / SGLang Locale (:8001)', base_url: 'http://127.0.0.1:8001/v1', sample_model: 'Qwen/Qwen3-32B' },
-    { id: 'custom', name: 'Endpoint Custom (OpenAI API)', base_url: '', sample_model: '' },
+    { id: 'vllm', name: pickLang('vLLM / SGLang Locale (:8001)', 'Local vLLM / SGLang (:8001)'), base_url: 'http://127.0.0.1:8001/v1', sample_model: 'Qwen/Qwen3-32B' },
+    { id: 'custom', name: pickLang('Endpoint Custom (OpenAI API)', 'Custom Endpoint (OpenAI API)'), base_url: '', sample_model: '' },
   ]);
   const [strataInstances, setStrataInstances] = useState<NonNullable<ServerStatus['strata_instances']>>([]);
   const [localEngines, setLocalEngines] = useState<LocalEngineItem[]>([]);
@@ -84,10 +85,10 @@ export function useModels(deps: {
   const [providerTestMsg, setProviderTestMsg] = useState<string | null>(null);
 
   const [clientDevice, setClientDevice] = useState<ClientHardwareInfo>(() => ({
-    name: typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) ? 'Dispositivo Android' : 'Dispositivo Locale',
+    name: typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) ? pickLang('Dispositivo Android', 'Android Device') : pickLang('Dispositivo Locale', 'Local Device'),
     short: typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) ? 'Android' : 'On-Device',
     type: 'WebGPU / NPU On-Device',
-    npu: 'Rilevamento GPU/NPU...',
+    npu: pickLang('Rilevamento GPU/NPU...', 'Detecting GPU/NPU...'),
     tag: 'On-Device',
     gpuRenderer: null,
     ramGb: 12,
@@ -112,7 +113,7 @@ export function useModels(deps: {
     if (mb && mb > 0) {
       return `${Math.round(mb / 1024)}GB VRAM`;
     }
-    return 'VRAM Dedicata';
+    return pickLang('VRAM Dedicata', 'Dedicated VRAM');
   }, [status?.gpu?.memory_total_mb, gpuTelemetry?.vram_total_mb]);
 
   const [deviceModels, setDeviceModels] = useState<ModelItem[]>(() => {
@@ -140,7 +141,7 @@ export function useModels(deps: {
     const newModel: ModelItem = {
       id: `local_phone_${Date.now()}_${file.name}`,
       name: `${modelName} (${sizeGb} GB)`,
-      type: 'Memoria Locale',
+      type: pickLang('Memoria Locale', 'Local Storage'),
       active: true,
       vram_mb: Math.round(file.size / (1024 * 1024)),
       context_tokens: 8192,
@@ -168,7 +169,7 @@ export function useModels(deps: {
     const totalRamGb = clientDevice.ramGb >= 4 ? clientDevice.ramGb : 12.0;
     const pct = Math.min(100, Math.round((parseFloat(totalUsedGb) / totalRamGb) * 100));
     return {
-      modelName: curModel?.name.split('(')[0].trim() || 'Modello Locale',
+      modelName: curModel?.name.split('(')[0].trim() || pickLang('Modello Locale', 'Local Model'),
       modelGb,
       totalUsedGb,
       totalRamGb,
@@ -209,7 +210,7 @@ export function useModels(deps: {
               .map((m: any) => ({
                 id: m.path,
                 name: `${m.name.replace(/\.gguf$/i, '')} (${m.size_gb} GB)`,
-                type: 'GGUF Locale',
+                type: pickLang('GGUF Locale', 'Local GGUF'),
                 active: false,
                 vram_mb: Math.round(m.size_gb * 1024),
                 context_tokens: 8192,
@@ -241,7 +242,7 @@ export function useModels(deps: {
         }
         if (data.engine_loading) {
           setIsLoadingModel(true);
-          setModelLoadingMessage(data.active_model || 'Caricamento modello in corso...');
+          setModelLoadingMessage(data.active_model || pickLang('Caricamento modello in corso...', 'Loading model...'));
         } else if (data.engine_online) {
           setIsLoadingModel(false);
           setModelLoadingMessage('');
@@ -504,7 +505,7 @@ export function useModels(deps: {
   const handleLoadModelToGpu = async (modelId: string, modelPath?: string) => {
     setIsLoadingModel(true);
     const shortName = modelId.split(/[/\\]/).pop()?.replace('.gguf', '') || modelId;
-    setModelLoadingMessage(`Allocazione ${shortName} su ${serverGpuName}...`);
+    setModelLoadingMessage(pickLang(`Allocazione ${shortName} su ${serverGpuName}...`, `Loading ${shortName} onto ${serverGpuName}...`));
     setSelectedModel(modelId);
 
     try {
@@ -524,7 +525,7 @@ export function useModels(deps: {
           llm_provider: 'local',
           ...(loadedFile ? { default_chat_model: loadedFile } : {}),
         }));
-        setModelLoadingMessage(data.message || 'Inizializzazione VRAM in corso...');
+        setModelLoadingMessage(data.message || pickLang('Inizializzazione VRAM in corso...', 'Initializing VRAM...'));
 
         let attempts = 0;
         const interval = setInterval(async () => {
@@ -546,9 +547,9 @@ export function useModels(deps: {
               } else if (st.status === 'error' || st.status === 'stopped') {
                 clearInterval(interval);
                 setIsLoadingModel(false);
-                setModelLoadingMessage(st.status_message || 'Errore');
+                setModelLoadingMessage(st.status_message || pickLang('Errore', 'Error'));
               } else {
-                const baseMsg = st.status_message || 'Caricamento pesi VRAM...';
+                const baseMsg = st.status_message || pickLang('Caricamento pesi VRAM...', 'Loading VRAM weights...');
                 setModelLoadingMessage(elapsedSec >= 15 ? `${baseMsg} (${elapsedSec}s)` : baseMsg);
               }
             }
@@ -559,16 +560,16 @@ export function useModels(deps: {
           if (attempts > 250) {
             clearInterval(interval);
             setIsLoadingModel(false);
-            setModelLoadingMessage('Timeout attesa caricamento su GPU');
+            setModelLoadingMessage(pickLang('Timeout attesa caricamento su GPU', 'Timed out waiting for GPU load'));
           }
         }, 1500);
       } else {
         const err = await res.json();
-        alert(`Errore caricamento: ${err.detail || 'Impossibile caricare il modello'}`);
+        alert(pickLang(`Errore caricamento: ${err.detail || 'Impossibile caricare il modello'}`, `Load error: ${err.detail || 'Unable to load model'}`));
         setIsLoadingModel(false);
       }
     } catch (e: any) {
-      alert(`Errore di connessione al server: ${e.message}`);
+      alert(pickLang(`Errore di connessione al server: ${e.message}`, `Server connection error: ${e.message}`));
       setIsLoadingModel(false);
     }
   };
@@ -601,9 +602,9 @@ export function useModels(deps: {
       const d = await res.json();
       if (d.online) {
         setProviderModelsList(d.models || []);
-        setProviderTestMsg(`✅ Connesso (${(d.models || []).length} modelli trovati)`);
+        setProviderTestMsg(pickLang(`✅ Connesso (${(d.models || []).length} modelli trovati)`, `✅ Connected (${(d.models || []).length} models found)`));
       } else {
-        setProviderTestMsg(`⚠️ ${d.error || 'Provider non raggiungibile'}`);
+        setProviderTestMsg(`⚠️ ${d.error || pickLang('Provider non raggiungibile', 'Provider unreachable')}`);
       }
     } catch (e: any) {
       setProviderTestMsg(`⚠️ ${e?.message || e}`);
@@ -656,7 +657,7 @@ export function useModels(deps: {
           api_key: s.has_api_key === 'true' ? '__KEEP__' : prev.api_key,
         }));
         if (d.active_label) {
-          setProviderTestMsg(`✅ Attivo: ${d.active_label}`);
+          setProviderTestMsg(`✅ ${pickLang('Attivo:', 'Active:')} ${d.active_label}`);
         }
         setApiKeyDraft('');
         fetchStatus();

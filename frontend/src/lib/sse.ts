@@ -40,7 +40,7 @@ export async function consumeSseJsonStream<T = ChatSseEvent>(
   onEvent: (event: T) => void,
 ): Promise<void> {
   if (!response.body) {
-    throw new Error('Stream SSE non disponibile nella risposta HTTP.');
+    throw new Error('SSE stream unavailable in HTTP response.');
   }
 
   const reader = response.body.getReader();

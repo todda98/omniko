@@ -40,7 +40,7 @@ export function HelpPopover({ title, summary, steps = [], example, note, label }
           setOpen(true);
         }}
         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-[10.5px] font-medium text-zinc-700 transition-colors cursor-pointer shrink-0"
-        title={`Guida: ${title}`}
+        title={`${L('Guida:', 'Guide:')} ${title}`}
       >
         <HelpCircle className="h-3 w-3 text-[var(--ol-accent)] shrink-0" />
         <span>{btnLabel}</span>
@@ -62,7 +62,7 @@ export function HelpPopover({ title, summary, steps = [], example, note, label }
                   type="button"
                   onClick={() => setOpen(false)}
                   className="p-1.5 rounded-full hover:bg-[#F3F1EA] text-zinc-500 cursor-pointer shrink-0"
-                  aria-label="Chiudi guida"
+                  aria-label={L('Chiudi guida', 'Close guide')}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -83,7 +83,7 @@ export function HelpPopover({ title, summary, steps = [], example, note, label }
 
               {example && (
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Esempio</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">{L('Esempio', 'Example')}</div>
                   <pre className="rounded-xl bg-[#F3F1EA] border border-[#ECE9E2] px-3 py-2 text-[11px] font-mono text-zinc-800 whitespace-pre-wrap break-all">
                     {example}
                   </pre>
@@ -100,7 +100,7 @@ export function HelpPopover({ title, summary, steps = [], example, note, label }
                   onClick={() => setOpen(false)}
                   className="px-4 py-1.5 rounded-full ol-btn-primary text-xs font-semibold cursor-pointer"
                 >
-                  Ho capito
+                  {L('Ho capito', 'Got it')}
                 </button>
               </div>
             </div>

@@ -13,6 +13,7 @@ import { GeminiSparkle } from './GeminiSparkle';
 import { ToolTraceList } from './ToolTraceList';
 import { TaskPlanCard } from './TaskPlanCard';
 import { McpAppFrame } from './McpAppFrame';
+import { useI18n } from '../lib/i18n';
 
 const WORKSPACE_FILE_RE =
   /^(?:file:\/\/\/|[a-zA-Z]:[/\\]|scratch\/|backend\/|frontend\/|agent-loop\/|chrome-extension\/)?[^\s"'<>]+?\.(html?|png|jpe?g|webp|gif|svg|py|tsx?|jsx?|css|json|md|txt|csv|sql|yaml|yml|sh|ps1)$/i;
@@ -88,6 +89,7 @@ export const MessageBubble = React.memo(function MessageBubble({
   onFeedback,
   onFork,
 }: MessageBubbleProps) {
+  const { L } = useI18n();
   const resolveUrl = (p: string) => {
     if (!getApi || !p.startsWith('/')) return p;
     const url = getApi(p);
@@ -129,7 +131,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                   return (
                     <img
                       src={url}
-                      alt={alt || 'Immagine allegata'}
+                      alt={alt || L('Immagine allegata', 'Attached image')}
                       loading="lazy"
                       decoding="async"
                       onClick={() => onPreviewPath && src && onPreviewPath(String(src).replace(/^\/api\/workspace\/raw\//, ''))}
@@ -149,10 +151,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                   type="button"
                   onClick={onEdit}
                   className="flex items-center gap-1 px-2 py-1 rounded-full text-zinc-500 hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
-                  title="Modifica: rimette il testo nel campo di input ed elimina questo messaggio e i successivi"
+                  title={L('Modifica: rimette il testo nel campo di input ed elimina questo messaggio e i successivi', 'Edit: restores text into input and removes this message and following ones')}
                 >
                   <Pencil className="h-3.5 w-3.5" />
-                  <span className="text-[11px]">Modifica</span>
+                  <span className="text-[11px]">{L('Modifica', 'Edit')}</span>
                 </button>
               )}
               {onDelete && (
@@ -160,10 +162,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                   type="button"
                   onClick={onDelete}
                   className="flex items-center gap-1 px-2 py-1 rounded-full text-zinc-500 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
-                  title="Elimina questo messaggio e i successivi"
+                  title={L('Elimina questo messaggio e i successivi', 'Delete this message and following ones')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span className="text-[11px]">Elimina</span>
+                  <span className="text-[11px]">{L('Elimina', 'Delete')}</span>
                 </button>
               )}
             </div>
@@ -209,7 +211,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                   </span>
                   {msg.agent_meta.handoff && (
                     <span className="text-[10.5px] text-zinc-500">
-                      risposta automatica{msg.agent_meta.handoff_reason ? ` · ${msg.agent_meta.handoff_reason}` : ''}
+                      {L('risposta automatica', 'auto reply')}{msg.agent_meta.handoff_reason ? ` · ${msg.agent_meta.handoff_reason}` : ''}
                     </span>
                   )}
                 </div>
@@ -238,7 +240,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                 >
                   <span className="flex items-center gap-2 font-medium text-[12px]">
                     <GeminiSparkle size="sm" />
-                    Mostra pensiero
+                    {L('Mostra pensiero', 'Show thinking')}
                   </span>
                   {showThinking ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 </button>
@@ -272,7 +274,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                                   type="button"
                                   onClick={() =>
                                     setLiveHtmlPreview({
-                                      title: `${match[1].toUpperCase()} · Anteprima Mockup`,
+                                      title: `${match[1].toUpperCase()} · ${L('Anteprima Mockup', 'Live Preview')}`,
                                       html:
                                         lang === 'svg'
                                           ? `<!doctype html><html><body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#0f172a;">${codeString}</body></html>`
@@ -282,7 +284,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                                   className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-semibold transition-colors cursor-pointer"
                                 >
                                   <Play className="h-3 w-3 fill-current" />
-                                  <span>Anteprima live</span>
+                                  <span>{L('Anteprima live', 'Live preview')}</span>
                                 </button>
                               )}
                               <button
@@ -292,12 +294,12 @@ export const MessageBubble = React.memo(function MessageBubble({
                                 {copiedId === `${msg.id}-${match[1]}` ? (
                                   <>
                                     <Check className="h-3.5 w-3.5 text-emerald-400" />
-                                    <span className="text-emerald-400">Copiato</span>
+                                    <span className="text-emerald-400">{L('Copiato', 'Copied')}</span>
                                   </>
                                 ) : (
                                   <>
                                     <Copy className="h-3.5 w-3.5" />
-                                    <span>Copia codice</span>
+                                    <span>{L('Copia codice', 'Copy code')}</span>
                                   </>
                                 )}
                               </button>
@@ -317,7 +319,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                           type="button"
                           onClick={() => onPreviewPath(rawInline)}
                           className="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md text-[#1D4ED8] font-mono text-[12.5px] cursor-pointer align-baseline mx-0.5"
-                          title={`Apri anteprima: ${rawInline}`}
+                          title={L(`Apri anteprima: ${rawInline}`, `Open preview: ${rawInline}`)}
                         >
                           {isImg ? <ImageIcon className="h-3 w-3 shrink-0" /> : <FileCode2 className="h-3 w-3 shrink-0" />}
                           <span className="break-all sm:break-words">{children}</span>
@@ -417,7 +419,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                   <div className="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-[#F3F1EA] border border-[#ECE9E2] text-[11px] text-zinc-600">
                     <Sparkles className="h-3 w-3 text-amber-600 shrink-0" />
                     <span>
-                      Contesto auto-compattato ({msg.compaction_info.compacted_messages} turni sintetizzati · {msg.compaction_info.before_tokens} → {msg.compaction_info.after_tokens} tok)
+                      {L(
+                        `Contesto auto-compattato (${msg.compaction_info.compacted_messages} turni sintetizzati · ${msg.compaction_info.before_tokens} → ${msg.compaction_info.after_tokens} tok)`,
+                        `Context auto-compacted (${msg.compaction_info.compacted_messages} turns summarized · ${msg.compaction_info.before_tokens} → ${msg.compaction_info.after_tokens} tok)`,
+                      )}
                     </span>
                   </div>
                 )}
@@ -426,14 +431,14 @@ export const MessageBubble = React.memo(function MessageBubble({
                   if (memOverrides[key] === null) return null;
                   const shownText = memOverrides[key] ?? mem.content;
                   const isEditing = editingMemId === key;
-                  const domainTag = mem.domain && mem.domain !== 'global' ? `@${mem.domain}` : (mem.scope === 'project' ? 'Progetto' : 'Globale');
+                  const domainTag = mem.domain && mem.domain !== 'global' ? `@${mem.domain}` : (mem.scope === 'project' ? L('Progetto', 'Project') : L('Globale', 'Global'));
                   return (
                     <div
                       key={key}
                       className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-500/25 text-[11px] text-emerald-900 dark:text-emerald-200"
                     >
                       <Sparkles className="h-3 w-3 text-emerald-600 shrink-0" />
-                      <span className="font-semibold shrink-0">Salvato in memoria ({domainTag}):</span>
+                      <span className="font-semibold shrink-0">{L(`Salvato in memoria (${domainTag}):`, `Saved to memory (${domainTag}):`)}</span>
                       {isEditing ? (
                         <div className="flex items-center gap-1.5 flex-1 min-w-[180px]">
                           <input
@@ -458,14 +463,14 @@ export const MessageBubble = React.memo(function MessageBubble({
                             }}
                             className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-semibold cursor-pointer"
                           >
-                            Salva
+                            {L('Salva', 'Save')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingMemId(null)}
                             className="px-1.5 py-0.5 rounded-md text-zinc-600 hover:bg-white cursor-pointer"
                           >
-                            Chiudi
+                            {L('Chiudi', 'Close')}
                           </button>
                         </div>
                       ) : (
@@ -481,7 +486,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                                 }}
                                 className="px-2 py-0.5 rounded-full bg-white/80 hover:bg-white border border-emerald-500/20 text-emerald-800 cursor-pointer"
                               >
-                                Modifica
+                                {L('Modifica', 'Edit')}
                               </button>
                               <button
                                 type="button"
@@ -493,7 +498,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                                 }}
                                 className="px-2 py-0.5 rounded-full bg-white/80 hover:bg-red-50 border border-red-400/20 text-red-700 cursor-pointer"
                               >
-                                Annulla
+                                {L('Annulla', 'Undo')}
                               </button>
                             </div>
                           )}
@@ -535,17 +540,17 @@ export const MessageBubble = React.memo(function MessageBubble({
                   type="button"
                   onClick={() => onCopy(msg.content, msg.id)}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
-                  title="Copia risposta"
+                  title={L('Copia risposta', 'Copy reply')}
                 >
                   {copiedId === msg.id ? (
                     <>
                       <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-emerald-700 font-medium">Copiato</span>
+                      <span className="text-emerald-700 font-medium">{L('Copiato', 'Copied')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      <span>Copia</span>
+                      <span>{L('Copia', 'Copy')}</span>
                     </>
                   )}
                 </button>
@@ -565,7 +570,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                         ? 'bg-blue-600/12 text-blue-700 font-medium'
                         : 'hover:bg-[#F3F1EA] hover:text-zinc-900'
                     }`}
-                    title={speakingMsgId === msg.id ? 'Ferma lettura vocale' : 'Ascolta risposta con voce AI'}
+                    title={speakingMsgId === msg.id ? L('Ferma lettura vocale', 'Stop reading aloud') : L('Ascolta risposta con voce AI', 'Read reply aloud')}
                   >
                     {speakingMsgId === msg.id ? (
                       <>
@@ -575,7 +580,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                     ) : (
                       <>
                         <Volume2 className="h-3.5 w-3.5" />
-                        <span>Ascolta</span>
+                        <span>{L('Ascolta', 'Listen')}</span>
                       </>
                     )}
                   </button>
@@ -585,10 +590,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                     type="button"
                     onClick={onRegenerate}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
-                    title="Rigenera la risposta (ripropone la tua ultima domanda)"
+                    title={L('Rigenera la risposta (ripropone la tua ultima domanda)', 'Regenerate reply')}
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Rigenera</span>
+                    <span>{L('Rigenera', 'Regenerate')}</span>
                   </button>
                 )}
                 {onFeedback && (
@@ -601,7 +606,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                           ? 'bg-emerald-50 text-emerald-700'
                           : 'hover:bg-[#F3F1EA] text-zinc-500 hover:text-zinc-900'
                       }`}
-                      title="Risposta utile (promuove come esempio positivo)"
+                      title={L('Risposta utile (promuove come esempio positivo)', 'Helpful reply')}
                     >
                       <ThumbsUp className="h-3.5 w-3.5" />
                     </button>
@@ -613,7 +618,7 @@ export const MessageBubble = React.memo(function MessageBubble({
                           ? 'bg-rose-50 text-rose-700'
                           : 'hover:bg-[#F3F1EA] text-zinc-500 hover:text-zinc-900'
                       }`}
-                      title="Risposta non soddisfacente (esclude da training e memoria)"
+                      title={L('Risposta non soddisfacente (esclude da training e memoria)', 'Not helpful')}
                     >
                       <ThumbsDown className="h-3.5 w-3.5" />
                     </button>
@@ -624,10 +629,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                     type="button"
                     onClick={() => onFork(msg.id)}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-full hover:bg-[#F3F1EA] hover:text-zinc-900 transition-colors cursor-pointer"
-                    title="Crea una nuova chat diramata da questo punto"
+                    title={L('Crea una nuova chat diramata da questo punto', 'Branch a new chat from here')}
                   >
                     <GitFork className="h-3.5 w-3.5" />
-                    <span>Forka da qui</span>
+                    <span>{L('Forka da qui', 'Fork')}</span>
                   </button>
                 )}
                 {onDelete && (
@@ -635,10 +640,10 @@ export const MessageBubble = React.memo(function MessageBubble({
                     type="button"
                     onClick={onDelete}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-zinc-500 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
-                    title="Elimina questo messaggio e i successivi"
+                    title={L('Elimina questo messaggio e i successivi', 'Delete this message and following ones')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>Elimina</span>
+                    <span>{L('Elimina', 'Delete')}</span>
                   </button>
                 )}
                 {msg.model && (
@@ -678,7 +683,7 @@ export const MessageBubble = React.memo(function MessageBubble({
               className="inline-flex items-center gap-1.5 rounded-full px-3 h-8 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-white cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
-              Chiudi
+              {L('Chiudi', 'Close')}
             </button>
           </div>
           <iframe

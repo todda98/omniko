@@ -227,8 +227,8 @@ export function HeaderBar({
                 type="button"
                 onClick={onOpenSearch}
                 className="inline-flex items-center justify-center gap-1.5 h-9 w-9 lg:w-auto lg:px-3 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-xs font-medium leading-none text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer shrink-0"
-                title="Ricerca rapida (Ctrl+K)"
-                aria-label="Ricerca rapida"
+                title={L('Ricerca rapida (Ctrl+K)', 'Quick search (Ctrl+K)')}
+                aria-label={L('Ricerca rapida', 'Quick search')}
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden lg:inline">{L('Cerca', 'Search')}</span>
@@ -243,8 +243,8 @@ export function HeaderBar({
               type="button"
               onClick={() => setDetailOpen(v => !v)}
               className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-xs font-medium leading-none text-zinc-800 transition-colors cursor-pointer shrink-0 max-w-[120px] sm:max-w-none"
-              title="Mostra dettagli GPU, modello e connessione"
-              aria-label={`Stato: ${syntheticStatus}`}
+              title={L('Mostra dettagli GPU, modello e connessione', 'Show GPU, model & connection details')}
+              aria-label={`${L('Stato:', 'Status:')} ${syntheticStatus}`}
               aria-expanded={detailOpen}
             >
               <span className={`h-2 w-2 rounded-full shrink-0 ${statusDotCls}`} aria-hidden="true" />
@@ -258,7 +258,7 @@ export function HeaderBar({
                 onClick={handleLaunchWidget}
                 disabled={widgetState === 'busy'}
                 className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-xs font-medium leading-none text-zinc-700 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-                title="Apre il widget desktop dell'Agente PC oppure la chat dedicata Agente PC"
+                title={L("Apre il widget desktop dell'Agente PC oppure la chat dedicata Agente PC", 'Open PC Agent desktop widget or dedicated PC Agent chat')}
               >
                 <Bot className="h-4 w-4 shrink-0" />
                 <span>
@@ -279,8 +279,8 @@ export function HeaderBar({
               type="button"
               onClick={() => setDark(toggleTheme() === 'dark')}
               className="hidden sm:inline-flex items-center justify-center h-9 w-9 rounded-full text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer shrink-0"
-              title={dark ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
-              aria-label={dark ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+              title={dark ? L('Passa al tema chiaro', 'Switch to light theme') : L('Passa al tema scuro', 'Switch to dark theme')}
+              aria-label={dark ? L('Passa al tema chiaro', 'Switch to light theme') : L('Passa al tema scuro', 'Switch to dark theme')}
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -303,19 +303,19 @@ export function HeaderBar({
       </header>
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Dettagli sistema e GPU">
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={L('Dettagli sistema e GPU', 'System & GPU details')}>
           <div className="absolute inset-0 bg-black/30" onClick={() => setDetailOpen(false)} aria-hidden="true" />
           <div className="relative mx-auto mt-16 w-[min(420px,calc(100%-24px))] sm:mr-5 sm:ml-auto rounded-2xl border border-[#ECE9E2] bg-white p-4 shadow-2xl space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900">
                 <Cpu className="h-4 w-4 text-emerald-700" />
-                <span>Sistema &amp; GPU</span>
+                <span>{L('Sistema & GPU', 'System & GPU')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailOpen(false)}
                 className="p-2 rounded-full text-zinc-500 hover:bg-[#F3F1EA] cursor-pointer"
-                aria-label="Chiudi dettagli GPU"
+                aria-label={L('Chiudi dettagli GPU', 'Close GPU details')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -323,11 +323,11 @@ export function HeaderBar({
 
             <div className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] p-3 space-y-1.5 text-xs">
               <div className="flex justify-between gap-2">
-                <span className="text-zinc-500">Stato</span>
+                <span className="text-zinc-500">{L('Stato', 'Status')}</span>
                 <span className="font-semibold text-zinc-900">{syntheticStatus}</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-zinc-500">Modello attivo</span>
+                <span className="text-zinc-500">{L('Modello attivo', 'Active model')}</span>
                 <span className="font-mono text-zinc-900 truncate max-w-[230px]" title={activeModelTitle}>
                   {activeModelTitle}
                 </span>
@@ -336,7 +336,7 @@ export function HeaderBar({
                 <div className="text-amber-700 text-[11px]">{modelLoadingMessage}</div>
               )}
               <div className="flex justify-between gap-2">
-                <span className="text-zinc-500">Contesto</span>
+                <span className="text-zinc-500">{L('Contesto', 'Context')}</span>
                 <span className="font-mono text-zinc-800">{ctxK}</span>
               </div>
               {gpuTelemetry?.vram_used_mb ? (
@@ -350,7 +350,7 @@ export function HeaderBar({
               ) : null}
               {activeModelInfo?.status && (
                 <div className="flex justify-between gap-2">
-                  <span className="text-zinc-500">Motore locale</span>
+                  <span className="text-zinc-500">{L('Motore locale', 'Local engine')}</span>
                   <span className="font-mono text-zinc-700">{activeModelInfo.status}</span>
                 </div>
               )}
@@ -365,7 +365,7 @@ export function HeaderBar({
                 }}
                 className="flex-1 min-h-[44px] rounded-xl border border-[#ECE9E2] bg-[#F3F1EA] hover:bg-[#ECE9E2] px-3 text-xs font-semibold text-zinc-800 cursor-pointer"
               >
-                Regola parametri chat
+                {L('Regola parametri chat', 'Chat settings')}
               </button>
               <button
                 type="button"

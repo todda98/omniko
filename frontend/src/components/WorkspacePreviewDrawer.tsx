@@ -81,7 +81,7 @@ export function WorkspacePreviewDrawer({
         const res = await fetch(resolveUrl(`/api/workspace/file?path=${encodeURIComponent(pathToLoad)}`));
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          setErrorMsg(err.detail || `Errore HTTP ${res.status}`);
+          setErrorMsg(err.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
           setFileInfo(null);
           return;
         }
@@ -89,7 +89,7 @@ export function WorkspacePreviewDrawer({
         setFileInfo(data);
         if (data.kind === 'html') setHtmlMode('preview');
       } catch (e: any) {
-        setErrorMsg(e?.message || 'Impossibile caricare il file');
+        setErrorMsg(e?.message || L('Impossibile caricare il file', 'Unable to load file'));
         setFileInfo(null);
       } finally {
         setLoading(false);
@@ -147,7 +147,7 @@ export function WorkspacePreviewDrawer({
               type="button"
               onClick={() => setHtmlMode(m => (m === 'preview' ? 'code' : 'preview'))}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-[11px] font-medium text-zinc-800 cursor-pointer"
-              title="Alterna anteprima live e codice sorgente"
+              title={L('Alterna anteprima live e codice sorgente', 'Toggle live preview and source code')}
             >
               {htmlMode === 'preview' ? <Code2 className="h-3.5 w-3.5" /> : <Globe className="h-3.5 w-3.5" />}
               <span>{htmlMode === 'preview' ? L('Codice', 'Code') : 'Live'}</span>
@@ -160,7 +160,7 @@ export function WorkspacePreviewDrawer({
               target="_blank"
               rel="noreferrer"
               className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA]"
-              title="Apri in nuova scheda browser"
+              title={L('Apri in nuova scheda browser', 'Open in new browser tab')}
             >
               <ExternalLink className="h-4 w-4" />
             </a>
@@ -170,7 +170,7 @@ export function WorkspacePreviewDrawer({
             type="button"
             onClick={() => setNonce(n => n + 1)}
             className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
-            title="Ricarica"
+            title={L('Ricarica', 'Reload')}
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -179,7 +179,7 @@ export function WorkspacePreviewDrawer({
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
-            title="Chiudi anteprima"
+            title={L('Chiudi anteprima', 'Close preview')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -213,7 +213,7 @@ export function WorkspacePreviewDrawer({
       <div className="flex-1 min-h-0 overflow-auto bg-[#FBFAF7] flex flex-col">
         {loading && !fileInfo && (
           <div className="m-auto text-xs text-zinc-500 flex items-center gap-2">
-            <RefreshCw className="h-4 w-4 animate-spin" /> Caricamento anteprima...
+            <RefreshCw className="h-4 w-4 animate-spin" /> {L('Caricamento anteprima...', 'Loading preview...')}
           </div>
         )}
 
@@ -226,9 +226,12 @@ export function WorkspacePreviewDrawer({
         {!loading && !errorMsg && !fileInfo && (
           <div className="m-auto px-6 text-center space-y-2 max-w-sm">
             <Globe className="h-8 w-8 text-blue-600 mx-auto opacity-80" />
-            <p className="text-sm font-medium text-zinc-800">Nessun file selezionato</p>
+            <p className="text-sm font-medium text-zinc-800">{L('Nessun file selezionato', 'No file selected')}</p>
             <p className="text-xs text-zinc-500">
-              Clicca un percorso file in chat, un risultato tool, oppure scegli una delle pagine recenti qui sopra.
+              {L(
+                'Clicca un percorso file in chat, un risultato tool, oppure scegli una delle pagine recenti qui sopra.',
+                'Click a file path in chat, a tool result, or choose one of the recent files above.',
+              )}
             </p>
           </div>
         )}
@@ -266,11 +269,11 @@ export function WorkspacePreviewDrawer({
                 className="inline-flex items-center gap-1 hover:text-white cursor-pointer"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copied ? 'Copiato' : 'Copia'}</span>
+                <span>{copied ? L('Copiato', 'Copied') : L('Copia', 'Copy')}</span>
               </button>
             </div>
             <pre className="flex-1 p-4 text-xs font-mono text-zinc-100 bg-[#18181B] overflow-auto whitespace-pre-wrap break-words">
-              {fileInfo.content || '(vuoto)'}
+              {fileInfo.content || L('(vuoto)', '(empty)')}
             </pre>
           </div>
         )}
@@ -279,7 +282,7 @@ export function WorkspacePreviewDrawer({
           <div className="m-auto p-6 text-center space-y-3">
             <FileCode2 className="h-8 w-8 text-zinc-500 mx-auto" />
             <p className="text-xs text-zinc-600">
-              File binario ({fileInfo.mime}, {(fileInfo.size / 1024).toFixed(1)} KB)
+              {L('File binario', 'Binary file')} ({fileInfo.mime}, {(fileInfo.size / 1024).toFixed(1)} KB)
             </p>
             <a
               href={rawHref}
@@ -288,7 +291,7 @@ export function WorkspacePreviewDrawer({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Apri / Scarica file
+              {L('Apri / Scarica file', 'Open / Download file')}
             </a>
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Circle, Loader2, X } from 'lucide-react';
 import type { PlanStepItem } from '../types';
+import { useI18n } from '../lib/i18n';
 
 interface TaskPlanCardProps {
   steps: PlanStepItem[];
@@ -14,6 +15,7 @@ interface TaskPlanCardProps {
  * risposta conclusa (i passi vengono salvati sul messaggio).
  */
 export function TaskPlanCard({ steps, isStreaming = false, durationS }: TaskPlanCardProps) {
+  const { L } = useI18n();
   const [expanded, setExpanded] = useState(true);
   if (!steps || steps.length === 0) return null;
 
@@ -28,8 +30,8 @@ export function TaskPlanCard({ steps, isStreaming = false, durationS }: TaskPlan
 
   const stageNumber = allDone ? total : activeIdx + 1;
   const stageTitle = allDone
-    ? 'Tutti i task completati'
-    : steps[activeIdx]?.title || 'Pianificazione in corso';
+    ? L('Tutti i task completati', 'All tasks completed')
+    : steps[activeIdx]?.title || L('Pianificazione in corso', 'Planning in progress');
 
   const progressPct = allDone
     ? 100
@@ -46,7 +48,7 @@ export function TaskPlanCard({ steps, isStreaming = false, durationS }: TaskPlan
         type="button"
         onClick={() => setExpanded(v => !v)}
         className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#FBFAF7]/80 transition-colors cursor-pointer"
-        title={expanded ? 'Comprimi elenco task' : 'Mostra elenco task'}
+        title={expanded ? L('Comprimi elenco task', 'Collapse task list') : L('Mostra elenco task', 'Expand task list')}
       >
         {allDone ? (
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />

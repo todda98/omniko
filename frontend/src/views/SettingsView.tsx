@@ -512,9 +512,9 @@ export function SettingsView(props: SettingsViewProps) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setBackupMsg({ kind: 'ok', text: '✓ Backup esportato.' });
+      setBackupMsg({ kind: 'ok', text: L('✓ Backup esportato.', '✓ Backup exported.') });
     } catch (e) {
-      setBackupMsg({ kind: 'bad', text: `✗ Export fallito: ${e instanceof Error ? e.message : String(e)}` });
+      setBackupMsg({ kind: 'bad', text: `${L('✗ Export fallito:', '✗ Export failed:')} ${e instanceof Error ? e.message : String(e)}` });
     } finally {
       setBackupBusy('idle');
     }
@@ -522,7 +522,10 @@ export function SettingsView(props: SettingsViewProps) {
 
   const handleRestoreBackup = async (file: File) => {
     const ok = window.confirm(
-      'Ripristinare il database da questo backup?\n\nLe conversazioni attuali verranno sostituite. Un backup di sicurezza (.bak) del database attuale viene creato automaticamente.'
+      L(
+        'Ripristinare il database da questo backup?\n\nLe conversazioni attuali verranno sostituite. Un backup di sicurezza (.bak) del database attuale viene creato automaticamente.',
+        'Restore the database from this backup?\n\nCurrent conversations will be replaced. A safety backup (.bak) of the current database is created automatically.',
+      ),
     );
     if (!ok) return;
     setBackupBusy('restoring');
@@ -1899,7 +1902,7 @@ export function SettingsView(props: SettingsViewProps) {
                 onClick={onUnloadGpuAll}
                 className="px-2.5 py-1 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 border border-amber-500/40 text-amber-900 text-[11px] font-semibold shrink-0 cursor-pointer"
               >
-                Libera VRAM
+                {L('Libera VRAM', 'Free VRAM')}
               </button>
             </div>
           )}
@@ -2189,7 +2192,7 @@ export function SettingsView(props: SettingsViewProps) {
                       <span className="text-xs font-bold text-zinc-900 truncate">{dm.name}</span>
                       {isSelected && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-700 font-semibold border border-emerald-500/30 shrink-0">
-                          ATTIVO
+                          {L('ATTIVO', 'ACTIVE')}
                         </span>
                       )}
                     </div>
@@ -2805,7 +2808,12 @@ export function SettingsView(props: SettingsViewProps) {
             </label>
           </div>
           <p className="text-[10.5px] text-zinc-500">
-            In <span className="font-mono">Auto modello</span> Omniko adatta automaticamente il sampling a Qwen, DeepSeek, Gemma, Llama/Mistral locali e filtra i parametri extra sulle API cloud.
+            {L('In ', 'In ')}
+            <span className="font-mono">{L('Auto modello', 'Auto model')}</span>
+            {L(
+              ' Omniko adatta automaticamente il sampling a Qwen, DeepSeek, Gemma, Llama/Mistral locali e filtra i parametri extra sulle API cloud.',
+              ' Omniko automatically adapts sampling for local Qwen, DeepSeek, Gemma, Llama/Mistral models and strips unsupported params for cloud APIs.',
+            )}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#ECE9E2]">
@@ -3053,7 +3061,7 @@ export function SettingsView(props: SettingsViewProps) {
               </div>
               {ggufDownload?.status === 'downloading' && (
                 <div className="p-2 rounded-lg bg-emerald-50/80 border border-emerald-500/30 text-[11px] text-emerald-700 font-mono">
-                  {ggufDownload.message || `Download in corso: ${ggufDownload.progress_pct}%`}
+                  {ggufDownload.message || L(`Download in corso: ${ggufDownload.progress_pct}%`, `Downloading: ${ggufDownload.progress_pct}%`)}
                 </div>
               )}
               <div className="space-y-1.5">

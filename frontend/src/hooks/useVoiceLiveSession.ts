@@ -776,8 +776,14 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
     if (voiceEngineRef.current === 'qwen_omni' && !omniFits && omniSt) {
       setStatusNote(
         typeof omniSt.free_vram_gb === 'number'
-          ? `Qwen-Omni non sta nella GPU ora (liberi ${omniSt.free_vram_gb.toFixed(1)} GB): uso le voci Neurali senza GPU.`
-          : 'Qwen-Omni non disponibile: uso le voci Neurali senza GPU.',
+          ? pickLang(
+              `Qwen-Omni non sta nella GPU ora (liberi ${omniSt.free_vram_gb.toFixed(1)} GB): uso le voci Neurali senza GPU.`,
+              `Qwen-Omni does not fit in GPU memory right now (${omniSt.free_vram_gb.toFixed(1)} GB free): using CPU Neural voices.`,
+            )
+          : pickLang(
+              'Qwen-Omni non disponibile: uso le voci Neurali senza GPU.',
+              'Qwen-Omni unavailable: using CPU Neural voices.',
+            ),
       );
     } else if (voiceEngineRef.current === 'qwen_omni') {
       if (!omniStatusRef.current?.loaded) {
@@ -794,7 +800,10 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         }
         setStatusNote(
           omniStatusRef.current?.message ||
-            `Caricamento ${chosenOmni} sulla GPU del server in corso (${omniStatusRef.current?.progress_pct || 0}%)...`,
+            pickLang(
+              `Caricamento ${chosenOmni} sulla GPU del server in corso (${omniStatusRef.current?.progress_pct || 0}%)...`,
+              `Loading ${chosenOmni} onto server GPU (${omniStatusRef.current?.progress_pct || 0}%)...`,
+            ),
         );
         if (!closedRef.current) {
           if (mutedRef.current) updatePhase('muted');
@@ -805,7 +814,12 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
 
       if (wsReadyRef.current && wsStreamedRef.current) {
         updatePhase('thinking');
-        setStatusNote(`Qwen-Omni (${omniSpeakerRef.current}) sta ascoltando e generando voce...`);
+        setStatusNote(
+          pickLang(
+            `Qwen-Omni (${omniSpeakerRef.current}) sta ascoltando e generando voce...`,
+            `Qwen-Omni (${omniSpeakerRef.current}) is listening and generating speech...`,
+          ),
+        );
         const cid = await resolveConversationId();
         if (cid) {
           const ws = wsRef.current;
@@ -840,7 +854,12 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       }
 
       updatePhase('thinking');
-      setStatusNote(`Qwen-Omni (${omniSpeakerRef.current}) sta ascoltando e generando voce...`);
+      setStatusNote(
+        pickLang(
+          `Qwen-Omni (${omniSpeakerRef.current}) sta ascoltando e generando voce...`,
+          `Qwen-Omni (${omniSpeakerRef.current}) is listening and generating speech...`,
+        ),
+      );
       try {
         const cid = await resolveConversationId();
         if (!cid || closedRef.current) throw new Error(pickLang('Impossibile creare la conversazione', 'Could not create conversation'));
@@ -1206,7 +1225,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       }
       if (muted) {
         updatePhase('muted');
-        setStatusNote('Microfono in pausa');
+        setStatusNote(pickLang('Microfono in pausa', 'Microphone paused'));
       } else {
         openMicAndListen();
       }
@@ -1228,7 +1247,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       releaseMicHardware();
       if (phase === 'listening') {
         updatePhase('muted');
-        setStatusNote('Microfono disattivato');
+        setStatusNote(pickLang('Microfono disattivato', 'Microphone muted'));
       }
     } else if (phase === 'muted' || phase === 'listening') {
       openMicAndListen();
@@ -1289,11 +1308,11 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
     }
     if (mutedRef.current) {
       updatePhase('muted');
-      setStatusNote('Interruzione: microfono in pausa');
+      setStatusNote(pickLang('Interruzione: microfono in pausa', 'Interrupted: microphone paused'));
       return;
     }
     updatePhase('listening');
-    setStatusNote('Interruzione vocale: ti ascolto.');
+    setStatusNote(pickLang('Interruzione vocale: ti ascolto.', 'Voice interrupt: listening.'));
     openMicAndListen();
   };
 

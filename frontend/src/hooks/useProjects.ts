@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import type { FileTreeItem, NetworkDeviceInfo, ProjectItem } from '../types';
 import { isNativeApp } from '../lib/apkUpdate';
+import { pickLang } from '../lib/i18n';
 
 export function useProjects(
   serverUrl: string,
@@ -53,7 +54,10 @@ export function useProjects(
     if (isNativeApp() && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(serverUrl)) {
       setProjectsLoading(false);
       setProjectsError(
-        'Indirizzo server non valido su questo dispositivo: "localhost" indica il telefono, non il PC. Apri Impostazioni → Connessione server e inserisci l\'indirizzo del PC (Tailscale 100.x.x.x oppure LAN 192.168.x.x).',
+        pickLang(
+          'Indirizzo server non valido su questo dispositivo: "localhost" indica il telefono, non il PC. Apri Impostazioni → Connessione server e inserisci l\'indirizzo del PC (Tailscale 100.x.x.x oppure LAN 192.168.x.x).',
+          'Invalid server address on this device: "localhost" points to your phone, not your PC. Open Settings → Server Connection and enter your PC address (Tailscale 100.x.x.x or LAN 192.168.x.x).',
+        ),
       );
       return;
     }
@@ -76,14 +80,17 @@ export function useProjects(
       } else {
         setProjectsError(
           res.status === 401
-            ? 'Token non valido o mancante: aggiornalo nelle Impostazioni.'
-            : `Il server ha risposto ${res.status}.`,
+            ? pickLang('Token non valido o mancante: aggiornalo nelle Impostazioni.', 'Invalid or missing API token: update it in Settings.')
+            : pickLang(`Il server ha risposto ${res.status}.`, `Server responded with HTTP ${res.status}.`),
         );
       }
     } catch {
       if (inflightRef.current !== ctrl) return;
       setProjectsError(
-        `Server non raggiungibile (${serverUrl.replace(/\/+$/, '')}). Controlla l'indirizzo o la connessione.`,
+        pickLang(
+          `Server non raggiungibile (${serverUrl.replace(/\/+$/, '')}). Controlla l'indirizzo o la connessione.`,
+          `Server unreachable (${serverUrl.replace(/\/+$/, '')}). Check the address or your connection.`,
+        ),
       );
     } finally {
       clearTimeout(timeout);
@@ -106,7 +113,7 @@ export function useProjects(
 
   const handleDeleteProject = async (pId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Vuoi rimuovere questo progetto dal workspace?')) return;
+    if (!confirm(pickLang('Vuoi rimuovere questo progetto dal workspace?', 'Remove this project from the workspace?'))) return;
     try {
       const res = await fetch(`${serverUrl}/api/projects/${pId}`, { method: 'DELETE' });
       if (res.ok) {
@@ -138,7 +145,7 @@ export function useProjects(
       });
       if (!res.ok) {
         const errData = await res.json();
-        throw new Error(errData.detail || 'Impossibile connettere il progetto');
+        throw new Error(errData.detail || pickLang('Impossibile connettere il progetto', 'Unable to connect project'));
       }
       setConnectModalOpen(false);
       setNewProjectPath('');
@@ -146,7 +153,7 @@ export function useProjects(
       setNewProjectToken('');
       fetchProjects(false);
     } catch (err: any) {
-      setConnectError(err.message || 'Errore di connessione al progetto');
+      setConnectError(err.message || pickLang('Errore di connessione al progetto', 'Error connecting project'));
     } finally {
       setConnectingProject(false);
     }
@@ -229,7 +236,10 @@ export function useProjects(
   const handleDiscussFileWithAI = (proj: ProjectItem, file: { name: string; path: string }) => {
     handleStartProjectChat(proj);
     callbacks.setInputText(
-      `Analizziamo il file \`${file.path}\` di questo progetto. Puoi spiegarmi come funziona e se ci sono punti di miglioramento o bug?`,
+      pickLang(
+        `Analizziamo il file \`${file.path}\` di questo progetto. Puoi spiegarmi come funziona e se ci sono punti di miglioramento o bug?`,
+        `Let's analyze \`${file.path}\` from this project. Can you explain how it works and spot any bugs or improvements?`,
+      ),
     );
   };
 

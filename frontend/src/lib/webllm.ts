@@ -129,7 +129,7 @@ export async function detectClientHardware(): Promise<ClientHardwareInfo> {
       const devName = friendly || [parsed.manufacturer, parsed.model].filter(Boolean).join(' ').trim() || 'Android Device';
       const ramGb = Number(parsed.totalRamGb) || 12;
       const soc = parsed.socModel || parsed.hardware || '';
-      const gpuTag = webgpuName || gpuRenderer || soc || 'NPU / GPU Locale';
+      const gpuTag = webgpuName || gpuRenderer || soc || 'Local NPU / GPU';
       return {
         name: devName,
         short: friendly ? friendly.replace('Samsung ', '') : devName,
@@ -170,7 +170,7 @@ export async function detectClientHardware(): Promise<ClientHardwareInfo> {
     const inferredFlagship =
       hintModel ||
       (effGpu && /Adreno.*830/i.test(effGpu) ? 'Android Flagship (Snapdragon 8 Elite)' : null);
-    const devName = inferredFlagship || 'Dispositivo Android';
+    const devName = inferredFlagship || 'Android Device';
     const ramGb = browserMem >= 8 && effGpu && /Adreno.*830/i.test(effGpu) ? 12 : (browserMem >= 4 ? browserMem : 12);
     return {
       name: devName,
@@ -193,7 +193,7 @@ export async function detectClientHardware(): Promise<ClientHardwareInfo> {
       short: 'iOS',
       type: webgpuSupported ? 'WebGPU Apple GPU' : 'Apple Neural Engine',
       npu: effGpu || 'Neural Engine / RAM',
-      tag: hintModel || 'iOS Locale',
+      tag: hintModel || 'iOS Local',
       gpuRenderer: effGpu,
       ramGb: browserMem >= 4 ? browserMem : 8,
       webgpuSupported,
@@ -204,11 +204,11 @@ export async function detectClientHardware(): Promise<ClientHardwareInfo> {
   }
 
   return {
-    name: hintModel || (effGpu ? `Client Web (${effGpu.slice(0, 26)})` : 'Dispositivo Locale'),
+    name: hintModel || (effGpu ? `Web Client (${effGpu.slice(0, 26)})` : 'Local Device'),
     short: 'On-Device',
     type: webgpuSupported ? `WebGPU (${effGpu || 'Browser'})` : 'Browser / CPU On-Device',
-    npu: effGpu || 'Accelerazione Browser',
-    tag: webgpuSupported ? 'WebGPU Locale' : 'On-Device',
+    npu: effGpu || 'Browser Acceleration',
+    tag: webgpuSupported ? 'Local WebGPU' : 'On-Device',
     gpuRenderer: effGpu,
     ramGb: browserMem >= 4 ? browserMem : 12,
     webgpuSupported,
@@ -239,13 +239,13 @@ export async function runWebLlmStream(opts: {
     if (typeof navigator === 'undefined' || !(navigator as any).gpu) {
       throw new Error(
         typeof window !== 'undefined' && !window.isSecureContext
-          ? 'WebGPU richiede HTTPS (apri OmniLocal via HTTPS Tailscale o dall’APK Android per eseguire il modello sul telefono).'
-          : 'WebGPU non supportato su questo browser.'
+          ? 'WebGPU requires HTTPS (open Omniko via Tailscale HTTPS or the Android APK to run models on-device).'
+          : 'WebGPU is not supported in this browser.'
       );
     }
 
     if (!_cachedEngine || _cachedWebLlmId !== spec.webllmId) {
-      onProgress(`Inizializzazione WebGPU on-device (${spec.name})...`);
+      onProgress(`Initializing on-device WebGPU (${spec.name})...`);
       const webllm = await import('@mlc-ai/web-llm');
       if (opts.signal?.aborted) {
         throw new DOMException('Aborted', 'AbortError');

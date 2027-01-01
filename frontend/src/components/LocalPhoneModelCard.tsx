@@ -93,10 +93,14 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
         <div className="space-y-0.5">
           <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
             <Cpu className="h-4 w-4 text-emerald-700" />
-            <span>Motore On-Device Telefono (LiteRT-LM)</span>
+            <span>{L('Motore On-Device Telefono (LiteRT-LM)', 'On-Device Phone Engine (LiteRT-LM)')}</span>
           </div>
           <p className="text-[11px] text-zinc-600">
-            Esegui modelli <code className="font-mono">.litertlm</code> (es. <strong>MedGemma 2 E4B</strong>) direttamente sullo smartphone, anche senza PC né internet.
+            {L('Esegui modelli ', 'Run ')}
+            <code className="font-mono">.litertlm</code>{' '}
+            {L('(es. ', '(e.g. ')}
+            <strong>MedGemma 2 E4B</strong>
+            {L(') direttamente sullo smartphone, anche senza PC né internet.', ') directly on your phone, with no PC or internet required.')}
           </p>
         </div>
         <span
@@ -108,13 +112,13 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
                 : 'bg-white text-zinc-600 border-[#ECE9E2]'
           }`}
         >
-          {status.loading ? 'Caricamento...' : status.loaded ? `Attivo (${status.backend})` : 'Inattivo'}
+          {status.loading ? L('Caricamento...', 'Loading...') : status.loaded ? L(`Attivo (${status.backend})`, `Active (${status.backend})`) : L('Inattivo', 'Idle')}
         </span>
       </div>
 
       <label className="flex items-center justify-between gap-2 rounded-xl bg-white border border-[#ECE9E2] px-3 py-2 cursor-pointer">
         <span className="text-xs font-medium text-zinc-800">
-          Usa il modello del telefono per la chat (offline / privato)
+          {L('Usa il modello del telefono per la chat (offline / privato)', 'Use phone model for chat (offline / private)')}
         </span>
         <input
           type="checkbox"
@@ -130,7 +134,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
           className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
         >
           <Upload className="h-3.5 w-3.5" />
-          Importa file .litertlm
+          {L('Importa file .litertlm', 'Import .litertlm file')}
         </button>
 
         <div className="inline-flex rounded-xl border border-[#ECE9E2] bg-white p-0.5 text-[11px]">
@@ -161,7 +165,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
             className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-zinc-100 border border-[#ECE9E2] text-zinc-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Square className="h-3 w-3" />
-            Scarica
+            {L('Scarica', 'Unload')}
           </button>
         )}
       </div>
@@ -171,7 +175,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 font-semibold">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Importazione {importState.name}...
+              {L(`Importazione ${importState.name}...`, `Importing ${importState.name}...`)}
             </span>
             <span>{importState.pct ?? 0}%</span>
           </div>
@@ -191,7 +195,10 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
         <div className="rounded-xl bg-white border border-dashed border-[#D8D3C8] p-3 text-[11px] text-zinc-600 flex items-center gap-2">
           <Download className="h-4 w-4 text-zinc-400 shrink-0" />
           <span>
-            Nessun modello importato. Tocca <strong>Importa file .litertlm</strong> e scegli il file scaricato (es. <code className="font-mono">medgemma-2-e4b-it.litertlm</code>).
+            {L('Nessun modello importato. Tocca ', 'No models imported yet. Tap ')}
+            <strong>{L('Importa file .litertlm', 'Import .litertlm file')}</strong>
+            {L(' e scegli il file scaricato (es. ', ' and pick your downloaded file (e.g. ')}
+            <code className="font-mono">medgemma-2-e4b-it.litertlm</code>).
           </span>
         </div>
       ) : (
@@ -208,7 +215,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
               <div className="flex items-center gap-1.5 shrink-0">
                 {m.loaded ? (
                   <span className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-800 text-[10px] font-bold">
-                    Caricato
+                    {L('Caricato', 'Loaded')}
                   </span>
                 ) : (
                   <button
@@ -218,7 +225,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
                     className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                   >
                     <Play className="h-3 w-3" />
-                    Carica
+                    {L('Carica', 'Load')}
                   </button>
                 )}
                 <button
@@ -227,7 +234,7 @@ export function LocalPhoneModelCard({ onEngineModeChange, phoneLocalActive }: Lo
                     if (deleteLocalLlmModel(m.name)) refresh();
                   }}
                   className="p-1.5 rounded-lg text-zinc-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
-                  title="Elimina modello dal telefono"
+                  title={L('Elimina modello dal telefono', 'Delete model from phone')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

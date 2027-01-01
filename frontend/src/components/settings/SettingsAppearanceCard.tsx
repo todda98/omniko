@@ -38,7 +38,7 @@ import {
 } from '../../lib/theme';
 
 const HERO_OPTIONS: Array<{ id: HomeHeroMode; labelIt: string; labelEn: string; descIt: string; descEn: string }> = [
-  { id: 'alpine', labelIt: 'Creste alpine', labelEn: 'Alpine ridges', descIt: 'Illustrazione procedurale stile OmniLocal', descEn: 'Procedural OmniLocal ridge landscape' },
+  { id: 'alpine', labelIt: 'Creste alpine', labelEn: 'Alpine ridges', descIt: 'Illustrazione procedurale stile Omniko', descEn: 'Procedural Omniko ridge landscape' },
   { id: 'sunset_lake', labelIt: 'Tramonto sul lago', labelEn: 'Lake sunset', descIt: 'Orizzonte caldo riflesso sull’acqua', descEn: 'Warm horizon reflected on water' },
   { id: 'starry_night', labelIt: 'Notte stellata', labelEn: 'Starry night', descIt: 'Cielo notturno con aurora morbida', descEn: 'Night sky with soft aurora' },
   { id: 'cosmos', labelIt: 'Cosmos', labelEn: 'Cosmos', descIt: 'Blu notte, orbite minimal e glow ciano/indaco', descEn: 'Midnight blue, minimal orbits & cyan/indigo glow' },

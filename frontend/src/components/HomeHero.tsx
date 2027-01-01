@@ -499,7 +499,7 @@ export function HomeHero({ onOpenAppearanceSettings, onConfigChange }: HomeHeroP
               type="button"
               onClick={() => setDrawerOpen(false)}
               className="p-1 rounded-full text-zinc-500 hover:bg-[#F3F1EA] cursor-pointer"
-              aria-label="Chiudi personalizzazione"
+              aria-label={lang === 'en' ? 'Close customization' : 'Chiudi personalizzazione'}
             >
               <X className="h-4 w-4" />
             </button>

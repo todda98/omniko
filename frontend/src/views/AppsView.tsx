@@ -129,7 +129,7 @@ export function AppsView({
       p => p.id === 'builtin-expense-tracker' || p.target_tab === 'expense-tracker',
     );
     if (exp && exp.available === false) {
-      setNotice(exp.unavailable_reason || 'App Spese non disponibile in questo profilo.');
+      setNotice(exp.unavailable_reason || L('App Spese non disponibile in questo profilo.', 'Expense Tracker is unavailable in this profile.'));
       return;
     }
     setNotice('');
@@ -313,7 +313,7 @@ export function AppsView({
         {notice && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-3">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice('')} className="p-2 cursor-pointer" aria-label="Chiudi">
+            <button type="button" onClick={() => setNotice('')} className="p-2 cursor-pointer" aria-label={L('Chiudi', 'Close')}>
               <XCircle className="h-4 w-4" />
             </button>
           </div>
@@ -437,7 +437,12 @@ export function AppsView({
           </div>
           {mcpApps.length === 0 ? (
             <div className="text-xs text-zinc-500 bg-[#FBFAF7] border border-dashed border-[#ECE9E2] rounded-xl px-3.5 py-3">
-              Nessuna MCP App rilevata. Collega o importa un server MCP (che espone tool <code className="font-mono">ui://</code>) in <strong>Impostazioni → Connessioni → Server MCP</strong> e premi <strong>Sincronizza</strong>.
+              {L('Nessuna MCP App rilevata. Collega o importa un server MCP (che espone tool ', 'No MCP Apps detected. Connect or import an MCP server exposing ')}
+              <code className="font-mono">ui://</code>
+              {L(') in ', ' tools in ')}
+              <strong>{L('Impostazioni → Connessioni → Server MCP', 'Settings → Connections → MCP Servers')}</strong>
+              {L(' e premi ', ' and click ')}
+              <strong>{L('Sincronizza', 'Test & Discover')}</strong>.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -485,7 +490,7 @@ export function AppsView({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-zinc-900 truncate">{t('navModels')}</span>
-              <span className="block text-xs text-zinc-500 truncate">Catalogo Hugging Face, quantizzazioni e download GGUF</span>
+              <span className="block text-xs text-zinc-500 truncate">{L('Catalogo Hugging Face, quantizzazioni e download GGUF', 'Hugging Face catalog, quants, and GGUF downloads')}</span>
             </span>
             <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
           </button>
@@ -500,7 +505,7 @@ export function AppsView({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-zinc-900 truncate">{t('navSettings')}</span>
-              <span className="block text-xs text-zinc-500 truncate">Connessioni, memoria, voce, backup e aspetto</span>
+              <span className="block text-xs text-zinc-500 truncate">{L('Connessioni, memoria, voce, backup e aspetto', 'Connections, memory, voice, backup & appearance')}</span>
             </span>
             <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
           </button>

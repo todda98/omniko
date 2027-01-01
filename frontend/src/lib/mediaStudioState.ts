@@ -1,5 +1,13 @@
 import type { GalleryItem, MediaJobStatus } from '../types';
 
+function pickLang(it: string, en: string): string {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? it : en;
+  } catch {
+    return en;
+  }
+}
+
 export function getQuickGalleryItems(gallery: readonly GalleryItem[], limit = 5): GalleryItem[] {
   const cap = Math.max(1, Math.min(8, Math.floor(limit || 5)));
   return [...gallery]
@@ -43,7 +51,7 @@ export function parseGenerateResponse(
   if (httpStatus === 409) {
     return {
       kind: 'busy',
-      message: rawError || 'Un altro lavoro è già in corso sulla GPU.',
+      message: rawError || pickLang('Un altro lavoro è già in corso sulla GPU.', 'Another job is already running on the GPU.'),
       activeJob: candidateJob,
     };
   }
@@ -51,7 +59,7 @@ export function parseGenerateResponse(
   if (!httpOk) {
     return {
       kind: 'error',
-      message: rawError || `Errore server (HTTP ${httpStatus}) durante la richiesta di generazione.`,
+      message: rawError || pickLang(`Errore server (HTTP ${httpStatus}) durante la richiesta di generazione.`, `Server error (HTTP ${httpStatus}) while starting generation.`),
     };
   }
 
@@ -62,13 +70,13 @@ export function parseGenerateResponse(
     if (looksBusy) {
       return {
         kind: 'busy',
-        message: rawError || 'Un altro lavoro è già in corso sulla GPU.',
+        message: rawError || pickLang('Un altro lavoro è già in corso sulla GPU.', 'Another job is already running on the GPU.'),
         activeJob: candidateJob,
       };
     }
     return {
       kind: 'error',
-      message: rawError || 'Il server non ha confermato l’avvio della generazione.',
+      message: rawError || pickLang('Il server non ha confermato l’avvio della generazione.', 'The server did not confirm starting generation.'),
     };
   }
 
@@ -80,7 +88,7 @@ export function parseGenerateResponse(
   if (!candidateJob || typeof candidateJob.status !== 'string') {
     return {
       kind: 'error',
-      message: 'Risposta del server incompleta: nessuno stato del lavoro confermato.',
+      message: pickLang('Risposta del server incompleta: nessuno stato del lavoro confermato.', 'Incomplete server response: no job status confirmed.'),
     };
   }
 
@@ -111,14 +119,14 @@ export function parseCancelResponse(
   if (!httpOk) {
     return {
       kind: 'error',
-      message: rawError || `Impossibile annullare il lavoro (HTTP ${httpStatus}).`,
+      message: rawError || pickLang(`Impossibile annullare il lavoro (HTTP ${httpStatus}).`, `Unable to cancel job (HTTP ${httpStatus}).`),
     };
   }
 
   if (!isObj || payload.success !== true) {
     return {
       kind: 'error',
-      message: rawError || 'Il server non ha confermato l’annullamento.',
+      message: rawError || pickLang('Il server non ha confermato l’annullamento.', 'The server did not confirm cancellation.'),
     };
   }
 
@@ -131,7 +139,7 @@ export function parseCancelResponse(
           progress_pct: 0,
           message:
             (payload.job && typeof payload.job.message === 'string' && payload.job.message) ||
-            'Operazione annullata.',
+            pickLang('Operazione annullata.', 'Operation cancelled.'),
         };
 
   return { kind: 'cancelled', job: cancelledJob };

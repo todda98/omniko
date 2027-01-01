@@ -326,7 +326,7 @@ export function ChatView(props: ChatViewProps) {
                   type="button"
                   onClick={() => void killBgTask(task.task_id)}
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 hover:bg-red-100 text-[10px] font-medium cursor-pointer"
-                  title="Ferma processo in background"
+                  title={L('Ferma processo in background', 'Stop background process')}
                 >
                   <Square className="h-2.5 w-2.5" />
                   Stop
@@ -473,12 +473,12 @@ export function ChatView(props: ChatViewProps) {
                 <div className="mb-3 rounded-2xl border border-amber-500/45 bg-amber-500/10 p-3.5 space-y-2.5 shadow-sm">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-600">
                     <ShieldAlert className="h-4 w-4 shrink-0" />
-                    <span>Autorizzazione richiesta</span>
+                    <span>{L('Autorizzazione richiesta', 'Approval required')}</span>
                   </div>
                   {pendingApprovals.map(ap => (
                     <div key={ap.call_id} className="space-y-2">
                       <div className="text-xs text-zinc-800">
-                        L&apos;agente vuole eseguire{' '}
+                        {L("L'agente vuole eseguire ", 'Agent wants to run ')}
                         <span className="font-mono font-semibold text-amber-600">{ap.tool}</span>
                       </div>
                       <pre className="max-h-32 overflow-auto rounded-lg bg-zinc-950 border border-zinc-700/70 p-2.5 text-[11px] font-mono text-zinc-100 whitespace-pre-wrap break-all">
@@ -490,7 +490,7 @@ export function ChatView(props: ChatViewProps) {
                           onClick={() => void resolveApproval(ap.call_id, true)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                         >
-                          Approva
+                          {L('Approva', 'Approve')}
                         </button>
                         {ap.tool !== 'computer_action' && (
                           <button
@@ -498,7 +498,7 @@ export function ChatView(props: ChatViewProps) {
                             onClick={() => void resolveApproval(ap.call_id, true, true)}
                             className="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                           >
-                            Approva per questa sessione
+                            {L('Approva per questa sessione', 'Approve for this session')}
                           </button>
                         )}
                         <button
@@ -506,13 +506,16 @@ export function ChatView(props: ChatViewProps) {
                           onClick={() => void resolveApproval(ap.call_id, false)}
                           className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold cursor-pointer shadow-xs"
                         >
-                          Rifiuta
+                          {L('Rifiuta', 'Reject')}
                         </button>
                       </div>
                     </div>
                   ))}
                   <p className="text-[10.5px] text-zinc-500">
-                    Senza risposta entro 10 minuti l&apos;azione viene annullata automaticamente.
+                    {L(
+                      "Senza risposta entro 10 minuti l'azione viene annullata automaticamente.",
+                      'Without a reply within 10 minutes, this action is automatically cancelled.',
+                    )}
                   </p>
                 </div>
               )}
@@ -523,12 +526,12 @@ export function ChatView(props: ChatViewProps) {
                     type="button"
                     onClick={() => setShowThinking(!showThinking)}
                     className="w-full flex items-center gap-2 px-3.5 py-2 font-medium text-[12px] text-zinc-700 cursor-pointer"
-                    title={showThinking ? 'Nascondi il pensiero' : 'Mostra il pensiero in tempo reale'}
+                    title={showThinking ? L('Nascondi il pensiero', 'Hide thinking') : L('Mostra il pensiero in tempo reale', 'Show live thinking')}
                   >
                     <GeminiSparkle spinning size="sm" />
-                    Sto ragionando...
+                    {L('Sto ragionando...', 'Reasoning...')}
                     <span className="flex-1" />
-                    <span className="text-[10px] text-zinc-400">{showThinking ? 'Nascondi' : 'Mostra'}</span>
+                    <span className="text-[10px] text-zinc-400">{showThinking ? L('Nascondi', 'Hide') : L('Mostra', 'Show')}</span>
                   </button>
                   {showThinking && (
                     <div className="px-3.5 pb-3 text-zinc-600 text-[12px] leading-relaxed border-t border-[#ECE9E2] whitespace-pre-wrap font-mono max-h-64 overflow-y-auto overscroll-contain">
@@ -552,7 +555,7 @@ export function ChatView(props: ChatViewProps) {
                       ⚡ {streamingStats.tps} tok/s • {streamingStats.elapsedS}s • ~{streamingStats.estTokens} tok
                     </span>
                   ) : (
-                    <span>Sto pensando...</span>
+                    <span>{L('Sto pensando...', 'Thinking...')}</span>
                   )}
                 </span>
               </div>
@@ -567,10 +570,10 @@ export function ChatView(props: ChatViewProps) {
           type="button"
           onClick={() => jumpToBottom(true)}
           className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur border border-[#E7E3DA] shadow-md text-[11.5px] font-medium text-zinc-800 hover:bg-[#F3F1EA] transition-colors cursor-pointer"
-          title="Torna in fondo alla chat"
+          title={L('Torna in fondo alla chat', 'Scroll to bottom')}
         >
           <ArrowDown className={`h-3.5 w-3.5 text-emerald-600 ${isStreaming ? 'animate-bounce' : ''}`} />
-          <span>{isStreaming ? 'Nuovi contenuti · Vai in fondo' : 'Vai in fondo'}</span>
+          <span>{isStreaming ? L('Nuovi contenuti · Vai in fondo', 'New content · Scroll down') : L('Vai in fondo', 'Scroll down')}</span>
         </button>
       )}
       </div>

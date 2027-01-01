@@ -59,15 +59,15 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
   const load = useCallback(async () => {
     try {
       const res = await fetch(getApi('/api/programs/overview'));
-      if (!res.ok) throw new Error(`Errore ${res.status}`);
+      if (!res.ok) throw new Error(lang === 'en' ? `Error ${res.status}` : `Errore ${res.status}`);
       setData(await res.json());
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Impossibile caricare i programmi');
+      setError(e?.message || (lang === 'en' ? 'Unable to load programs' : 'Impossibile caricare i programmi'));
     } finally {
       setLoading(false);
     }
-  }, [getApi]);
+  }, [getApi, lang]);
 
   const loadTraining = useCallback(async () => {
     try {
@@ -90,11 +90,11 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
         body: body ? JSON.stringify(body) : undefined,
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.detail || `Errore ${res.status}`);
-      setTrainingMsg(json?.message || json?.run?.message || (action === 'dataset/build' ? `Dataset: ${json?.examples_count ?? 0} esempi` : 'Operazione completata'));
+      if (!res.ok) throw new Error(json?.detail || L(`Errore ${res.status}`, `Error ${res.status}`));
+      setTrainingMsg(json?.message || json?.run?.message || (action === 'dataset/build' ? L(`Dataset: ${json?.examples_count ?? 0} esempi`, `Dataset: ${json?.examples_count ?? 0} samples`) : L('Operazione completata', 'Operation completed')));
       await loadTraining();
     } catch (e: any) {
-      setTrainingMsg(e?.message || 'Operazione non riuscita');
+      setTrainingMsg(e?.message || L('Operazione non riuscita', 'Operation failed'));
     } finally {
       setTrainingBusy('');
     }
@@ -123,8 +123,8 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
       return;
     }
     if (prog.requires_approval) {
-      const preview = prog.kind === 'cli' ? `"${prog.command}" ${(prog.args || []).join(' ')}` : 'scoperta strumenti MCP';
-      if (!window.confirm(`Approvare l'esecuzione di "${prog.name}"?\n\n${preview}`)) return;
+      const preview = prog.kind === 'cli' ? `"${prog.command}" ${(prog.args || []).join(' ')}` : L('scoperta strumenti MCP', 'MCP tool discovery');
+      if (!window.confirm(L(`Approvare l'esecuzione di "${prog.name}"?\n\n${preview}`, `Approve running "${prog.name}"?\n\n${preview}`))) return;
     }
     setBusyId(prog.id);
     try {
@@ -135,32 +135,32 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
         body: JSON.stringify(prog.kind === 'mcp' ? {} : { approved: true }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.detail || `Errore ${res.status}`);
+      if (!res.ok) throw new Error(json?.detail || L(`Errore ${res.status}`, `Error ${res.status}`));
       setRunResult({ program: prog.name, ...json });
       await load();
     } catch (e: any) {
-      setError(e?.message || 'Esecuzione non riuscita');
+      setError(e?.message || L('Esecuzione non riuscita', 'Execution failed'));
     } finally {
       setBusyId('');
     }
   };
 
   const remove = async (prog: any) => {
-    if (!window.confirm(`Eliminare il programma "${prog.name}"?`)) return;
+    if (!window.confirm(L(`Eliminare il programma "${prog.name}"?`, `Delete program "${prog.name}"?`))) return;
     try {
       const res = await fetch(getApi(`/api/programs/${prog.id}`), { method: 'DELETE' });
       if (!res.ok) {
         const json = await res.json().catch(() => null);
-        throw new Error(json?.detail || `Errore ${res.status}`);
+        throw new Error(json?.detail || L(`Errore ${res.status}`, `Error ${res.status}`));
       }
       await load();
     } catch (e: any) {
-      setError(e?.message || 'Eliminazione non riuscita');
+      setError(e?.message || L('Eliminazione non riuscita', 'Delete failed'));
     }
   };
 
   const create = async () => {
-    if (!form.name.trim()) { setError('Il nome è obbligatorio'); return; }
+    if (!form.name.trim()) { setError(L('Il nome è obbligatorio', 'Name is required')); return; }
     try {
       if (form.kind === 'webapp') {
         const res = await fetch(getApi('/api/apps/factory/create'), {
@@ -173,7 +173,7 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
           }),
         });
         const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(json?.detail || `Errore ${res.status}`);
+        if (!res.ok) throw new Error(json?.detail || L(`Errore ${res.status}`, `Error ${res.status}`));
         setShowForm(false);
         setForm({ ...form, name: '', description: '', command: '', args: '', mcp_server_id: '' });
         await load();
@@ -196,12 +196,12 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
         }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.detail || `Errore ${res.status}`);
+      if (!res.ok) throw new Error(json?.detail || L(`Errore ${res.status}`, `Error ${res.status}`));
       setShowForm(false);
       setForm({ ...form, name: '', description: '', command: '', args: '', mcp_server_id: '' });
       await load();
     } catch (e: any) {
-      setError(e?.message || 'Creazione non riuscita');
+      setError(e?.message || L('Creazione non riuscita', 'Creation failed'));
     }
   };
 
@@ -309,7 +309,7 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
             <div className="flex items-center justify-between gap-2">
               <div className="font-semibold text-zinc-900 flex items-center gap-2">
                 {runResult.ok || runResult.status === 'ok' || runResult.tools !== undefined ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-red-600" />}
-                Risultato · {runResult.program}
+                {L('Risultato', 'Result')} · {runResult.program}
               </div>
               <button type="button" onClick={() => setRunResult(null)} className="text-zinc-400 hover:text-zinc-700 cursor-pointer"><XCircle className="h-4 w-4" /></button>
             </div>
@@ -318,7 +318,7 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
             {runResult.error && <div className="text-sm text-red-700">{runResult.error}</div>}
             {runResult.tools !== undefined && (
               <div className="text-sm text-zinc-700">
-                {runResult.count ?? (Array.isArray(runResult.tools) ? runResult.tools.length : 0)} strumenti sincronizzati dal server MCP.
+                {runResult.count ?? (Array.isArray(runResult.tools) ? runResult.tools.length : 0)} {L('strumenti sincronizzati dal server MCP.', 'tools synced from the MCP server.')}
                 {Array.isArray(runResult.tools) && runResult.tools.length > 0 && (
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     {runResult.tools.slice(0, 20).map((t: any, i: number) => (
@@ -328,7 +328,7 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
                 )}
               </div>
             )}
-            {runResult.run && <div className="text-xs text-zinc-500">Stato: {runResult.run.status} · codice {runResult.run.exit_code ?? '—'} · {runResult.run.duration_ms ?? 0} ms</div>}
+            {runResult.run && <div className="text-xs text-zinc-500">{L('Stato:', 'Status:')} {runResult.run.status} · {L('codice', 'exit code')} {runResult.run.exit_code ?? '—'} · {runResult.run.duration_ms ?? 0} ms</div>}
           </div>
         )}
 
@@ -456,30 +456,30 @@ export function ProgramsView({ getApi, onOpenTab, onEditWithJarvis }: Props) {
                 <Brain className="h-3.5 w-3.5" /> {trainingBusy === 'train' ? L('Avvio…', 'Starting…') : L('Addestra adapter', 'Train LoRA adapter')}
               </button>
               {training.latest_adapter_available && !training.active_adapter && (
-                <button type="button" className={BTN_SOFT} disabled={!!trainingBusy} onClick={() => { if (window.confirm('Attivare l\'ultimo adapter trovato? Verrà caricato al prossimo avvio del modello.')) void trainingAction('activate', { adapter_path: training.latest_adapter_available, scale: 1 }); }}>
-                  Attiva ultimo adapter
+                <button type="button" className={BTN_SOFT} disabled={!!trainingBusy} onClick={() => { if (window.confirm(L('Attivare l\'ultimo adapter trovato? Verrà caricato al prossimo avvio del modello.', 'Activate the latest adapter found? It will be loaded on next model startup.'))) void trainingAction('activate', { adapter_path: training.latest_adapter_available, scale: 1 }); }}>
+                  {L('Attiva ultimo adapter', 'Activate latest adapter')}
                 </button>
               )}
               {training.active_adapter && (
                 <button type="button" className={`${BTN_SOFT} text-red-600`} disabled={!!trainingBusy} onClick={() => void trainingAction('deactivate')}>
-                  Disattiva adapter
+                  {L('Disattiva adapter', 'Deactivate adapter')}
                 </button>
               )}
-              <button type="button" className={BTN_SOFT} onClick={() => { void loadTraining(); }} title="Aggiorna stato"><RefreshCw className="h-3.5 w-3.5" /></button>
+              <button type="button" className={BTN_SOFT} onClick={() => { void loadTraining(); }} title={L('Aggiorna stato', 'Refresh status')}><RefreshCw className="h-3.5 w-3.5" /></button>
             </div>
             {trainingMsg && <div className="text-xs rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-2 text-zinc-700 break-words">{trainingMsg}</div>}
             {training.active_adapter && (
-              <div className="text-[11px] text-zinc-500 truncate">Adapter attivo: <span className="font-mono">{training.active_adapter}</span> — ricarica il modello per applicarlo.</div>
+              <div className="text-[11px] text-zinc-500 truncate">{L('Adapter attivo:', 'Active adapter:')} <span className="font-mono">{training.active_adapter}</span> — {L('ricarica il modello per applicarlo.', 'reload the model to apply it.')}</div>
             )}
             {Array.isArray(training.runs) && training.runs.length > 0 && (
               <div>
-                <div className="text-xs font-medium text-zinc-700 mb-1">Ultime attività</div>
+                <div className="text-xs font-medium text-zinc-700 mb-1">{L('Ultime attività', 'Recent activity')}</div>
                 <div className="divide-y divide-[#ECE9E2]">
                   {training.runs.slice(0, 4).map((r: any) => (
                     <div key={r.id} className="py-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="font-medium text-zinc-800">{r.kind === 'dataset' ? 'Dataset' : 'Training'}</span>
                       <span className={`rounded-full px-2 py-0.5 text-[10px] ${r.status === 'ok' ? 'bg-emerald-50 text-emerald-700' : r.status === 'empty' ? 'bg-zinc-100 text-zinc-600' : r.status === 'running' ? 'bg-amber-50 text-amber-700' : 'bg-red-50 text-red-700'}`}>{r.status}</span>
-                      <span className="text-zinc-500">{r.examples_count ?? 0} esempi{r.message ? ` · ${r.message}` : ''}</span>
+                      <span className="text-zinc-500">{r.examples_count ?? 0} {L('esempi', 'samples')}{r.message ? ` · ${r.message}` : ''}</span>
                       <span className="ml-auto text-zinc-400">{(r.created_at || '').slice(0, 16).replace('T', ' ')}</span>
                     </div>
                   ))}

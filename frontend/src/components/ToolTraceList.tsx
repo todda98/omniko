@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Eye, RefreshCw, Terminal } from 'lucide-react';
 import type { ToolEvent } from '../types';
+import { useI18n } from '../lib/i18n';
 import { appendApiTokenQuery } from '../lib/token';
 
 interface ToolTraceListProps {
@@ -41,6 +42,7 @@ export function ToolTraceList({
   getApi,
   onPreviewPath,
 }: ToolTraceListProps) {
+  const { L } = useI18n();
   if (!events || events.length === 0) return null;
   const resolveUrl = (p: string) => appendApiTokenQuery(getApi ? getApi(p) : p);
 
@@ -95,10 +97,10 @@ export function ToolTraceList({
                     type="button"
                     onClick={() => onPreviewPath(openPath)}
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 font-sans font-semibold text-[10px] cursor-pointer"
-                    title={`Apri anteprima: ${openPath}`}
+                    title={L(`Apri anteprima: ${openPath}`, `Open preview: ${openPath}`)}
                   >
                     <Eye className="h-2.5 w-2.5" />
-                    <span>Apri</span>
+                    <span>{L('Apri', 'Open')}</span>
                   </button>
                 )}
                 {typeof ev.duration_ms === 'number' && <span>{ev.duration_ms}ms</span>}
@@ -118,11 +120,11 @@ export function ToolTraceList({
                   type="button"
                   onClick={() => onPreviewPath && onPreviewPath(screenshotPath || screenshotUrl)}
                   className="block rounded-xl overflow-hidden border border-[#ECE9E2] hover:border-blue-400 transition-colors cursor-pointer bg-white"
-                  title="Clicca per ingrandire screenshot"
+                  title={L('Clicca per ingrandire screenshot', 'Click to enlarge screenshot')}
                 >
                   <img
                     src={resolveUrl(screenshotUrl)}
-                    alt="Screenshot browser"
+                    alt={L('Screenshot browser', 'Browser screenshot')}
                     className="max-h-44 w-auto object-contain"
                   />
                 </button>

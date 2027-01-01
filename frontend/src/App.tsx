@@ -424,17 +424,17 @@ export default function App() {
 
   const handleEditProgramWithJarvis = async (prog: any) => {
     chatState.clearLastTurnAgentMeta();
-    const progName = String(prog?.name || prog?.id || 'Programma').trim();
+    const progName = String(prog?.name || prog?.id || (lang === 'en' ? 'Program' : 'Programma')).trim();
     const urlMatch = String(prog?.target_url || '').match(/\/apps\/([^/]+)/);
     const slug = urlMatch ? decodeURIComponent(urlMatch[1]) : String(prog?.target_tab || '').trim();
     const ctxTag = slug
       ? `@jarvis [App: ${progName} · slug=${slug}] `
-      : `@jarvis [Programma: ${progName} · id=${String(prog?.id || '')}] `;
+      : `@jarvis [${lang === 'en' ? 'Program' : 'Programma'}: ${progName} · id=${String(prog?.id || '')}] `;
     if (messages.length === 0 && activeConvId) {
       setChatOverride(activeConvId, { persona: 'jarvis' });
       setActiveTab('chat');
     } else {
-      const created = await handleNewChatForPersona('jarvis', `Modifica: ${progName}`);
+      const created = await handleNewChatForPersona('jarvis', `${lang === 'en' ? 'Edit' : 'Modifica'}: ${progName}`);
       setChatOverride(created?.id ?? null, { persona: 'jarvis' });
       setActiveTab('chat');
     }
@@ -840,8 +840,8 @@ export default function App() {
         if (!notifiedAgentRunsRef.current.has(r.id)) {
           notifiedAgentRunsRef.current.add(r.id);
           changed = true;
-          const title = `${r.agent_name} · ${r.status === 'ok' ? 'Report pronto' : 'Errore esecuzione'}`;
-          const body = r.preview || 'Apri la chat dell’agente per leggere il report completo.';
+          const title = `${r.agent_name} · ${r.status === 'ok' ? (lang === 'en' ? 'Report ready' : 'Report pronto') : (lang === 'en' ? 'Execution error' : 'Errore esecuzione')}`;
+          const body = r.preview || (lang === 'en' ? 'Open the agent chat to read the full report.' : 'Apri la chat dell’agente per leggere il report completo.');
           void notifyCompletion(title, body, { forceForeground: true });
         }
       }
@@ -1194,9 +1194,9 @@ export default function App() {
             <span>{navNotice}</span>
             <div className="flex items-center gap-2 shrink-0">
               <button type="button" onClick={() => { setNavNotice(''); navigateToTab('chat'); }} className="font-semibold underline cursor-pointer">
-                Torna a Chat
+                {lang === 'en' ? 'Back to Chat' : 'Torna a Chat'}
               </button>
-              <button type="button" onClick={() => setNavNotice('')} className="text-amber-700 cursor-pointer" aria-label="Chiudi avviso">
+              <button type="button" onClick={() => setNavNotice('')} className="text-amber-700 cursor-pointer" aria-label={lang === 'en' ? 'Dismiss notice' : 'Chiudi avviso'}>
                 ✕
               </button>
             </div>
@@ -1615,10 +1615,10 @@ export default function App() {
         {!isAppTab(activeTab) && (
           <div className="flex-1 flex items-center justify-center p-6">
             <div className="rounded-2xl border border-[#E7E3DA] bg-white p-6 max-w-md text-center space-y-3">
-              <p className="text-sm font-medium text-zinc-900">Destinazione sconosciuta</p>
-              <p className="text-xs text-zinc-500">La vista richiesta non è disponibile. Ritorna alla chat principale.</p>
+              <p className="text-sm font-medium text-zinc-900">{lang === 'en' ? 'Unknown destination' : 'Destinazione sconosciuta'}</p>
+              <p className="text-xs text-zinc-500">{lang === 'en' ? 'The requested view is unavailable. Return to the main chat.' : 'La vista richiesta non è disponibile. Ritorna alla chat principale.'}</p>
               <button type="button" onClick={() => navigateToTab('chat')} className="rounded-full bg-zinc-900 text-white px-4 py-2 text-xs font-medium cursor-pointer">
-                Torna a Chat
+                {lang === 'en' ? 'Back to Chat' : 'Torna a Chat'}
               </button>
             </div>
           </div>

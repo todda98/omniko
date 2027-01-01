@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Download, Sparkles, Flame, Cpu, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { useI18n } from './lib/i18n';
 
 export interface DiscoveredHubModel {
   id: string;
@@ -41,6 +42,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
   onLlmDownloaded,
   onImageModelSelected,
 }) => {
+  const { L } = useI18n();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<'recommended' | 'downloads'>('recommended');
   const [loading, setLoading] = useState(false);
@@ -64,13 +66,13 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
       const res = await fetch(getApi(`/api/models/discover?${qs.toString()}`));
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Errore HTTP ${res.status}`);
+        throw new Error(err.detail || L(`Errore HTTP ${res.status}`, `HTTP error ${res.status}`));
       }
       const data = await res.json();
       setResults(data.models || []);
       setHwInfo(data.hw || null);
     } catch (e: any) {
-      setError(e?.message || 'Errore ricerca su Hugging Face Hub');
+      setError(e?.message || L('Errore ricerca su Hugging Face Hub', 'Hugging Face Hub search error'));
     } finally {
       setLoading(false);
     }
@@ -144,7 +146,9 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
         <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
           <Sparkles className={`h-3.5 w-3.5 text-${accent}-400`} />
           <span>
-            {kind === 'llm' ? 'Esplora & Scarica Modelli Chat (HF Hub)' : 'Esplora Modelli Immagine (HF Hub)'}
+            {kind === 'llm'
+              ? L('Esplora & Scarica Modelli Chat (HF Hub)', 'Browse & Download Chat Models (HF Hub)')
+              : L('Esplora Modelli Immagine (HF Hub)', 'Browse Image Models (HF Hub)')}
           </span>
         </div>
         <span className="text-[10px] text-zinc-600 flex items-center gap-1">
@@ -169,8 +173,8 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
             onChange={e => setQuery(e.target.value)}
             placeholder={
               kind === 'llm'
-                ? 'Cerca GGUF su HF (es. Qwen3, Llama, Gemma, DeepSeek)...'
-                : 'Cerca Diffusers su HF (es. RealVisXL, Flux, Anime, Pony)...'
+                ? L('Cerca GGUF su HF (es. Qwen3, Llama, Gemma, DeepSeek)...', 'Search GGUF on HF (e.g. Qwen3, Llama, Gemma, DeepSeek)...')
+                : L('Cerca Diffusers su HF (es. RealVisXL, Flux, Anime, Pony)...', 'Search Diffusers on HF (e.g. RealVisXL, Flux, Anime, Pony)...')
             }
             className="w-full bg-white border border-[#ECE9E2] rounded-lg pl-8 pr-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-blue-600"
           />
@@ -184,7 +188,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
               : 'bg-emerald-600/25 hover:bg-emerald-600/35 border-emerald-500/40 text-emerald-700'
           }`}
         >
-          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Cerca'}
+          {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : L('Cerca', 'Search')}
         </button>
       </form>
 
@@ -202,7 +206,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
           }`}
         >
           <Sparkles className="h-3 w-3" />
-          <span>Consigliati per il tuo HW</span>
+          <span>{L('Consigliati per il tuo HW', 'Recommended for your HW')}</span>
         </button>
         <button
           type="button"
@@ -217,7 +221,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
           }`}
         >
           <Flame className="h-3 w-3" />
-          <span>Più scaricati ora</span>
+          <span>{L('Più scaricati ora', 'Trending downloads')}</span>
         </button>
         {opened && (
           <button
@@ -225,14 +229,14 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
             onClick={() => setOpened(false)}
             className="ml-auto text-[10px] text-zinc-500 hover:text-zinc-700"
           >
-            Chiudi
+            {L('Chiudi', 'Close')}
           </button>
         )}
       </div>
 
       {dlState?.status === 'downloading' && kind === 'llm' && (
         <div className="p-2 rounded-lg bg-emerald-50/80 border border-emerald-500/30 text-[11px] text-emerald-700 font-mono">
-          {dlState.message || `Download ${dlState.progress_pct}%`}
+          {dlState.message || L(`Download ${dlState.progress_pct}%`, `Downloading ${dlState.progress_pct}%`)}
         </div>
       )}
 
@@ -243,7 +247,9 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
       )}
 
       {opened && !loading && results.length === 0 && !error && (
-        <div className="text-[11px] text-zinc-500 py-2">Nessun modello compatibile trovato per questa ricerca.</div>
+        <div className="text-[11px] text-zinc-500 py-2">
+          {L('Nessun modello compatibile trovato per questa ricerca.', 'No compatible models found for this search.')}
+        </div>
       )}
 
       {opened && results.length > 0 && (
@@ -284,7 +290,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
                 <div className="shrink-0 flex items-center gap-1.5">
                   {m.is_downloaded ? (
                     <span className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[10px] flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Pronto
+                      <CheckCircle2 className="h-3 w-3" /> {L('Pronto', 'Ready')}
                     </span>
                   ) : kind === 'llm' ? (
                     <button
@@ -294,7 +300,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
                       className="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-700 text-[10px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40"
                     >
                       <Download className="h-3 w-3" />
-                      <span>{addingId === m.id ? 'Download...' : 'Scarica'}</span>
+                      <span>{addingId === m.id ? L('Download...', 'Downloading...') : L('Scarica', 'Download')}</span>
                     </button>
                   ) : (
                     <button
@@ -304,7 +310,7 @@ export const ModelDiscoverBar: React.FC<ModelDiscoverBarProps> = ({
                       className="px-2.5 py-1 rounded-lg bg-[#2563EB]/25 hover:bg-[#2563EB]/35 border border-blue-600/40 text-blue-700 text-[10px] font-medium flex items-center gap-1 cursor-pointer disabled:opacity-40"
                     >
                       <Download className="h-3 w-3" />
-                      <span>{addingId === m.id ? 'Aggiunta...' : 'Aggiungi & Usa'}</span>
+                      <span>{addingId === m.id ? L('Aggiunta...', 'Adding...') : L('Aggiungi & Usa', 'Add & Use')}</span>
                     </button>
                   )}
                 </div>

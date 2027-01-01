@@ -5,6 +5,14 @@
 import type { AgentMeta, CompactionInfo, DeliverableItem, Message, MessageTelemetry, PlanStepItem, SavedMemoryPill, ToolEvent } from '../types.ts';
 import type { ChatSseEvent } from './sse.ts';
 
+function pickLang(it: string, en: string): string {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('omnilocal-lang') === 'it' ? it : en;
+  } catch {
+    return en;
+  }
+}
+
 export interface ActiveStreamState {
   finalContent: string;
   finalReasoning: string;
@@ -103,12 +111,12 @@ export function reduceChatSseEvent(
       next.chunkUnits = prev.chunkUnits + Math.max(1, Math.round(deltaChars / 4));
       const kb = (Math.max(Number(data.total_chars || 0), 0) / 1024).toFixed(1);
       const fnName = data.name || 'tool';
-      next.progressText = `Generazione ${fnName} (${kb} KB)...`;
+      next.progressText = pickLang(`Generazione ${fnName} (${kb} KB)...`, `Generating ${fnName} (${kb} KB)...`);
       progressUpdated = true;
     }
     statsChanged = true;
   } else if (data.type === 'tool_call') {
-    next.progressText = `Esecuzione tool PC: ${data.name}...`;
+    next.progressText = pickLang(`Esecuzione tool PC: ${data.name}...`, `Running PC tool: ${data.name}...`);
     progressUpdated = true;
     next.finalTools = [
       ...prev.finalTools,
@@ -181,7 +189,7 @@ export function reduceChatSseEvent(
   } else if (data.type === 'error') {
     next.progressText = '';
     next.pendingApprovals = [];
-    next.finalContent = prev.finalContent + (prev.finalContent ? '\n\n' : '') + `⚠️ ${data.error || 'Errore durante la generazione.'}`;
+    next.finalContent = prev.finalContent + (prev.finalContent ? '\n\n' : '') + `⚠️ ${data.error || pickLang('Errore durante la generazione.', 'Error during generation.')}`;
     progressUpdated = true;
     approvalsUpdated = true;
     contentUpdated = true;
@@ -268,7 +276,10 @@ export function buildFinalizedAssistantMessage(
       role: 'assistant',
       content:
         state.finalContent.trim() ||
-        '⚠️ Lo stream si è chiuso in modo imprevisto prima del completamento. Riprova o controlla i log del backend.',
+        pickLang(
+          '⚠️ Lo stream si è chiuso in modo imprevisto prima del completamento. Riprova o controlla i log del backend.',
+          '⚠️ The stream closed unexpectedly before finishing. Try again or check backend logs.',
+        ),
       reasoning_content: allowReasoning ? state.finalReasoning || undefined : undefined,
       tool_events: state.finalTools,
       plan_steps: state.finalPlanSteps,

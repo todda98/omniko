@@ -105,7 +105,11 @@ export function runLocalLlmPrompt(
 ): () => void {
   const api = getDeviceApi();
   if (!api?.localLlmSendMessage) {
-    options.onError('Motore LiteRT-LM on-device disponibile solo dentro l’app Android OmniLocal.');
+    options.onError(
+      (() => { try { return localStorage.getItem('omnilocal-lang') === 'it'; } catch { return false; } })()
+        ? 'Motore LiteRT-LM on-device disponibile solo dentro l’app Android Omniko.'
+        : 'On-device LiteRT-LM engine is only available inside the Omniko Android app.',
+    );
     return () => {};
   }
 
@@ -131,7 +135,14 @@ export function runLocalLlmPrompt(
     if (finished) return;
     finished = true;
     cleanup();
-    options.onError(String(e.detail?.error || 'Errore generazione on-device.'));
+    options.onError(
+      String(
+        e.detail?.error ||
+          ((() => { try { return localStorage.getItem('omnilocal-lang') === 'it'; } catch { return false; } })()
+            ? 'Errore generazione on-device.'
+            : 'On-device generation error.'),
+      ),
+    );
   };
 
   window.addEventListener('omnilocal:local-llm-chunk', handleChunk as EventListener);
