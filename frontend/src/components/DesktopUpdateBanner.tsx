@@ -58,10 +58,15 @@ export function DesktopUpdateBanner() {
         const list = await res.json();
         const latest = Array.isArray(list) ? list[0] : list;
         const tag = String(latest?.tag_name || '').trim();
-        const url = String(latest?.html_url || '').trim();
         const assets = Array.isArray(latest?.assets) ? latest.assets : [];
+        const exeAsset = assets.find((a: any) => String(a?.name || '').toLowerCase().endsWith('.exe'));
         const patchAsset = assets.find((a: any) => String(a?.name || '').endsWith('.zip') && String(a?.name || '').includes('Patch'));
-        const patchSizeMb = patchAsset?.size ? Math.round((Number(patchAsset.size) / (1024 * 1024)) * 10) / 10 : null;
+        const url = String(exeAsset?.browser_download_url || 'https://omniko.space/download/windows').trim();
+        const patchSizeMb = patchAsset?.size
+          ? Math.round((Number(patchAsset.size) / (1024 * 1024)) * 10) / 10
+          : exeAsset?.size
+            ? Math.round((Number(exeAsset.size) / (1024 * 1024)) * 10) / 10
+            : null;
         if (!cancelled && tag && url && isNewerVersion(tag, CURRENT_VERSION)) {
           setRelease({ tag, url, patchSizeMb });
         }
@@ -92,8 +97,8 @@ export function DesktopUpdateBanner() {
         <span className="font-medium text-[11px] sm:text-xs truncate">
           {downloadHint
             ? L(
-                'Apertura release... al riavvio la patch viene applicata in automatico.',
-                'Opening release... the patch is applied automatically on restart.',
+                'Download avviato... apri il file Setup per aggiornare.',
+                'Download started... run the Setup installer to update.',
               )
             : L(
                 `Nuova versione: ${release.tag}${release.patchSizeMb ? ` (${release.patchSizeMb} MB)` : ''}`,
