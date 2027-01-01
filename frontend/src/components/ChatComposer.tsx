@@ -1001,8 +1001,8 @@ export function ChatComposer({
                   ? 'bg-red-600/15 text-red-700 border border-red-500/40 animate-pulse'
                   : 'bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700'
               }`}
-              title={isDictating ? 'Ferma dettatura' : 'Detta con microfono'}
-              aria-label={isDictating ? 'Ferma dettatura' : 'Detta con microfono'}
+              title={isDictating ? L('Ferma dettatura', 'Stop dictation') : L('Detta con microfono', 'Voice dictation')}
+              aria-label={isDictating ? L('Ferma dettatura', 'Stop dictation') : L('Detta con microfono', 'Voice dictation')}
             >
               <Mic className="h-4 w-4" />
             </button>
@@ -1014,8 +1014,8 @@ export function ChatComposer({
                 onOpenVoiceLive();
               }}
               className="flex h-9 px-3 items-center justify-center gap-1.5 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-zinc-800 text-xs font-medium shrink-0 transition-all cursor-pointer"
-              title="Apri Chat Vocale Live"
-              aria-label="Apri Chat Vocale Live"
+              title={L('Apri Chat Vocale Live', 'Open Live Voice Chat')}
+              aria-label={L('Apri Chat Vocale Live', 'Open Live Voice Chat')}
             >
               <AudioWaveform className="h-4 w-4 text-[var(--ol-accent)]" />
               <span className="hidden sm:inline">Live</span>

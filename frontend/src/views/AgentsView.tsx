@@ -54,43 +54,57 @@ const DEFAULT_VOICE_STYLE: VoiceStyleConfig = {
 const VOICE_STYLE_PRESETS: Array<{
   id: VoiceStyleConfig['preset'];
   label: string;
+  labelEn: string;
   desc: string;
+  descEn: string;
   defaults: VoiceStyleConfig;
 }> = [
   {
     id: 'naturale',
     label: '🎙️ Naturale',
+    labelEn: '🎙️ Natural',
     desc: 'Equilibrato',
+    descEn: 'Balanced',
     defaults: { preset: 'naturale', humor: 20, speed: 1.0, audio_fx: 'none', timbre_only: false, temperature: 0.7, custom_instruct: '' },
   },
   {
     id: 'neutro',
     label: '🧊 Neutro / Asciutto',
+    labelEn: '🧊 Neutral / Dry',
     desc: 'Tono piatto, pragmatico e diretto',
+    descEn: 'Flat, pragmatic, and direct tone',
     defaults: { preset: 'neutro', humor: 50, speed: 0.96, audio_fx: 'intercom', timbre_only: true, temperature: 0.5, custom_instruct: '' },
   },
   {
     id: 'serio',
     label: '🏛️ Serio',
+    labelEn: '🏛️ Serious',
     desc: 'Grave, posato, fermo',
+    descEn: 'Deep, composed, firm',
     defaults: { preset: 'serio', humor: 0, speed: 0.92, audio_fx: 'warm', timbre_only: true, temperature: 0.55, custom_instruct: '' },
   },
   {
     id: 'ironico',
     label: '😏 Ironico',
+    labelEn: '😏 Ironic',
     desc: 'Sarcasmo pacato (deadpan)',
+    descEn: 'Dry sarcasm (deadpan)',
     defaults: { preset: 'ironico', humor: 85, speed: 0.96, audio_fx: 'warm', timbre_only: true, temperature: 0.6, custom_instruct: '' },
   },
   {
     id: 'calmo',
     label: '😌 Calmo',
+    labelEn: '😌 Calm',
     desc: 'Lento e rilassato',
+    descEn: 'Slow and relaxed',
     defaults: { preset: 'calmo', humor: 10, speed: 0.88, audio_fx: 'warm', timbre_only: true, temperature: 0.55, custom_instruct: '' },
   },
   {
     id: 'energico',
     label: '⚡ Energico',
+    labelEn: '⚡ Energetic',
     desc: 'Carico stile coach',
+    descEn: 'Upbeat coach style',
     defaults: { preset: 'energico', humor: 25, speed: 1.08, audio_fx: 'crisp', timbre_only: false, temperature: 0.9, custom_instruct: '' },
   },
 ];
@@ -105,6 +119,7 @@ const normalizeUiVoiceStyle = (vs?: Partial<VoiceStyleConfig> | null): VoiceStyl
 };
 
 const DAY_LABELS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'];
+const DAY_LABELS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 function resizeAvatarFileToDataUrl(file: File, size = 192): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -309,8 +324,11 @@ export function AgentsView({
   const [vdInstruct, setVdInstruct] = useState(
     'Deep resonant baritone male voice, strong energetic motivational coach, clear studio articulation',
   );
-  const [vdSampleText, setVdSampleText] = useState(
-    'Ciao! Oggi spingiamo forte ma con testa: dimmi come ti senti e partiamo.',
+  const [vdSampleText, setVdSampleText] = useState(() =>
+    L(
+      'Ciao! Oggi spingiamo forte ma con testa: dimmi come ti senti e partiamo.',
+      'Hi! Today we push hard and smart: tell me how you feel and let us get started.',
+    ),
   );
   const [vdVoiceName, setVdVoiceName] = useState('');
   const [vdBusy, setVdBusy] = useState(false);
@@ -329,8 +347,11 @@ export function AgentsView({
   const [cloneSampleUrl, setCloneSampleUrl] = useState('');
   const [voiceManagerOpen, setVoiceManagerOpen] = useState(false);
   const [testVoicePreviewUrl, setTestVoicePreviewUrl] = useState('');
-  const [testSampleText, setTestSampleText] = useState(
-    'Ciao, dimmi pure cosa dobbiamo analizzare oggi.',
+  const [testSampleText, setTestSampleText] = useState(() =>
+    L(
+      'Ciao, dimmi pure cosa dobbiamo analizzare oggi.',
+      'Hello, tell me what we need to analyze today.',
+    ),
   );
 
   const editingPersonaIdRef = useRef<string | null>(null);
@@ -1332,12 +1353,12 @@ export function AgentsView({
           <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-semibold text-zinc-900">
-                {editingId ? 'Modifica agente' : 'Nuovo agente'}
+                {editingId ? L('Modifica agente', 'Edit agent') : L('Nuovo agente', 'New agent')}
               </h2>
               <button
                 onClick={() => setFormOpen(false)}
                 className="p-1.5 rounded-full text-zinc-500 hover:bg-zinc-100 cursor-pointer"
-                aria-label="Chiudi"
+                aria-label={L('Chiudi', 'Close')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1345,18 +1366,18 @@ export function AgentsView({
 
             <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-medium text-zinc-600 mb-1">Nome *</label>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Nome *', 'Name *')}</label>
                 <input
                   value={form.name}
                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                   maxLength={80}
-                  placeholder="Es. Assistente News"
+                  placeholder={L('Es. Assistente News', 'e.g. News Assistant')}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-zinc-600">Scopo / Prompt</label>
+                  <label className="block text-xs font-medium text-zinc-600">{L('Scopo / Prompt', 'Purpose / Prompt')}</label>
                   <button
                     type="button"
                     onClick={() => void handleImproveCustomPurpose()}
@@ -1364,7 +1385,7 @@ export function AgentsView({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 disabled:opacity-50 cursor-pointer"
                   >
                     <Sparkles className="h-3 w-3" />
-                    {customImproving ? 'Miglioro…' : 'Migliora il prompt'}
+                    {customImproving ? L('Miglioro…', 'Improving…') : L('Migliora il prompt', 'Improve prompt')}
                   </button>
                 </div>
                 <textarea
@@ -1372,25 +1393,31 @@ export function AgentsView({
                   onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))}
                   maxLength={2000}
                   rows={3}
-                  placeholder="Scrivi cosa deve fare questo agente, poi clicca 'Migliora il prompt' se vuoi rifinirlo."
+                  placeholder={L(
+                    "Scrivi cosa deve fare questo agente, poi clicca 'Migliora il prompt' se vuoi rifinirlo.",
+                    "Write what this agent should do, then click 'Improve prompt' to refine it.",
+                  )}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-y"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-zinc-600 mb-1">
-                  Task (uno per riga — opzionale)
+                  {L('Task (uno per riga — opzionale)', 'Tasks (one per line — optional)')}
                 </label>
                 <textarea
                   value={form.tasks}
                   onChange={e => setForm(f => ({ ...f, tasks: e.target.value }))}
                   rows={4}
-                  placeholder={'Cerca le notizie AI più importanti di oggi\nFai un riassunto in 5 punti\nSalva in memoria i punti chiave'}
+                  placeholder={L(
+                    'Cerca le notizie AI più importanti di oggi\nFai un riassunto in 5 punti\nSalva in memoria i punti chiave',
+                    'Find the top tech news today\nSummarize in 5 bullet points\nSave key points to memory',
+                  )}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-600 mb-1">Frequenza</label>
+                  <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Frequenza', 'Schedule')}</label>
                   <select
                     value={form.schedule}
                     onChange={e =>
@@ -1398,14 +1425,14 @@ export function AgentsView({
                     }
                     className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white cursor-pointer"
                   >
-                    <option value="off">Solo manuale</option>
-                    <option value="daily">Giornaliero</option>
-                    <option value="weekly">Settimanale</option>
+                    <option value="off">{L('Solo manuale', 'Manual only')}</option>
+                    <option value="daily">{L('Giornaliero', 'Daily')}</option>
+                    <option value="weekly">{L('Settimanale', 'Weekly')}</option>
                   </select>
                 </div>
                 {form.schedule !== 'off' && (
                   <div>
-                    <label className="block text-xs font-medium text-zinc-600 mb-1">Ora</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Ora', 'Time')}</label>
                     <input
                       type="time"
                       value={form.schedule_time}
@@ -1416,7 +1443,7 @@ export function AgentsView({
                 )}
                 {form.schedule === 'weekly' && (
                   <div>
-                    <label className="block text-xs font-medium text-zinc-600 mb-1">Giorno</label>
+                    <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Giorno', 'Day')}</label>
                     <select
                       value={form.schedule_day}
                       onChange={e =>
@@ -1424,7 +1451,7 @@ export function AgentsView({
                       }
                       className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white cursor-pointer"
                     >
-                      {DAY_LABELS.map((d, i) => (
+                      {(lang === 'en' ? DAY_LABELS_EN : DAY_LABELS).map((d, i) => (
                         <option key={i} value={i}>
                           {d}
                         </option>
@@ -1434,7 +1461,7 @@ export function AgentsView({
                 )}
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-600 mb-1">Livello di accesso</label>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Livello di accesso', 'Access level')}</label>
                 <select
                   value={form.access_level}
                   onChange={e =>
@@ -1442,31 +1469,34 @@ export function AgentsView({
                   }
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white cursor-pointer"
                 >
-                  <option value="sandbox">Sandbox (sola lettura)</option>
-                  <option value="standard">Standard (protetto)</option>
-                  <option value="full">Completo (fidato)</option>
+                  <option value="sandbox">{L('Sandbox (sola lettura)', 'Sandbox (read-only)')}</option>
+                  <option value="standard">{L('Standard (protetto)', 'Standard (protected)')}</option>
+                  <option value="full">{L('Completo (fidato)', 'Full (trusted)')}</option>
                 </select>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Sandbox e Standard usano solo strumenti sicuri in sola lettura; Completo (fidato) abilita anche comandi/script di analisi (es. aggregazioni Python su log/portafogli).
+                  {L(
+                    'Sandbox e Standard usano solo strumenti sicuri in sola lettura; Completo (fidato) abilita anche comandi/script di analisi (es. aggregazioni Python su log/portafogli).',
+                    'Sandbox and Standard only use safe read-only tools; Full (trusted) also enables commands/analysis scripts (e.g. Python aggregations on logs/portfolios).',
+                  )}
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-600 mb-1">Voce</label>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">{L('Voce', 'Voice')}</label>
                 <select
                   value={form.voice}
                   onChange={e => setForm(f => ({ ...f, voice: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white cursor-pointer"
                 >
-                  <option value="">Voce di sistema (predefinita)</option>
+                  <option value="">{L('Voce di sistema (predefinita)', 'System voice (default)')}</option>
                   {voiceOptions.map(v => (
                     <option key={v.id} value={v.id}>
                       {v.label || v.name}
-                      {v.downloaded === false ? ' (non scaricata)' : ''}
+                      {v.downloaded === false ? L(' (non scaricata)', ' (not downloaded)') : ''}
                     </option>
                   ))}
                 </select>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Voce usata quando ascolti i messaggi di questo agente nella chat.
+                  {L('Voce usata quando ascolti i messaggi di questo agente nella chat.', "Voice used when playing this agent's messages in chat.")}
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] space-y-2.5">
@@ -1536,14 +1566,14 @@ export function AgentsView({
                 onClick={() => setFormOpen(false)}
                 className="px-4 py-2 rounded-full text-sm border border-zinc-300 text-zinc-600 hover:bg-zinc-50 cursor-pointer"
               >
-                Annulla
+                {L('Annulla', 'Cancel')}
               </button>
               <button
                 onClick={() => void handleSave()}
                 disabled={saving}
                 className="px-4 py-2 rounded-full text-sm bg-emerald-600 text-white font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
               >
-                {saving ? 'Salvo…' : 'Salva'}
+                {saving ? L('Salvo…', 'Saving…') : L('Salva', 'Save')}
               </button>
             </div>
           </div>
@@ -1574,7 +1604,7 @@ export function AgentsView({
                         {personaForm.label || editingPersona.id}
                       </span>
                       <span className="text-[11px] font-mono text-zinc-400">
-                        @{editingPersona.id} · dominio {editingPersona.domain}
+                        @{editingPersona.id} · {L('dominio', 'domain')} {editingPersona.domain}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -1591,7 +1621,7 @@ export function AgentsView({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-[#FBFAF7] hover:bg-[#F3F1EA] text-[11px] font-medium text-zinc-700 cursor-pointer"
                       >
                         <ImageIcon className="h-3 w-3" />
-                        {personaForm.avatar_url ? 'Cambia Avatar' : 'Carica Avatar'}
+                        {personaForm.avatar_url ? L('Cambia Avatar', 'Change Avatar') : L('Carica Avatar', 'Upload Avatar')}
                       </button>
                       {personaForm.avatar_url && (
                         <button
@@ -1599,21 +1629,24 @@ export function AgentsView({
                           onClick={() => setPersonaForm(prev => ({ ...prev, avatar_url: '' }))}
                           className="text-[11px] text-zinc-500 hover:text-red-600 cursor-pointer"
                         >
-                          Rimuovi
+                          {L('Rimuovi', 'Remove')}
                         </button>
                       )}
                     </div>
                   </div>
                 </div>
                 <p className="text-xs text-zinc-500 mt-1.5">
-                  Personalizza nome proprio, avatar, colore in chat, voce e memorie del dominio.
+                  {L(
+                    'Personalizza nome proprio, avatar, colore in chat, voce e memorie del dominio.',
+                    'Customize display name, avatar, chat color, voice, and domain memories.',
+                  )}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditingPersona(null)}
                 className="p-1.5 rounded-full text-zinc-500 hover:bg-zinc-100 cursor-pointer shrink-0"
-                aria-label="Chiudi editor profilo"
+                aria-label={L('Chiudi editor profilo', 'Close profile editor')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1622,21 +1655,27 @@ export function AgentsView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-zinc-600 mb-1">
-                  Nome proprio dell&apos;agente (es. Marco, Sara)
+                  {L("Nome proprio dell'agente (es. Marco, Sara)", 'Agent display name (e.g. Alex, Sara)')}
                 </label>
                 <input
                   value={personaForm.label}
                   onChange={e => setPersonaForm(f => ({ ...f, label: e.target.value }))}
                   maxLength={60}
-                  placeholder="Es. Marco"
+                  placeholder={L('Es. Marco', 'e.g. Alex')}
                   className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
                 <p className="text-[10.5px] text-zinc-400 mt-1">
-                  In chat puoi chiamarlo con <code className="font-mono">@{editingPersona.id}</code> oppure col suo nome proprio!
+                  {lang === 'en' ? (
+                    <>In chat you can mention it with <code className="font-mono">@{editingPersona.id}</code> or its display name.</>
+                  ) : (
+                    <>In chat puoi chiamarlo con <code className="font-mono">@{editingPersona.id}</code> oppure col suo nome proprio!</>
+                  )}
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-zinc-600 mb-1">Colore tendina &amp; badge in chat</label>
+                <label className="block text-xs font-medium text-zinc-600 mb-1">
+                  {L('Colore tendina & badge in chat', 'Chat badge & bubble color')}
+                </label>
                 <div className="flex items-center gap-1.5 flex-wrap py-1">
                   {PERSONA_COLOR_LIST.map(c => (
                     <button
@@ -1654,12 +1693,17 @@ export function AgentsView({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-zinc-600 mb-1">Ruolo / Descrizione (cosa fa)</label>
+              <label className="block text-xs font-medium text-zinc-600 mb-1">
+                {L('Ruolo / Descrizione (cosa fa)', 'Role / Description (what it does)')}
+              </label>
               <input
                 value={personaForm.description}
                 onChange={e => setPersonaForm(f => ({ ...f, description: e.target.value }))}
                 maxLength={400}
-                placeholder="Es. Personal Trainer — allenamenti, carichi e recupero"
+                placeholder={L(
+                  'Es. Personal Trainer — allenamenti, carichi e recupero',
+                  'e.g. Personal Trainer — workouts, loads, and recovery',
+                )}
                 className="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
               />
             </div>
@@ -1667,13 +1711,18 @@ export function AgentsView({
             <div className="p-3.5 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <span className="text-xs font-semibold text-zinc-900">Carattere &amp; Personalità dell&apos;Agente</span>
+                  <span className="text-xs font-semibold text-zinc-900">
+                    {L("Carattere & Personalità dell'Agente", 'Agent Character & Personality')}
+                  </span>
                   <p className="text-[11px] text-zinc-500">
-                    Definisce come pensa e scrive l&apos;agente in chat; la voce ne segue il registro di conseguenza.
+                    {L(
+                      "Definisce come pensa e scrive l'agente in chat; la voce ne segue il registro di conseguenza.",
+                      'Defines how this agent thinks and writes in chat; voice tone follows accordingly.',
+                    )}
                   </p>
                 </div>
                 <span className="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-white border border-zinc-200 text-zinc-700">
-                  Ironia {personaForm.voice_style.humor}%
+                  {L('Ironia', 'Humor')} {personaForm.voice_style.humor}%
                 </span>
               </div>
 
@@ -1690,14 +1739,14 @@ export function AgentsView({
                           voice_style: { ...p.defaults, custom_instruct: prev.voice_style.custom_instruct || '' },
                         }))
                       }
-                      title={p.desc}
+                      title={lang === 'en' ? p.descEn : p.desc}
                       className={`px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
                         active
                           ? 'bg-zinc-900 text-white shadow-xs'
                           : 'bg-white border border-zinc-300 text-zinc-700 hover:bg-zinc-50'
                       }`}
                     >
-                      {p.label}
+                      {lang === 'en' ? p.labelEn : p.label}
                     </button>
                   );
                 })}
@@ -1705,7 +1754,7 @@ export function AgentsView({
 
               <div>
                 <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700 mb-1">
-                  <span>Livello di Ironia / Umorismo</span>
+                  <span>{L('Livello di Ironia / Umorismo', 'Irony / Humor Level')}</span>
                   <span className="font-mono">{personaForm.voice_style.humor}%</span>
                 </div>
                 <input
@@ -1729,32 +1778,46 @@ export function AgentsView({
             <div className="p-3.5 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] space-y-3">
               <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-800">Motore &amp; Esecuzione dell&apos;Agente</label>
+                  <label className="block text-xs font-semibold text-zinc-800">
+                    {L("Motore & Esecuzione dell'Agente", 'Agent Engine & Execution')}
+                  </label>
                   <p className="text-[11px] text-zinc-500">
-                    Scegli come vive questo agente: segue la chat, usa sempre un modello locale, chiama un&apos;API esterna o esegue un agente CLI locale.
+                    {L(
+                      "Scegli come vive questo agente: segue la chat, usa sempre un modello locale, chiama un'API esterna o esegue un agente CLI locale.",
+                      'Choose how this agent runs: follow chat, always use a local model, call an external API, or run a local CLI agent.',
+                    )}
                   </p>
                 </div>
                 <HelpPopover
-                  title="Come funziona il Motore per singolo Agente"
-                  summary="Ogni agente può avere un motore indipendente dagli altri: ad esempio @salute resta 100% locale su GPU, mentre @programmatore può usare una CLI sul PC o un'API esterna."
+                  title={L('Come funziona il Motore per singolo Agente', 'How per-agent engines work')}
+                  summary={L(
+                    "Ogni agente può avere un motore indipendente dagli altri: ad esempio @salute resta 100% locale su GPU, mentre @programmatore può usare una CLI sul PC o un'API esterna.",
+                    'Each agent can use an independent engine: for example @health stays 100% local on GPU, while @coder can run a local CLI or call an external API.',
+                  )}
                   steps={[
-                    'Auto: usa il modello che hai selezionato nella barra chat.',
-                    'Locale GPU: forza l’esecuzione sul tuo PC (llama.cpp o Server Locale) per privacy massima.',
-                    'API Esterna: usa il provider configurato in Impostazioni → API e Provider (bloccato se Privacy Lock 100% Locale è attivo).',
-                    'Agente CLI: lancia un agente da riga di comando installato sul PC (es. agy, codex, claude, gemini, aider, noca). Prima installa la CLI nel terminale ed effettua il login una volta sola, poi premi "Verifica se installato".',
+                    L('Auto: usa il modello che hai selezionato nella barra chat.', 'Auto: uses whichever model is selected in the chat bar.'),
+                    L('Locale GPU: forza l’esecuzione sul tuo PC (llama.cpp o Server Locale) per privacy massima.', 'Local GPU: forces execution on your PC (llama.cpp or Local Server) for maximum privacy.'),
+                    L('API Esterna: usa il provider configurato in Impostazioni → API e Provider (bloccato se Privacy Lock 100% Locale è attivo).', 'External API: uses the provider configured in Settings → API & Providers (blocked when 100% Local Privacy Lock is enabled).'),
+                    L('Agente CLI: lancia un agente da riga di comando installato sul PC (es. agy, codex, claude, gemini, aider, noca). Prima installa la CLI nel terminale ed effettua il login una volta sola, poi premi "Verifica se installato".', 'CLI Agent: launches a command-line agent installed on your PC (e.g. agy, codex, claude, gemini, aider, noca). Install and sign in once in your terminal, then click "Check if installed".'),
                   ]}
-                  example={'# Esempio Antigravity CLI:\nagy -p {prompt}\n# Con permessi di modifica file nel progetto:\nagy -p --mode accept-edits {prompt}'}
-                  note="Quando parli con questo agente in chat (@nome), Omniko esegue automaticamente il motore scelto qui."
+                  example={L(
+                    '# Esempio Antigravity CLI:\nagy -p {prompt}\n# Con permessi di modifica file nel progetto:\nagy -p --mode accept-edits {prompt}',
+                    '# Antigravity CLI example:\nagy -p {prompt}\n# With file edit permissions in project:\nagy -p --mode accept-edits {prompt}',
+                  )}
+                  note={L(
+                    'Quando parli con questo agente in chat (@nome), Omniko esegue automaticamente il motore scelto qui.',
+                    'When you mention this agent in chat (@name), Omniko automatically runs the engine chosen here.',
+                  )}
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(
                   [
-                    { id: 'auto', title: 'Auto', sub: 'Segue la chat' },
-                    { id: 'local', title: 'Locale GPU', sub: 'Strata / GGUF' },
-                    { id: 'api', title: 'API Esterna', sub: personaForm.local_only ? 'Bloccato (Locale)' : 'Provider API' },
-                    { id: 'cli', title: 'Agente CLI', sub: 'Codex / Claude / Custom' },
+                    { id: 'auto', title: 'Auto', sub: L('Segue la chat', 'Follows chat') },
+                    { id: 'local', title: L('Locale GPU', 'Local GPU'), sub: 'Strata / GGUF' },
+                    { id: 'api', title: L('API Esterna', 'External API'), sub: personaForm.local_only ? L('Bloccato (Locale)', 'Locked (Local)') : L('Provider API', 'API Provider') },
+                    { id: 'cli', title: L('Agente CLI', 'CLI Agent'), sub: 'Codex / Claude / Custom' },
                   ] as const
                 ).map(opt => {
                   const disabled = opt.id === 'api' && personaForm.local_only;
@@ -1811,7 +1874,7 @@ export function AgentsView({
                 <div className="space-y-2">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-medium text-zinc-700 mb-1">Agente CLI</label>
+                      <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Agente CLI', 'CLI Agent')}</label>
                       <select
                         value={personaForm.runtime.cli_preset}
                         onChange={e => {
@@ -1829,12 +1892,12 @@ export function AgentsView({
                         <option value="gemini">Gemini CLI (gemini -p)</option>
                         <option value="aider">Aider CLI (aider --message)</option>
                         <option value="noca">NVIDIA NOCA (OpenShell Sandbox · noca run)</option>
-                        <option value="custom">Comando personalizzato</option>
+                        <option value="custom">{L('Comando personalizzato', 'Custom command')}</option>
                       </select>
                     </div>
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-700 mb-1">
-                        Comando custom (opzionale, usa {'{prompt}'})
+                        {L('Comando custom (opzionale, usa {prompt})', 'Custom command (optional, use {prompt})')}
                       </label>
                       <input
                         type="text"
@@ -1847,7 +1910,7 @@ export function AgentsView({
                             runtime: { ...prev.runtime, cli_command: e.target.value },
                           }));
                         }}
-                        placeholder="es. agy -p --mode accept-edits {prompt}"
+                        placeholder={L('es. agy -p --mode accept-edits {prompt}', 'e.g. agy -p --mode accept-edits {prompt}')}
                         className="w-full px-3 py-2 rounded-xl border border-[#ECE9E2] bg-white text-xs text-zinc-900 font-mono outline-none disabled:opacity-50"
                       />
                     </div>
@@ -1867,12 +1930,16 @@ export function AgentsView({
                           const d = await r.json().catch(() => ({}));
                           setCliCheckState({ checking: false, ...d });
                         } catch {
-                          setCliCheckState({ checking: false, installed: false, hint: 'Impossibile contattare il server per la verifica.' });
+                          setCliCheckState({
+                            checking: false,
+                            installed: false,
+                            hint: L('Impossibile contattare il server per la verifica.', 'Unable to contact server for verification.'),
+                          });
                         }
                       }}
                       className="px-3 py-1 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-[11px] font-medium text-zinc-800 cursor-pointer"
                     >
-                      {cliCheckState.checking ? 'Verifica nel PATH...' : 'Verifica se installato'}
+                      {cliCheckState.checking ? L('Verifica nel PATH...', 'Checking PATH...') : L('Verifica se installato', 'Check if installed')}
                     </button>
                     {cliCheckState.installed !== undefined && (
                       <span
@@ -1881,8 +1948,8 @@ export function AgentsView({
                         }`}
                       >
                         {cliCheckState.installed
-                          ? `✓ Trovato: ${cliCheckState.path}`
-                          : `⚠️ Non trovato nel PATH. ${cliCheckState.hint || ''}`}
+                          ? `✓ ${L('Trovato:', 'Found:')} ${cliCheckState.path}`
+                          : `⚠️ ${L('Non trovato nel PATH.', 'Not found in PATH.')} ${cliCheckState.hint || ''}`}
                       </span>
                     )}
                   </div>
@@ -1892,18 +1959,20 @@ export function AgentsView({
 
             <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-zinc-800 mb-1">Voce dell&apos;agente &amp; Resa Audio</label>
+                <label className="block text-xs font-semibold text-zinc-800 mb-1">
+                  {L("Voce dell'agente & Resa Audio", 'Agent Voice & Audio Rendering')}
+                </label>
                 <div className="flex items-center gap-1.5">
                   <select
                     value={personaForm.voice}
                     onChange={e => setPersonaForm(f => ({ ...f, voice: e.target.value }))}
                     className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-zinc-300 text-sm bg-white cursor-pointer"
                   >
-                    <option value="">Voce globale predefinita</option>
+                    <option value="">{L('Voce globale predefinita', 'Default global voice')}</option>
                     {voiceOptions.map(v => (
                       <option key={v.id} value={v.id}>
                         {v.label || v.name}
-                        {v.downloaded === false ? ' (scarica al 1° uso)' : ''}
+                        {v.downloaded === false ? L(' (scarica al 1° uso)', ' (downloads on 1st use)') : ''}
                       </option>
                     ))}
                   </select>
@@ -1911,17 +1980,17 @@ export function AgentsView({
                     type="button"
                     onClick={() => void handleTestPersonaVoice()}
                     disabled={testingVoice}
-                    title="Ascolta la frase di prova con questa voce"
+                    title={L('Ascolta la frase di prova con questa voce', 'Preview sample phrase with this voice')}
                     className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-zinc-300 bg-[#FBFAF7] hover:bg-[#F3F1EA] text-xs font-medium text-zinc-800 disabled:opacity-50 cursor-pointer shrink-0"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
-                    {testingVoice ? '…' : 'Prova'}
+                    {testingVoice ? '…' : L('Prova', 'Test')}
                   </button>
                   {personaForm.voice.startsWith('clone:') && (
                     <button
                       type="button"
                       onClick={() => void handleDeleteCustomVoice(personaForm.voice)}
-                      title="Elimina questa voce custom"
+                      title={L('Elimina questa voce custom', 'Delete this custom voice')}
                       className="p-2 rounded-xl border border-zinc-200 text-zinc-400 hover:text-red-600 cursor-pointer shrink-0"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1935,7 +2004,7 @@ export function AgentsView({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-700 hover:text-purple-900 cursor-pointer"
                   >
                     <Wand2 className="h-3 w-3" />
-                    {voiceLabOpen ? 'Chiudi laboratorio voci' : '+ Crea / Clona voce'}
+                    {voiceLabOpen ? L('Chiudi laboratorio voci', 'Close voice lab') : L('+ Crea / Clona voce', '+ Create / Clone voice')}
                   </button>
                   <button
                     type="button"
@@ -1943,7 +2012,7 @@ export function AgentsView({
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-600 hover:text-zinc-900 cursor-pointer"
                   >
                     <Volume2 className="h-3 w-3" />
-                    Gestisci / nascondi voci
+                    {L('Gestisci / nascondi voci', 'Manage / hide voices')}
                   </button>
                 </div>
               </div>
@@ -1951,7 +2020,7 @@ export function AgentsView({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-200">
                 <div>
                   <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700 mb-1">
-                    <span>Ritmo / Velocità</span>
+                    <span>{L('Ritmo / Velocità', 'Pace / Speed')}</span>
                     <span className="font-mono">{personaForm.voice_style.speed.toFixed(2)}x</span>
                   </div>
                   <input
@@ -1971,7 +2040,7 @@ export function AgentsView({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium text-zinc-700 mb-1">Resa Timbro Audio</label>
+                  <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Resa Timbro Audio', 'Audio Tone / FX')}</label>
                   <select
                     value={personaForm.voice_style.audio_fx}
                     onChange={e =>
@@ -1982,10 +2051,10 @@ export function AgentsView({
                     }
                     className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs cursor-pointer"
                   >
-                    <option value="none">Naturale (nessun filtro)</option>
-                    <option value="warm">Caldo / Serio (bassi più pieni)</option>
-                    <option value="intercom">Interfono / Sintetico</option>
-                    <option value="crisp">Brillante / Coach</option>
+                    <option value="none">{L('Naturale (nessun filtro)', 'Natural (no filter)')}</option>
+                    <option value="warm">{L('Caldo / Serio (bassi più pieni)', 'Warm / Serious (richer lows)')}</option>
+                    <option value="intercom">{L('Interfono / Sintetico', 'Intercom / Synthetic')}</option>
+                    <option value="crisp">{L('Brillante / Coach', 'Crisp / Coach')}</option>
                   </select>
                 </div>
               </div>
@@ -2004,13 +2073,17 @@ export function AgentsView({
                     className="accent-zinc-900"
                   />
                   <span>
-                    <b>Solo timbro</b> (sulle voci clonate ignora la foga della clip YouTube)
+                    <b>{L('Solo timbro', 'Timbre only')}</b>{' '}
+                    {L(
+                      "(sulle voci clonate ignora l'enfasi della clip YouTube)",
+                      '(on cloned voices, ignore the emphasis of the YouTube clip)',
+                    )}
                   </span>
                 </label>
 
                 <div>
                   <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700 mb-0.5">
-                    <span>Espressività voce clonata (temp.)</span>
+                    <span>{L('Espressività voce clonata (temp.)', 'Cloned voice expressiveness (temp.)')}</span>
                     <span className="font-mono">{personaForm.voice_style.temperature.toFixed(2)}</span>
                   </div>
                   <input
@@ -2032,17 +2105,22 @@ export function AgentsView({
 
               <div className="space-y-1.5 pt-2 border-t border-zinc-200">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label className="block text-xs font-medium text-zinc-700">Frase di prova (scrivi tu cosa farle dire)</label>
+                  <label className="block text-xs font-medium text-zinc-700">
+                    {L('Frase di prova (scrivi tu cosa farle dire)', 'Sample phrase (type what to say)')}
+                  </label>
                   <button
                     type="button"
                     onClick={() =>
                       setTestSampleText(
-                        'Ciao. Tutti i sistemi sono stabili e pronti per lavorare.',
+                        L(
+                          'Ciao. Tutti i sistemi sono stabili e pronti per lavorare.',
+                          'Hello. All systems are stable and ready to work.',
+                        ),
                       )
                     }
                     className="text-[11px] font-medium text-purple-700 hover:text-purple-900 cursor-pointer"
                   >
-                    Frase esempio neutra
+                    {L('Frase esempio neutra', 'Neutral sample phrase')}
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
@@ -2050,7 +2128,10 @@ export function AgentsView({
                     value={testSampleText}
                     onChange={e => setTestSampleText(e.target.value)}
                     maxLength={300}
-                    placeholder="Scrivi qui la frase per provare voce e carattere..."
+                    placeholder={L(
+                      'Scrivi qui la frase per provare voce e carattere...',
+                      'Type a phrase here to preview voice and tone...',
+                    )}
                     className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-zinc-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500"
                   />
                   <button
@@ -2060,7 +2141,7 @@ export function AgentsView({
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800 text-xs font-medium disabled:opacity-50 cursor-pointer shrink-0"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
-                    {testingVoice ? 'Sintesi…' : 'Ascolta prova'}
+                    {testingVoice ? L('Sintesi…', 'Synthesizing…') : L('Ascolta prova', 'Play preview')}
                   </button>
                 </div>
                 {testVoicePreviewUrl && (
@@ -2081,7 +2162,7 @@ export function AgentsView({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-purple-950 flex items-center gap-1.5">
                     <Mic className="h-3.5 w-3.5 text-purple-700" />
-                    Laboratorio Voci Qwen3-TTS (100% Locale GPU)
+                    {L('Laboratorio Voci Qwen3-TTS (100% Locale GPU)', 'Qwen3-TTS Voice Lab (100% Local GPU)')}
                   </span>
                   <div className="flex items-center gap-1 bg-white rounded-full p-0.5 border border-purple-200 text-[11px]">
                     <button
@@ -2100,7 +2181,7 @@ export function AgentsView({
                         voiceLabTab === 'clone' ? 'bg-purple-600 text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
-                      🎙️ Clona da Audio
+                      🎙️ {L('Clona da Audio', 'Clone from Audio')}
                     </button>
                   </div>
                 </div>
@@ -2109,18 +2190,24 @@ export function AgentsView({
                   <div className="space-y-2.5">
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-700 mb-1">
-                        Descrivi il timbro vocale (consigliato in inglese per resa migliore)
+                        {L(
+                          'Descrivi il timbro vocale (consigliato in inglese per resa migliore)',
+                          'Describe the vocal timbre (English recommended for best results)',
+                        )}
                       </label>
                       <input
                         value={vdInstruct}
                         onChange={e => { setVdInstruct(e.target.value); setVdLastBlob(null); }}
-                        placeholder="Es. Deep resonant baritone male voice, energetic athletic coach, clear warm studio tone"
+                        placeholder={L(
+                          'Es. Deep resonant baritone male voice, energetic athletic coach, clear warm studio tone',
+                          'e.g. Deep resonant baritone male voice, energetic athletic coach, clear warm studio tone',
+                        )}
                         className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-purple-500"
                       />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">Frase campione</label>
+                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Frase campione', 'Sample phrase')}</label>
                         <input
                           value={vdSampleText}
                           onChange={e => { setVdSampleText(e.target.value); setVdLastBlob(null); }}
@@ -2128,11 +2215,11 @@ export function AgentsView({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">Nome della voce da salvare</label>
+                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Nome della voce da salvare', 'Voice name to save')}</label>
                         <input
                           value={vdVoiceName}
                           onChange={e => setVdVoiceName(e.target.value)}
-                          placeholder="Es. Marco Baritono"
+                          placeholder={L('Es. Marco Baritono', 'e.g. Alex Baritone')}
                           className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-xs"
                         />
                       </div>
@@ -2145,7 +2232,7 @@ export function AgentsView({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-purple-300 text-purple-800 hover:bg-purple-100 disabled:opacity-50 cursor-pointer"
                       >
                         <Play className="h-3 w-3" />
-                        {vdBusy ? 'Generazione…' : 'Genera & Ascolta'}
+                        {vdBusy ? L('Generazione…', 'Generating…') : L('Genera & Ascolta', 'Generate & Listen')}
                       </button>
                       <button
                         type="button"
@@ -2154,7 +2241,7 @@ export function AgentsView({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-50 cursor-pointer"
                       >
                         <Sparkles className="h-3 w-3" />
-                        Salva &amp; Assegna all&apos;agente
+                        {L("Salva & Assegna all'agente", 'Save & Assign to agent')}
                       </button>
                       {vdPreviewUrl && (
                         <audio
@@ -2172,7 +2259,10 @@ export function AgentsView({
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <p className="text-[11px] text-zinc-600">
-                        Estrai automaticamente una clip pulita (solo parlato, 5–12s) da YouTube oppure carica un file locale.
+                        {L(
+                          'Estrai automaticamente una clip pulita (solo parlato, 5–12s) da YouTube oppure carica un file locale.',
+                          'Automatically extract a clean speech-only clip (5–12s) from YouTube or upload a local file.',
+                        )}
                       </p>
                       <div className="inline-flex rounded-full bg-white p-0.5 border border-purple-200 text-[11px]">
                         <button
@@ -2183,7 +2273,7 @@ export function AgentsView({
                           }`}
                         >
                           <Link2 className="h-3 w-3" />
-                          Link YouTube
+                          {L('Link YouTube', 'YouTube Link')}
                         </button>
                         <button
                           type="button"
@@ -2193,25 +2283,25 @@ export function AgentsView({
                           }`}
                         >
                           <Upload className="h-3 w-3" />
-                          File Locale
+                          {L('File Locale', 'Local File')}
                         </button>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">Nome voce clonata *</label>
+                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Nome voce clonata *', 'Cloned voice name *')}</label>
                         <input
                           value={cloneName}
                           onChange={e => setCloneName(e.target.value)}
-                          placeholder="Es. Coach / The Rock"
+                          placeholder={L('Es. Coach / Narratore', 'e.g. Coach / Narrator')}
                           className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-xs"
                         />
                       </div>
 
                       {cloneMode === 'youtube' ? (
                         <div>
-                          <label className="block text-[11px] font-medium text-zinc-700 mb-1">URL Video YouTube *</label>
+                          <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('URL Video YouTube *', 'YouTube Video URL *')}</label>
                           <input
                             type="url"
                             value={cloneUrl}
@@ -2222,7 +2312,7 @@ export function AgentsView({
                         </div>
                       ) : (
                         <div>
-                          <label className="block text-[11px] font-medium text-zinc-700 mb-1">File audio/video (MP4/MP3/WAV) *</label>
+                          <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('File audio/video (MP4/MP3/WAV) *', 'Audio/video file (MP4/MP3/WAV) *')}</label>
                           <input
                             type="file"
                             accept="audio/*,video/mp4,video/webm,.mp4,.mov,.mkv"
@@ -2235,7 +2325,7 @@ export function AgentsView({
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">Inizio clip (mm:ss)</label>
+                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Inizio clip (mm:ss)', 'Clip start (mm:ss)')}</label>
                         <input
                           value={cloneStartTime}
                           onChange={e => setCloneStartTime(e.target.value)}
@@ -2244,7 +2334,7 @@ export function AgentsView({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">Durata (3–15s)</label>
+                        <label className="block text-[11px] font-medium text-zinc-700 mb-1">{L('Durata (3–15s)', 'Duration (3–15s)')}</label>
                         <input
                           type="number"
                           min={3}
@@ -2265,18 +2355,24 @@ export function AgentsView({
                           onChange={e => setCloneCleanAudio(e.target.checked)}
                           className="accent-purple-600"
                         />
-                        <span>Pulisci rumore &amp; normalizza</span>
+                        <span>{L('Pulisci rumore & normalizza', 'Denoise & normalize')}</span>
                       </label>
                     </div>
 
                     <div>
                       <label className="block text-[11px] font-medium text-zinc-700 mb-1">
-                        Cosa dice nella clip? (se vuoto lo trascrive Whisper automaticamente)
+                        {L(
+                          'Cosa dice nella clip? (se vuoto lo trascrive Whisper automaticamente)',
+                          'What is said in the clip? (if blank, Whisper transcribes automatically)',
+                        )}
                       </label>
                       <input
                         value={cloneRefText}
                         onChange={e => setCloneRefText(e.target.value)}
-                        placeholder="Opzionale: incolla o correggi il testo parlato nella clip..."
+                        placeholder={L(
+                          'Opzionale: incolla o correggi il testo parlato nella clip...',
+                          'Optional: paste or edit the spoken text from the clip...',
+                        )}
                         className="w-full px-3 py-1.5 rounded-lg border border-purple-200 bg-white text-xs"
                       />
                     </div>
@@ -2294,8 +2390,8 @@ export function AgentsView({
                       >
                         {cloneMode === 'youtube' ? <Link2 className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
                         {cloneBusy
-                          ? (cloneMode === 'youtube' ? 'Scarico & Pulisco…' : 'Elaborazione…')
-                          : (cloneMode === 'youtube' ? 'Estrai da YouTube & Clona' : "Clona & Assegna all'agente")}
+                          ? (cloneMode === 'youtube' ? L('Scarico & Pulisco…', 'Downloading & Cleaning…') : L('Elaborazione…', 'Processing…'))
+                          : (cloneMode === 'youtube' ? L('Estrai da YouTube & Clona', 'Extract from YouTube & Clone') : L("Clona & Assegna all'agente", 'Clone & Assign to agent'))}
                       </button>
                       {cloneSampleUrl && (
                         <audio
@@ -2315,7 +2411,7 @@ export function AgentsView({
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                 <label className="block text-xs font-medium text-zinc-700">
-                  Istruzioni dell&apos;agente (scrivi come vuoi che lavori)
+                  {L("Istruzioni dell'agente (scrivi come vuoi che lavori)", 'Agent instructions (describe how it should work)')}
                 </label>
                 <button
                   type="button"
@@ -2324,14 +2420,17 @@ export function AgentsView({
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 cursor-pointer shadow-2xs"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
-                  {personaImproving ? 'Miglioramento in corso…' : 'Migliora il prompt'}
+                  {personaImproving ? L('Miglioramento in corso…', 'Improving…') : L('Migliora il prompt', 'Improve prompt')}
                 </button>
               </div>
               <textarea
                 value={personaForm.prompt}
                 onChange={e => setPersonaForm(f => ({ ...f, prompt: e.target.value }))}
                 rows={6}
-                placeholder="Scrivi liberamente le istruzioni e poi premi 'Migliora il prompt'..."
+                placeholder={L(
+                  "Scrivi liberamente le istruzioni e poi premi 'Migliora il prompt'...",
+                  "Write instructions freely and click 'Improve prompt' to refine...",
+                )}
                 className="w-full px-3 py-2.5 rounded-xl border border-zinc-300 text-sm font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500 resize-y"
               />
               {improveNotice && (
@@ -2343,10 +2442,13 @@ export function AgentsView({
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-emerald-700" />
-                  Privacy Lock 100% Locale
+                  {L('Privacy Lock 100% Locale', '100% Local Privacy Lock')}
                 </div>
                 <p className="text-[11px] text-zinc-500">
-                  Impedisce l&apos;invio di domande o ricordi di questo agente verso API cloud esterne (es. OpenRouter).
+                  {L(
+                    "Impedisce l'invio di domande o ricordi di questo agente verso API cloud esterne (es. OpenRouter).",
+                    "Prevents sending this agent's prompts or memories to external cloud APIs (e.g. OpenRouter).",
+                  )}
                 </p>
               </div>
               <button
@@ -2364,11 +2466,13 @@ export function AgentsView({
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-blue-700" />
-                  Auto-approva i tool
+                  {L('Auto-approva i tool', 'Auto-approve tools')}
                 </div>
                 <p className="text-[11px] text-zinc-500">
-                  Quando attivo, questo agente esegue comandi, scrittura file e deleghe senza chiedere conferma in chat.
-                  Disattivalo se non ti fidi ciecamente del suo lavoro.
+                  {L(
+                    'Quando attivo, questo agente esegue comandi, scrittura file e deleghe senza chiedere conferma in chat. Disattivalo se non ti fidi ciecamente del suo lavoro.',
+                    'When enabled, this agent runs commands, writes files, and delegates without asking in chat. Turn off if you prefer manual confirmation.',
+                  )}
                 </p>
               </div>
               <button
@@ -2392,7 +2496,7 @@ export function AgentsView({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border border-zinc-300 text-zinc-600 hover:bg-zinc-50 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Ripristina predefinito
+                    {L('Ripristina predefinito', 'Reset to default')}
                   </button>
                 )}
               </div>
@@ -2402,7 +2506,7 @@ export function AgentsView({
                   onClick={() => setEditingPersona(null)}
                   className="px-4 py-2 rounded-full text-xs border border-zinc-300 text-zinc-600 hover:bg-zinc-50 cursor-pointer"
                 >
-                  Chiudi
+                  {L('Chiudi', 'Close')}
                 </button>
                 <button
                   type="button"
@@ -2410,7 +2514,7 @@ export function AgentsView({
                   disabled={personaSaving}
                   className="px-4 py-2 rounded-full text-xs bg-zinc-900 hover:bg-zinc-800 text-white font-semibold disabled:opacity-50 cursor-pointer"
                 >
-                  {personaSaving ? 'Salvataggio…' : 'Salva profilo'}
+                  {personaSaving ? L('Salvataggio…', 'Saving…') : L('Salva profilo', 'Save profile')}
                 </button>
               </div>
             </div>
@@ -2420,19 +2524,23 @@ export function AgentsView({
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-zinc-800 flex items-center gap-1.5">
                   <Brain className="h-3.5 w-3.5 text-blue-600" />
-                  Memorie dell&apos;agente ({personaMemories.length})
+                  {L("Memorie dell'agente", 'Agent memories')} ({personaMemories.length})
                 </h3>
                 <span className="text-[10.5px] text-zinc-500">
-                  Dominio isolato: <code className="font-mono">{editingPersona.domain}</code>
+                  {L('Dominio isolato:', 'Isolated domain:')} <code className="font-mono">{editingPersona.domain}</code>
                 </span>
               </div>
               <p className="text-[11px] text-zinc-500">
-                Scrivi in chat <code className="font-mono bg-zinc-100 px-1 rounded">@{editingPersona.id} ricordati...</code> oppure scrivi naturalmente in contesto: le memorie finiscono qui e vengono richiamate anche da domande generiche.
+                {lang === 'en' ? (
+                  <>Write <code className="font-mono bg-zinc-100 px-1 rounded">@{editingPersona.id} remember...</code> in chat or speak naturally: memories are saved here and recalled automatically.</>
+                ) : (
+                  <>Scrivi in chat <code className="font-mono bg-zinc-100 px-1 rounded">@{editingPersona.id} ricordati...</code> oppure scrivi naturalmente in contesto: le memorie finiscono qui e vengono richiamate anche da domande generiche.</>
+                )}
               </p>
               {memoriesLoading ? (
-                <p className="text-xs text-zinc-400 py-2">Carico memorie…</p>
+                <p className="text-xs text-zinc-400 py-2">{L('Carico memorie…', 'Loading memories…')}</p>
               ) : personaMemories.length === 0 ? (
-                <p className="text-xs text-zinc-400 py-2">Nessuna memoria ancora salvata per questo agente.</p>
+                <p className="text-xs text-zinc-400 py-2">{L('Nessuna memoria ancora salvata per questo agente.', 'No memories saved for this agent yet.')}</p>
               ) : (
                 <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
                   {personaMemories.map(mem => (
@@ -2450,7 +2558,7 @@ export function AgentsView({
                         type="button"
                         onClick={() => void handleDeletePersonaMemory(mem.id)}
                         className="p-1 text-zinc-400 hover:text-red-600 cursor-pointer shrink-0"
-                        title="Elimina ricordo"
+                        title={L('Elimina ricordo', 'Delete memory')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -2478,24 +2586,24 @@ export function AgentsView({
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
                   <MessageCircle className="h-4 w-4 text-emerald-600 shrink-0" />
-                  {agents.find(a => a.id === chatAgentId)?.name ?? 'Chat agente'}
+                  {agents.find(a => a.id === chatAgentId)?.name ?? L('Chat agente', 'Agent chat')}
                 </h2>
                 <p className="text-[11px] text-zinc-500 truncate">
-                  {stripMdPreview(agents.find(a => a.id === chatAgentId)?.purpose || '') || 'Chat personale con memoria'}
+                  {stripMdPreview(agents.find(a => a.id === chatAgentId)?.purpose || '') || L('Chat personale con memoria', 'Personal chat with memory')}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   onClick={() => void clearChat()}
                   className="px-2.5 py-1 rounded-full text-[11px] border border-zinc-200 text-zinc-500 hover:bg-zinc-50 cursor-pointer"
-                  title="Svuota la conversazione"
+                  title={L('Svuota la conversazione', 'Clear conversation')}
                 >
-                  Svuota
+                  {L('Svuota', 'Clear')}
                 </button>
                 <button
                   onClick={closeChat}
                   className="p-1.5 rounded-full text-zinc-500 hover:bg-zinc-100 cursor-pointer"
-                  aria-label="Chiudi chat"
+                  aria-label={L('Chiudi chat', 'Close chat')}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2505,8 +2613,10 @@ export function AgentsView({
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-zinc-50">
               {chatMessages.length === 0 ? (
                 <p className="text-xs text-zinc-500 text-center py-8">
-                  Chiedi ciò che vuoi al tuo agente: ricorda il suo scopo e la conversazione precedente.
-                  Con @Nome citi un altro agente e questo può consultarlo.
+                  {L(
+                    'Chiedi ciò che vuoi al tuo agente: ricorda il suo scopo e la conversazione precedente. Con @Nome citi un altro agente e questo può consultarlo.',
+                    'Ask your agent anything: it remembers its purpose and previous messages. Mention @Name to let it consult another agent.',
+                  )}
                 </p>
               ) : (
                 chatMessages.map(m => (
@@ -2527,8 +2637,8 @@ export function AgentsView({
                       <button
                         onClick={() => void speakMessage(m)}
                         className="p-1.5 rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-emerald-600 transition-colors cursor-pointer shrink-0"
-                        title={speakingMsgId === m.id ? 'Ferma' : 'Ascolta con la voce dell\'agente'}
-                        aria-label="Ascolta messaggio"
+                        title={speakingMsgId === m.id ? L('Ferma', 'Stop') : L("Ascolta con la voce dell'agente", "Listen with agent's voice")}
+                        aria-label={L('Ascolta messaggio', 'Listen to message')}
                       >
                         {speakingMsgId === m.id ? (
                           <Square className="h-3.5 w-3.5 text-emerald-600" />
@@ -2543,7 +2653,7 @@ export function AgentsView({
               {chatSending && (
                 <div className="flex justify-start">
                   <div className="rounded-2xl px-3.5 py-2 text-sm bg-white border border-zinc-200 text-zinc-400">
-                    Sta scrivendo…
+                    {L('Sta scrivendo…', 'Typing…')}
                   </div>
                 </div>
               )}
@@ -2562,7 +2672,7 @@ export function AgentsView({
               <input
                 value={chatInput}
                 onChange={e => setChatInput(e.target.value)}
-                placeholder="Scrivi un messaggio… (@Nome per citare un agente)"
+                placeholder={L('Scrivi un messaggio… (@Nome per citare un agente)', 'Type a message… (@Name to mention an agent)')}
                 maxLength={8000}
                 className="flex-1 px-3.5 py-2 rounded-full border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
@@ -2570,7 +2680,7 @@ export function AgentsView({
                 type="submit"
                 disabled={chatSending || !chatInput.trim()}
                 className="p-2.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
-                aria-label="Invia"
+                aria-label={L('Invia', 'Send')}
               >
                 <Send className="h-4 w-4" />
               </button>
