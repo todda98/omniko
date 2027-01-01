@@ -27,6 +27,7 @@ export interface SettingsSectionSpec {
   id: string;
   group: SettingsGroupId;
   label: string;
+  labelEn: string;
   synonyms: string;
 }
 
@@ -57,105 +58,122 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
     id: 'sec-server',
     group: 'connessione',
     label: 'Connessione server, Token API e Pairing QR',
-    synonyms: 'server url host ip endpoint tailscale vpn lan token auth 401 qr pairing autodetect connessione',
+    labelEn: 'Server connection, API token & QR pairing',
+    synonyms: 'server url host ip endpoint tailscale vpn lan token auth 401 qr pairing autodetect connessione connection',
   },
   {
     id: 'sec-connessioni',
     group: 'connessione',
     label: 'Hub Connessioni: Account, Email, Salute & Fitness e MCP',
-    synonyms: 'email mail imap smtp gmail google calendar oauth salute health fitness garmin apple samsung mcp domotica integrazioni lazy mcp_config',
+    labelEn: 'Connections Hub: Accounts, Email, Health & Fitness, and MCP',
+    synonyms: 'email mail imap smtp gmail google calendar oauth salute health fitness garmin apple samsung mcp domotica integrazioni lazy mcp_config connections',
   },
   {
     id: 'sec-extensions',
     group: 'connessione',
     label: 'Plugin, Skills (SKILL.md), Regole AGENTS.md e Hooks',
-    synonyms: 'plugin plugins skill skills skill.md agents.md regole rules hooks pre_tool post_tool estensioni starter',
+    labelEn: 'Plugins, Skills (SKILL.md), AGENTS.md rules & Hooks',
+    synonyms: 'plugin plugins skill skills skill.md agents.md regole rules hooks pre_tool post_tool estensioni starter extensions',
   },
   {
     id: 'sec-info',
     group: 'avanzate',
     label: 'Info, Licenza Pro, Changelog e Smart Setup',
-    synonyms: 'info aggiornamenti licenza pro ed25519 chiave beta changelog novita wizard setup guida versione',
+    labelEn: 'Info, Pro license, Changelog & Smart Setup',
+    synonyms: 'info aggiornamenti licenza pro ed25519 chiave beta changelog novita wizard setup guida versione updates license',
   },
   {
     id: 'sec-apk',
     group: 'avanzate',
     label: 'Download e aggiornamento APK Android',
-    synonyms: 'apk android app aggiornamento installa versione telefono mobile',
+    labelEn: 'Android APK download & updates',
+    synonyms: 'apk android app aggiornamento installa versione telefono mobile update download',
   },
   // Modelli
   {
     id: 'sec-modelli',
     group: 'modelli',
     label: 'Modelli predefiniti (Chat e Immagini) e caricamento GPU',
-    synonyms: 'modello default chat llm gguf vram caricamento unload gpu immagini diffusione',
+    labelEn: 'Default models (Chat & Images) and GPU loading',
+    synonyms: 'modello default chat llm gguf vram caricamento unload gpu immagini diffusione models images',
   },
   {
     id: 'sec-provider',
     group: 'modelli',
     label: 'Provider LLM: Locale, Strata e API cloud',
-    synonyms: 'provider strata openrouter openai groq deepseek together gemini ollama lmstudio vllm api key cloud',
+    labelEn: 'LLM Providers: Local, Strata & Cloud API',
+    synonyms: 'provider strata openrouter openai groq deepseek together gemini ollama lmstudio vllm api key cloud local',
   },
   {
     id: 'sec-inferenza',
     group: 'modelli',
     label: 'Parametri di inferenza, contesto e campionamento',
-    synonyms: 'temperatura temperature creativita max tokens lunghezza contesto context window sampling thinking ragionamento restrizioni prompt sistema',
+    labelEn: 'Inference parameters, context window & sampling',
+    synonyms: 'temperatura temperature creativita max tokens lunghezza contesto context window sampling thinking ragionamento restrizioni prompt sistema inference',
   },
   {
     id: 'sec-ondevice',
     group: 'modelli',
     label: 'Modelli locali su dispositivo (WebGPU)',
-    synonyms: 'webgpu telefono on-device offline browser ram mobile gemma qwen',
+    labelEn: 'On-device local models (WebGPU)',
+    synonyms: 'webgpu telefono on-device offline browser ram mobile gemma qwen phone',
   },
   {
     id: 'sec-llama',
     group: 'modelli',
     label: 'Motore llama.cpp e opzioni Volta/KV',
-    synonyms: 'llama cpp bootstrapper binario flash attention kv cache ple mtp',
+    labelEn: 'llama.cpp engine & GPU/KV flags',
+    synonyms: 'llama cpp bootstrapper binario flash attention kv cache ple mtp engine',
   },
   {
     id: 'sec-media',
     group: 'modelli',
     label: 'Immagini & Video locale (PyTorch CUDA + Diffusers)',
+    labelEn: 'Local Image & Video engine (PyTorch CUDA + Diffusers)',
     synonyms: 'immagini video diffusione flux qwen image lora steps guidance media studio pytorch cuda motore media',
   },
   {
     id: 'sec-discovery',
     group: 'modelli',
     label: 'Scansione dischi e cartelle modelli',
-    synonyms: 'scan discovery cartelle path dischi huggingface vae text encoder',
+    labelEn: 'Drive scan & model folders',
+    synonyms: 'scan discovery cartelle path dischi huggingface vae text encoder folders',
   },
   // Voce
   {
     id: 'sec-voce',
     group: 'voce',
     label: 'Lingua, sintesi vocale (TTS), Morning Briefing e chat live',
-    synonyms: 'voce voice tts stt microfono lingua audio edge qwen speech parlante morning briefing wake sveglia',
+    labelEn: 'Language, TTS voices, Morning Briefing & live voice chat',
+    synonyms: 'voce voice tts stt microfono lingua audio edge qwen luxtts piper speech parlante morning briefing wake sveglia language',
   },
   // Dati e permessi
   {
     id: 'sec-memoria',
     group: 'dati_permessi',
     label: 'Memoria persistente e privacy',
+    labelEn: 'Persistent memory & privacy',
     synonyms: 'memoria memory ricordi privacy vettoriale embeddings reindex progetti cancella dati',
   },
   {
     id: 'sec-agent',
     group: 'dati_permessi',
     label: 'Permessi agente, Controllo PC e loop autonomo',
-    synonyms: 'permessi agente sandbox full access controllo pc mouse tastiera cord supervisor approvazione',
+    labelEn: 'Agent permissions, PC control & autonomous loop',
+    synonyms: 'permessi agente sandbox full access controllo pc mouse tastiera cord supervisor approvazione permissions',
   },
   {
     id: 'sec-appfactory',
     group: 'dati_permessi',
     label: 'App Factory: consenso e sicurezza delle app web generate',
-    synonyms: 'app factory webapp consenso sicurezza same-origin sandbox token api app generate permesso avviso',
+    labelEn: 'App Factory: consent & security for generated web apps',
+    synonyms: 'app factory webapp consenso sicurezza same-origin sandbox token api app generate permesso avviso security',
   },
   {
     id: 'sec-backup',
     group: 'dati_permessi',
     label: 'Backup e ripristino dati',
+    labelEn: 'Backup & data restore',
     synonyms: 'backup restore esporta importa zip database ripristino salvataggio copia sicurezza',
   },
   // Aspetto
@@ -163,19 +181,22 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
     id: 'sec-aspetto',
     group: 'aspetto',
     label: 'Aspetto, temi, colori, sfondo Home e lingua',
-    synonyms: 'aspetto tema scuro chiaro dark mode light theme colori palette foresta oceano ambra grafite lavanda foto sfondo home alpina saluto lingua italiano english it en interfaccia ui',
+    labelEn: 'Appearance, themes, colors, Home wallpaper & language',
+    synonyms: 'aspetto tema scuro chiaro dark mode light theme colori palette foresta oceano ambra grafite lavanda foto sfondo home alpina saluto lingua italiano english it en interfaccia ui appearance',
   },
   // Avanzate
   {
     id: 'sec-hardware',
     group: 'avanzate',
     label: 'Hardware e acceleratore neurale',
+    labelEn: 'Hardware & neural accelerator',
     synonyms: 'hardware gpu nvidia v100 cuda cpu ram vram telemetria smartphone',
   },
   {
     id: 'sec-ibrido',
     group: 'avanzate',
     label: 'Target architettura ibrida e routing',
+    labelEn: 'Hybrid architecture target & routing',
     synonyms: 'ibrido hybrid server telefono routing smart router coda avanzate',
   },
 ] as const;
@@ -253,7 +274,7 @@ export function searchSettingsSections(query: string): SettingsSectionSpec[] {
     const censusSynonyms = SETTINGS_CENSUS.filter(c => c.group === sec.group)
       .flatMap(c => [c.key, c.label, ...c.synonyms])
       .join(' ');
-    const haystack = `${sec.label} ${sec.synonyms} ${censusSynonyms}`.toLowerCase();
+    const haystack = `${sec.label} ${sec.labelEn} ${sec.synonyms} ${censusSynonyms}`.toLowerCase();
     return tokens.every(tok => haystack.includes(tok));
   });
 }

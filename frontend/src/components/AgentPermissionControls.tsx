@@ -1,6 +1,7 @@
 import React from 'react';
 import { Terminal } from 'lucide-react';
 import type { GlobalSettings } from '../types';
+import { useI18n } from '../lib/i18n';
 
 interface AgentPermissionControlsProps {
   settings: GlobalSettings;
@@ -23,6 +24,7 @@ export function AgentPermissionControls({
   phoneFullAccess,
   setPhoneFullAccess,
 }: AgentPermissionControlsProps) {
+  const { L } = useI18n();
   const hasNativeBridge = typeof (window as any)?.OmniLocalDevice?.requestAllAccess === 'function';
   return (
     <div className="p-3.5 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] space-y-3">
@@ -30,7 +32,7 @@ export function AgentPermissionControls({
         <div className="space-y-0.5 pr-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 flex-wrap">
             <Terminal className="h-4 w-4 text-emerald-600" />
-            <span>Agente Sistema & PC Universale</span>
+            <span>{L('Agente Sistema & PC Universale', 'Universal System & PC Agent')}</span>
             {hostCaps && (
               <span className="px-1.5 py-0.5 rounded bg-[#F3F1EA] border border-[#ECE9E2] text-[10px] font-mono text-zinc-700">
                 {hostCaps.os} • {hostCaps.shell}
@@ -38,7 +40,10 @@ export function AgentPermissionControls({
             )}
           </div>
           <p className="text-[11px] text-zinc-600">
-            Compatibile con Windows, macOS e Linux: file, shell, rete, dispositivi ADB e strumenti di sistema.
+            {L(
+              'Compatibile con Windows, macOS e Linux: file, shell, rete, dispositivi ADB e strumenti di sistema.',
+              'Compatible with Windows, macOS, and Linux: files, shell, network, ADB devices, and system tools.',
+            )}
           </p>
         </div>
         <button
@@ -68,7 +73,7 @@ export function AgentPermissionControls({
             }`}
           >
             <div className="text-[11px] font-semibold">Sandbox</div>
-            <div className="text-[10px] opacity-80">Solo root progetto, con approvazione</div>
+            <div className="text-[10px] opacity-80">{L('Solo root progetto, con approvazione', 'Project root only, with approval')}</div>
           </button>
           <button
             type="button"
@@ -80,7 +85,7 @@ export function AgentPermissionControls({
             }`}
           >
             <div className="text-[11px] font-semibold">Standard</div>
-            <div className="text-[10px] opacity-80">Tutti i file & shell utente</div>
+            <div className="text-[10px] opacity-80">{L('Tutti i file & shell utente', 'All user files & shell')}</div>
           </button>
           <button
             type="button"
@@ -91,8 +96,8 @@ export function AgentPermissionControls({
                 : 'border-[#ECE9E2] bg-white text-zinc-600 hover:text-zinc-900'
             }`}
           >
-            <div className="text-[11px] font-semibold">Accesso Totale</div>
-            <div className="text-[10px] opacity-80">Sistema completo (distruzione dischi sempre bloccata)</div>
+            <div className="text-[11px] font-semibold">{L('Accesso Totale', 'Full Access')}</div>
+            <div className="text-[10px] opacity-80">{L('Sistema completo (distruzione dischi sempre bloccata)', 'Full system (destructive disk ops always blocked)')}</div>
           </button>
         </div>
       )}
@@ -101,8 +106,8 @@ export function AgentPermissionControls({
         <div className="pt-2 border-t border-[#ECE9E2] flex items-center justify-between gap-2">
           <div className="text-[10px] text-zinc-600">
             {phoneFullAccess
-              ? '✅ Permessi completi telefono attivi (file, audio, rete)'
-              : 'Concedi a Omniko i permessi Android su questo telefono'}
+              ? L('✅ Permessi completi telefono attivi (file, audio, rete)', '✅ Full phone permissions active (files, audio, network)')
+              : L('Concedi a Omniko i permessi Android su questo telefono', 'Grant Omniko Android permissions on this phone')}
           </div>
           <button
             type="button"
@@ -118,7 +123,7 @@ export function AgentPermissionControls({
             }}
             className="px-2.5 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white text-[10px] font-semibold shrink-0 cursor-pointer"
           >
-            {phoneFullAccess ? 'Verifica Permessi' : 'Concedi Accesso'}
+            {phoneFullAccess ? L('Verifica Permessi', 'Check Permissions') : L('Concedi Accesso', 'Grant Access')}
           </button>
         </div>
       )}

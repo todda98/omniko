@@ -200,6 +200,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   return <I18nContext.Provider value={{ lang, setLang, t, L }}>{children}</I18nContext.Provider>;
 }
 
+export function pickLang(it: string, en: string): string {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+    if (saved === 'it') return it;
+  } catch {
+    /* localStorage unavailable */
+  }
+  return en;
+}
+
 export function useI18n(): I18nContextValue {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error('useI18n deve essere usato dentro <I18nProvider>');

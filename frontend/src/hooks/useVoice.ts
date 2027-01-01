@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import type { GlobalSettings, VoiceStyleConfig } from '../types';
 import { createStreamingTtsQueue, type StreamingTtsQueue, unlockSharedAudioSync } from '../lib/ttsPlayer';
 import { ensureMicPermission, micBlockReason } from '../lib/micPermission';
+import { pickLang } from '../lib/i18n';
 import type { ApiUrlResolver } from '../lib/api';
 
 export function useVoice(deps: {
@@ -71,12 +72,22 @@ export function useVoice(deps: {
     }
     const micOk = await ensureMicPermission();
     if (!micOk) {
-      alert('Permesso microfono negato. Su Android: Impostazioni › App › OmniLocal AI › Autorizzazioni › Microfono, oppure tocca di nuovo il tasto e scegli "Consenti".');
+      alert(
+        pickLang(
+          'Permesso microfono negato. Su Android: Impostazioni › App › Omniko › Autorizzazioni › Microfono, oppure tocca di nuovo il tasto e scegli "Consenti".',
+          'Microphone permission denied. On Android: Settings › Apps › Omniko › Permissions › Microphone, or tap again and choose "Allow".',
+        ),
+      );
       return;
     }
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       // Resta nella chat: mai aprire la Live come ripiego dalla dettatura.
-      alert('Microfono non disponibile in questo browser (getUserMedia assente). Prova Chrome/Edge aggiornati; resti in questa chat.');
+      alert(
+        pickLang(
+          'Microfono non disponibile in questo browser (getUserMedia assente). Prova Chrome/Edge aggiornati; resti in questa chat.',
+          'Microphone unavailable in this browser (getUserMedia missing). Try an updated Chrome/Edge.',
+        ),
+      );
       return;
     }
     try {
@@ -93,14 +104,20 @@ export function useVoice(deps: {
         setIsDictating(false);
         const blob = new Blob(chunks, { type: rec.mimeType || chosenMime || 'audio/webm' });
         if (blob.size < 800) {
-          setWebSearchProgress('Registrazione troppo corta/vuota: parla più a lungo e vicino al microfono.');
+          setWebSearchProgress(
+            pickLang(
+              'Registrazione troppo corta/vuota: parla più a lungo e vicino al microfono.',
+              'Recording too short or empty: speak longer and closer to the microphone.',
+            ),
+          );
           return;
         }
-        setWebSearchProgress('Trascrizione Whisper...');
+        setWebSearchProgress(pickLang('Trascrizione Whisper...', 'Transcribing with Whisper...'));
         let showErr = false;
         try {
           const buf = await blob.arrayBuffer();
-          const res = await fetch(getApi(`/api/voice/stt?language=it&mime=${encodeURIComponent(blob.type)}`), {
+          const sttLang = settings.voice_language || pickLang('it', 'en');
+          const res = await fetch(getApi(`/api/voice/stt?language=${encodeURIComponent(sttLang)}&mime=${encodeURIComponent(blob.type)}`), {
             method: 'POST',
             headers: { 'Content-Type': blob.type || 'audio/webm' },
             body: buf,
@@ -112,7 +129,12 @@ export function useVoice(deps: {
               if (errBody?.detail) detail = String(errBody.detail);
             } catch {}
             showErr = true;
-            setWebSearchProgress(`Trascrizione fallita (${detail}). Riprova a dettare da questa chat.`);
+            setWebSearchProgress(
+              pickLang(
+                `Trascrizione fallita (${detail}). Riprova a dettare da questa chat.`,
+                `Transcription failed (${detail}). Please try dictating again.`,
+              ),
+            );
             return;
           }
           const data = await res.json();
@@ -121,11 +143,21 @@ export function useVoice(deps: {
             setTimeout(() => chatInputRef.current?.focus(), 30);
           } else {
             showErr = true;
-            setWebSearchProgress('Nessuna parola riconosciuta: riprova parlando più vicino al microfono.');
+            setWebSearchProgress(
+              pickLang(
+                'Nessuna parola riconosciuta: riprova parlando più vicino al microfono.',
+                'No speech recognized: try speaking closer to the microphone.',
+              ),
+            );
           }
         } catch (e: any) {
           showErr = true;
-          setWebSearchProgress(`Trascrizione non riuscita (${e?.message || 'errore di rete'}). Riprova a dettare da questa chat.`);
+          setWebSearchProgress(
+            pickLang(
+              `Trascrizione non riuscita (${e?.message || 'errore di rete'}). Riprova a dettare da questa chat.`,
+              `Transcription failed (${e?.message || 'network error'}). Please try dictating again.`,
+            ),
+          );
         } finally {
           window.setTimeout(() => setWebSearchProgress(''), showErr ? 15000 : 0);
         }
@@ -140,10 +172,19 @@ export function useVoice(deps: {
       const name = String(err?.name || '');
       const msg =
         name === 'NotFoundError' || name === 'OverconstrainedError'
-          ? 'Nessun microfono trovato ("Requested device not found"). Controlla: microfono collegato/integrato, Windows Impostazioni > Privacy e sicurezza > Microfono (accesso app desktop), e brave://settings/content/microphone (dispositivo predefinito). Poi riprova Dettala da questa chat.'
+          ? pickLang(
+              'Nessun microfono trovato ("Requested device not found"). Controlla: microfono collegato/integrato, Windows Impostazioni > Privacy e sicurezza > Microfono (accesso app desktop), e browser settings. Poi riprova.',
+              'No microphone found ("Requested device not found"). Check microphone connection, OS privacy permissions, and browser default device, then retry.',
+            )
           : name === 'NotAllowedError'
-            ? 'Permesso microfono negato per questo sito. Consenti il microfono per il sito (icona a sinistra dell\'indirizzo, oppure brave://settings/content/microphone), poi riprova.'
-            : `Microfono non avviato${name ? ` (${name})` : ''}. Resti in questa chat: controlla il dispositivo audio e riprova.`;
+            ? pickLang(
+                "Permesso microfono negato per questo sito. Consenti il microfono dall'icona a sinistra dell'indirizzo, poi riprova.",
+                'Microphone permission denied for this site. Allow microphone access in the address bar icon, then retry.',
+              )
+            : pickLang(
+                `Microfono non avviato${name ? ` (${name})` : ''}. Controlla il dispositivo audio e riprova.`,
+                `Microphone could not start${name ? ` (${name})` : ''}. Check your audio device and retry.`,
+              );
       setWebSearchProgress(msg);
       alert(msg);
     }

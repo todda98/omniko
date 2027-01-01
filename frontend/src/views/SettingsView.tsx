@@ -1054,7 +1054,7 @@ export function SettingsView(props: SettingsViewProps) {
                       onClick={() => scrollToSettingsSection(sec.id)}
                       className="w-full text-left px-3 py-2 text-xs text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer border-b border-[#F3F1EA] last:border-b-0"
                     >
-                      {sec.label}
+                      {lang === 'en' ? sec.labelEn : sec.label}
                     </button>
                   ))
                 )}
@@ -1150,7 +1150,7 @@ export function SettingsView(props: SettingsViewProps) {
                       onClick={() => scrollToSettingsSection(sec.id)}
                       className="w-full text-left px-3 py-2 text-xs text-zinc-800 hover:bg-[#F3F1EA] border-b border-[#F3F1EA] last:border-b-0"
                     >
-                      {sec.label}
+                      {lang === 'en' ? sec.labelEn : sec.label}
                     </button>
                   ))
                 )}
@@ -1389,30 +1389,36 @@ export function SettingsView(props: SettingsViewProps) {
         <div className="rounded-3xl border border-[#ECE9E2] bg-white p-4 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="text-xs font-semibold text-zinc-900">Caricamento Lazy degli schemi MCP</div>
+              <div className="text-xs font-semibold text-zinc-900">{L('Caricamento Lazy degli schemi MCP', 'Lazy MCP Schema Loading')}</div>
               <HelpPopover
-                title="Cos'è il Caricamento Lazy MCP"
-                summary="Se colleghi server MCP con molti strumenti (20–50 tool), inviare tutti gli schemi JSON ad ogni turno spreca migliaia di token sui modelli locali."
+                title={L("Cos'è il Caricamento Lazy MCP", 'What is Lazy MCP Loading')}
+                summary={L(
+                  'Se colleghi server MCP con molti strumenti (20–50 tool), inviare tutti gli schemi JSON ad ogni turno spreca migliaia di token sui modelli locali.',
+                  'When connecting MCP servers with many tools (20–50+), sending every JSON schema on every turn wastes thousands of tokens on local models.',
+                )}
                 steps={[
-                  'In modalità Automatico (> 6 tool), Omniko manda al modello solo un elenco compatto di 1 riga per tool.',
-                  'Quando il modello decide di usarne uno, legge lo schema esatto solo di quel tool (mcp_get_tool_schema) e poi lo esegue (mcp_call_tool).',
-                  'Risultato: risposte più veloci, meno errori e molto più contesto libero.',
+                  L('In modalità Automatico (> 6 tool), Omniko manda al modello solo un elenco compatto di 1 riga per tool.', 'In Auto mode (> 6 tools), Omniko sends only a compact 1-line index per tool.'),
+                  L('Quando il modello decide di usarne uno, legge lo schema esatto solo di quel tool (mcp_get_tool_schema) e poi lo esegue (mcp_call_tool).', 'When the model needs a tool, it loads only that tool schema (mcp_get_tool_schema) and executes it (mcp_call_tool).'),
+                  L('Risultato: risposte più veloci, meno errori e molto più contesto libero.', 'Result: faster replies, fewer errors, and much more free context.'),
                 ]}
               />
             </div>
             <p className="text-[11px] text-zinc-600">
-              Con molti tool MCP, passa al modello solo un indice compatto + meta-tool on-demand per risparmiare migliaia di token di contesto.
+              {L(
+                'Con molti tool MCP, passa al modello solo un indice compatto + meta-tool on-demand per risparmiare migliaia di token di contesto.',
+                'With many MCP tools, send only a compact index + on-demand meta-tools to save thousands of context tokens.',
+              )}
             </p>
           </div>
           <select
             value={settings.mcp_lazy_tools || 'auto'}
             onChange={e => setSettings({ ...settings, mcp_lazy_tools: e.target.value as 'auto' | 'on' | 'off' })}
-            aria-label="Modalità schemi MCP lazy"
+            aria-label={L('Modalità schemi MCP lazy', 'Lazy MCP schema mode')}
             className="h-9 rounded-full border border-[#ECE9E2] bg-[#FBFAF7] px-3 text-xs font-medium text-zinc-800 outline-none cursor-pointer"
           >
-            <option value="auto">Automatico (&gt; 6 tool MCP)</option>
-            <option value="on">Sempre Lazy (massimo risparmio)</option>
-            <option value="off">Schemi completi (legacy)</option>
+            <option value="auto">{L('Automatico (> 6 tool MCP)', 'Auto (> 6 MCP tools)')}</option>
+            <option value="on">{L('Sempre Lazy (massimo risparmio)', 'Always Lazy (max savings)')}</option>
+            <option value="off">{L('Schemi completi (legacy)', 'Full schemas (legacy)')}</option>
           </select>
         </div>
             </div>
@@ -1683,9 +1689,9 @@ export function SettingsView(props: SettingsViewProps) {
             >
               <div className="flex items-center gap-2 mb-1">
                 <Sparkles className="h-4 w-4 text-sky-700" />
-                <span className="text-xs font-semibold">⚡ Ibrido Intelligente</span>
+                <span className="text-xs font-semibold">⚡ {L('Ibrido Intelligente', 'Smart Hybrid')}</span>
               </div>
-              <span className="text-[11px] text-zinc-600">Prompt sul dispositivo, elaborazione pesante su server</span>
+              <span className="text-[11px] text-zinc-600">{L('Prompt sul dispositivo, elaborazione pesante su server', 'Prompt on device, heavy compute on server')}</span>
             </div>
           </div>
         </div>
@@ -1701,7 +1707,7 @@ export function SettingsView(props: SettingsViewProps) {
                 const updateAvailable = isApkUpdateAvailable(apkInfo);
                 const native = isNativeApp();
                 const fmt = (ms: number) =>
-                  new Date(ms).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                  new Date(ms).toLocaleString(lang === 'en' ? 'en-US' : 'it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
                 return (
                   <div id="sec-apk" className="rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] p-4 space-y-2.5 text-xs scroll-mt-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2121,10 +2127,24 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="p-3.5 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] text-xs space-y-2">
             <div className="flex items-center gap-2 text-zinc-700 font-semibold">
               <span className="text-amber-700">💡</span>
-              <span>Perché Edge Gallery non mostra il file nelle altre app?</span>
+              <span>{L('Perché Edge Gallery non mostra il file nelle altre app?', "Why doesn't Edge Gallery show its model files to other apps?")}</span>
             </div>
             <p className="text-[11px] text-zinc-600 leading-relaxed">
-              L&apos;app <strong>AI Edge Gallery</strong> salva i modelli nella sua sandbox privata protetta (<code className="text-zinc-700">/data/data/com.google.ai.edge.gallery/files/</code>) in formato proprietario LiteRT (<code className="text-zinc-700">.litertlm</code>). Per motivi di sicurezza, Android impedisce alle altre app di leggere direttamente quella cartella privata.
+              {L("L'app ", 'The ')}<strong>AI Edge Gallery</strong>{' '}
+              {L(
+                'salva i modelli nella sua sandbox privata protetta (',
+                'app stores models inside its private sandbox (',
+              )}
+              <code className="text-zinc-700">/data/data/com.google.ai.edge.gallery/files/</code>
+              {L(
+                ') in formato proprietario LiteRT (',
+                ') in proprietary LiteRT format (',
+              )}
+              <code className="text-zinc-700">.litertlm</code>
+              {L(
+                '). Per motivi di sicurezza, Android impedisce alle altre app di leggere direttamente quella cartella privata.',
+                '). For security reasons, Android blocks other apps from reading that private folder.',
+              )}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <a
@@ -2134,7 +2154,7 @@ export function SettingsView(props: SettingsViewProps) {
                 className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-[11px] font-medium flex items-center gap-1.5 transition-colors border border-[#ECE9E2]"
               >
                 <Download className="h-3.5 w-3.5 text-emerald-700" />
-                <span>Scarica Gemma 2 2B GGUF nei Download (1.6 GB)</span>
+                <span>{L('Scarica Gemma 2 2B GGUF nei Download (1.6 GB)', 'Download Gemma 2 2B GGUF to Downloads (1.6 GB)')}</span>
               </a>
               <a
                 href="https://huggingface.co/bartowski/gemma-2-9b-it-GGUF/resolve/main/gemma-2-9b-it-IQ3_M.gguf"
@@ -2143,11 +2163,14 @@ export function SettingsView(props: SettingsViewProps) {
                 className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 text-[11px] font-medium flex items-center gap-1.5 transition-colors border border-[#ECE9E2]"
               >
                 <Download className="h-3.5 w-3.5 text-blue-700" />
-                <span>Scarica Gemma 2 4B/9B GGUF (Download)</span>
+                <span>{L('Scarica Gemma 2 4B/9B GGUF (Download)', 'Download Gemma 2 4B/9B GGUF (Downloads)')}</span>
               </a>
             </div>
             <p className="text-[10px] text-zinc-500">
-              I file scaricati tramite browser finiscono nella cartella <strong>Download</strong> del dispositivo e possono essere selezionati all&apos;istante con il tasto &quot;Sfoglia File&quot;!
+              {L(
+                'I file scaricati tramite browser finiscono nella cartella Download del dispositivo e possono essere selezionati con il tasto "Sfoglia File".',
+                'Browser downloads land in your device Downloads folder and can be selected immediately with "Browse Files".',
+              )}
             </p>
           </div>
 
@@ -2394,14 +2417,17 @@ export function SettingsView(props: SettingsViewProps) {
               <div className="bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-900">Server Locale via API (OpenAI-compatibile)</span>
+                    <span className="text-xs font-semibold text-zinc-900">{L('Server Locale via API (OpenAI-compatibile)', 'Local Server via API (OpenAI-compatible)')}</span>
                     <HelpPopover
-                      title="Collegare un Server Locale via API"
-                      summary="Qualsiasi motore locale che espone endpoint OpenAI (/v1/models e /v1/chat/completions) — come Magnitude, Ollama, LM Studio, Strata, vLLM o llama-server — può essere usato in locale senza cloud."
+                      title={L('Collegare un Server Locale via API', 'Connect a Local Server via API')}
+                      summary={L(
+                        'Qualsiasi motore locale che espone endpoint OpenAI (/v1/models e /v1/chat/completions) — come Magnitude, Ollama, LM Studio, Strata, vLLM o llama-server — può essere usato in locale senza cloud.',
+                        'Any local engine exposing OpenAI endpoints (/v1/models and /v1/chat/completions) — like Magnitude, Ollama, LM Studio, Strata, vLLM, or llama-server — runs locally with zero cloud.',
+                      )}
                       steps={[
-                        'Avvia il tuo server locale sul PC (es. Magnitude su :10100, Ollama su :11434, LM Studio su :1234, Strata su :18500, vLLM su :8001).',
-                        'Premi "Rileva" per trovarlo automaticamente, oppure inserisci l’URL locale e il nome modello qui sotto.',
-                        'Premi "Salva e Usa Server Locale": Omniko libera la propria VRAM così non c’è conflitto di memoria GPU.',
+                        L('Avvia il tuo server locale sul PC (es. Magnitude su :10100, Ollama su :11434, LM Studio su :1234, Strata su :18500, vLLM su :8001).', 'Start your local server on your PC (e.g. Magnitude :10100, Ollama :11434, LM Studio :1234, Strata :18500, vLLM :8001).'),
+                        L('Premi "Rileva" per trovarlo automaticamente, oppure inserisci l’URL locale e il nome modello qui sotto.', 'Click "Detect" to find it automatically, or enter the local URL and model name below.'),
+                        L('Premi "Salva e Usa Server Locale": Omniko libera la propria VRAM così non c’è conflitto di memoria GPU.', 'Click "Save & Use Local Server": Omniko unloads its own VRAM so there is no GPU conflict.'),
                       ]}
                       example={'http://127.0.0.1:10100/v1 # Magnitude\nhttp://127.0.0.1:18500    # Strata\nhttp://127.0.0.1:11434/v1 # Ollama\nhttp://127.0.0.1:1234/v1  # LM Studio'}
                     />
@@ -2411,7 +2437,7 @@ export function SettingsView(props: SettingsViewProps) {
                     onClick={onFetchProvidersStatus}
                     className="text-[11px] px-2.5 py-1 rounded-lg bg-white border border-[#ECE9E2] hover:bg-[#F3F1EA] text-zinc-700 cursor-pointer flex items-center gap-1"
                   >
-                    <RefreshCw className="h-3 w-3" /> Rileva
+                    <RefreshCw className="h-3 w-3" /> {L('Rileva', 'Detect')}
                   </button>
                 </div>
                 {strataInstances.length > 0 ? (
@@ -2427,14 +2453,17 @@ export function SettingsView(props: SettingsViewProps) {
                           onClick={() => onActivateProvider('strata', { model_id: inst.model_id, unload_gpu: true })}
                           className="px-3 py-1.5 rounded-lg ol-btn-primary text-xs font-semibold shrink-0 cursor-pointer"
                         >
-                          Attiva
+                          {L('Attiva', 'Activate')}
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
                   <p className="text-[11px] text-zinc-600">
-                    Nessun server locale attivo rilevato su questa porta: avvia il motore locale (Strata, Ollama, LM Studio, vLLM) oppure inserisci URL e modello qui sotto.
+                    {L(
+                      'Nessun server locale attivo rilevato su questa porta: avvia il motore locale (Strata, Ollama, LM Studio, vLLM) oppure inserisci URL e modello qui sotto.',
+                      'No active local server detected on this port: start your local engine (Strata, Ollama, LM Studio, vLLM) or enter the URL and model below.',
+                    )}
                   </p>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -2442,14 +2471,14 @@ export function SettingsView(props: SettingsViewProps) {
                     type="text"
                     value={settings.strata_url || ''}
                     onChange={e => setSettings({ ...settings, strata_url: e.target.value })}
-                    placeholder="URL Server Locale (es. http://127.0.0.1:18500/v1)"
+                    placeholder={L('URL Server Locale (es. http://127.0.0.1:18500/v1)', 'Local Server URL (e.g. http://127.0.0.1:18500/v1)')}
                     className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 font-mono"
                   />
                   <input
                     type="text"
                     value={settings.strata_model || ''}
                     onChange={e => setSettings({ ...settings, strata_model: e.target.value })}
-                    placeholder="Nome modello (opzionale — vuoto = automatico)"
+                    placeholder={L('Nome modello (opzionale — vuoto = automatico)', 'Model name (optional — blank = auto)')}
                     className="bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 font-mono"
                   />
                 </div>
@@ -2460,8 +2489,8 @@ export function SettingsView(props: SettingsViewProps) {
                     onChange={e => setSettings({ ...settings, strata_api_key: e.target.value })}
                     placeholder={
                       settings.has_strata_api_key === 'true'
-                        ? 'API Key / Token già salvato (inserisci qui per sostituirlo)'
-                        : 'API Key / Bearer Token (opzionale — richiesto se il server locale risponde 401)'
+                        ? L('API Key / Token già salvato (inserisci qui per sostituirlo)', 'API Key / Token already saved (enter here to replace)')
+                        : L('API Key / Bearer Token (opzionale — richiesto se il server locale risponde 401)', 'API Key / Bearer Token (optional — if local server requires auth)')
                     }
                     className="flex-1 bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 font-mono"
                   />
@@ -2515,8 +2544,15 @@ export function SettingsView(props: SettingsViewProps) {
             {providerPanel === 'api' && (
               <div className="bg-[#FBFAF7] border border-sky-500/25 rounded-xl p-3 space-y-2.5">
                 <div className="text-[11px] text-zinc-600">
-                  Credenziali API indipendenti dal provider attivo: Locale e Strata restano attivi e funzionano in parallelo
-                  (provider attivo: <strong>{settings.llm_provider || 'local'}</strong>). Gli agenti a cui serve l&apos;API la usano tramite le loro impostazioni.
+                  {L(
+                    'Credenziali API indipendenti dal provider attivo: Locale e Strata restano attivi e funzionano in parallelo (provider attivo: ',
+                    'API credentials independent of the active provider: Local and Strata remain available in parallel (active provider: ',
+                  )}
+                  <strong>{settings.llm_provider || 'local'}</strong>
+                  {L(
+                    "). Gli agenti a cui serve l'API la usano tramite le loro impostazioni.",
+                    '). Agents that need an API use it via their settings.',
+                  )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <select
@@ -2559,7 +2595,11 @@ export function SettingsView(props: SettingsViewProps) {
                           api_key: val.trim() ? val.trim() : (settings.has_api_key === 'true' ? '__KEEP__' : ''),
                         });
                       }}
-                      placeholder={settings.has_api_key === 'true' ? `Chiave salvata (${settings.api_key_masked || '••••'}) — digita per cambiare` : 'API Key (sk-or-v1-...)'}
+                      placeholder={
+                        settings.has_api_key === 'true'
+                          ? L(`Chiave salvata (${settings.api_key_masked || '••••'}) — digita per cambiare`, `Saved key (${settings.api_key_masked || '••••'}) — type to replace`)
+                          : 'API Key (sk-or-v1-...)'
+                      }
                       className="flex-1 bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 font-mono"
                     />
                     <button
@@ -2922,7 +2962,7 @@ export function SettingsView(props: SettingsViewProps) {
                 onClick={onUnloadGpuAll}
                 className="px-2 py-0.5 rounded bg-amber-600/15 hover:bg-amber-600/25 border border-amber-500/40 text-amber-900 text-[10px] font-semibold shrink-0 cursor-pointer"
               >
-                Libera VRAM
+                {L('Libera VRAM', 'Free VRAM')}
               </button>
             </div>
           )}
@@ -2949,9 +2989,9 @@ export function SettingsView(props: SettingsViewProps) {
                   onChange={e => setSettings(prev => ({ ...prev, llama_flash_attn: e.target.value as 'auto' | 'on' | 'off' }))}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2 py-1.5 text-[11px] text-zinc-800"
                 >
-                  <option value="auto">Auto (on su GPU sm_70+ / Metal)</option>
-                  <option value="on">Sempre Attivo (-fa on)</option>
-                  <option value="off">Disattivo (-fa off)</option>
+                  <option value="auto">{L('Auto (on su GPU sm_70+ / Metal)', 'Auto (on for GPU sm_70+ / Metal)')}</option>
+                  <option value="on">{L('Sempre Attivo (-fa on)', 'Always On (-fa on)')}</option>
+                  <option value="off">{L('Disattivo (-fa off)', 'Off (-fa off)')}</option>
                 </select>
               </label>
               <label className="block space-y-1">
@@ -2961,10 +3001,10 @@ export function SettingsView(props: SettingsViewProps) {
                   onChange={e => setSettings(prev => ({ ...prev, llama_kv_cache: e.target.value as 'auto' | 'f16' | 'q8_0' | 'q4_0' }))}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2 py-1.5 text-[11px] text-zinc-800"
                 >
-                  <option value="auto">Auto (q8_0 su ctx ≥ 16K)</option>
-                  <option value="q8_0">Q8_0 (risparmia VRAM)</option>
-                  <option value="f16">FP16 (massima precisione)</option>
-                  <option value="q4_0">Q4_0 (ultra compatto)</option>
+                  <option value="auto">{L('Auto (q8_0 su ctx ≥ 16K)', 'Auto (q8_0 on ctx ≥ 16K)')}</option>
+                  <option value="q8_0">{L('Q8_0 (risparmia VRAM)', 'Q8_0 (saves VRAM)')}</option>
+                  <option value="f16">{L('FP16 (massima precisione)', 'FP16 (max precision)')}</option>
+                  <option value="q4_0">{L('Q4_0 (ultra compatto)', 'Q4_0 (ultra compact)')}</option>
                 </select>
               </label>
               <label className="block space-y-1">
@@ -2975,19 +3015,19 @@ export function SettingsView(props: SettingsViewProps) {
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2 py-1.5 text-[11px] text-zinc-800"
                 >
                   <option value="auto">Auto (PLE mmap + Draft-MTP)</option>
-                  <option value="on">Forza PLE / MTP Attivi</option>
-                  <option value="off">Disattiva PLE / MTP</option>
+                  <option value="on">{L('Forza PLE / MTP Attivi', 'Force PLE / MTP On')}</option>
+                  <option value="off">{L('Disattiva PLE / MTP', 'Disable PLE / MTP')}</option>
                 </select>
               </label>
             </div>
             <div className="flex items-end gap-2 flex-wrap sm:flex-nowrap">
               <label className="block flex-1 min-w-0 space-y-1">
-                <span className="text-[10px] font-medium text-zinc-600">Argomenti Extra CLI (opzionale)</span>
+                <span className="text-[10px] font-medium text-zinc-600">{L('Argomenti Extra CLI (opzionale)', 'Extra CLI Arguments (optional)')}</span>
                 <input
                   type="text"
                   value={settings.llama_extra_args || ''}
                   onChange={e => setSettings(prev => ({ ...prev, llama_extra_args: e.target.value }))}
-                  placeholder="es. --batch-size 2048 --ubatch-size 512"
+                  placeholder={L('es. --batch-size 2048 --ubatch-size 512', 'e.g. --batch-size 2048 --ubatch-size 512')}
                   className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-800"
                 />
               </label>
@@ -3025,7 +3065,7 @@ export function SettingsView(props: SettingsViewProps) {
                     </div>
                     {item.is_downloaded ? (
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 text-[10px] shrink-0">
-                        ✓ Pronto
+                        ✓ {L('Pronto', 'Ready')}
                       </span>
                     ) : (
                       <button
@@ -3056,7 +3096,7 @@ export function SettingsView(props: SettingsViewProps) {
                         }}
                         className="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-700 text-[10px] shrink-0 disabled:opacity-40"
                       >
-                        Scarica
+                        {L('Scarica', 'Download')}
                       </button>
                     )}
                   </div>
@@ -3080,12 +3120,15 @@ export function SettingsView(props: SettingsViewProps) {
 
           <div className="pt-2 border-t border-[#ECE9E2] space-y-1 text-[11px] text-zinc-600">
             <div>
-              📱 Dispositivo rilevato: <strong className="text-zinc-800">{clientDevice.name}</strong> ({clientDevice.ramGb} GB RAM •{' '}
-              {clientDevice.webgpuSupported ? 'WebGPU attivo' : 'WebGPU richiede HTTPS'})
+              📱 {L('Dispositivo rilevato:', 'Detected device:')} <strong className="text-zinc-800">{clientDevice.name}</strong> ({clientDevice.ramGb} GB RAM •{' '}
+              {clientDevice.webgpuSupported ? L('WebGPU attivo', 'WebGPU enabled') : L('WebGPU richiede HTTPS', 'WebGPU requires HTTPS')})
             </div>
             {status?.tailscale_dns && !status?.https_configured && (
               <div className="text-[10px] text-amber-700">
-                🔒 Per sbloccare WebGPU + modello esatto su smartphone via Tailscale: avvia con HTTPS (`python backend/run_server.py --https`).
+                🔒 {L(
+                  'Per sbloccare WebGPU + modello esatto su smartphone via Tailscale: avvia con HTTPS (`python backend/run_server.py --https`).',
+                  'To enable WebGPU on mobile via Tailscale: start with HTTPS (`python backend/run_server.py --https`).',
+                )}
               </div>
             )}
           </div>

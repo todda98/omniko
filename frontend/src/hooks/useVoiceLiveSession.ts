@@ -6,6 +6,7 @@ import {
 } from '../lib/ttsPlayer';
 import { consumeSseJsonStream, type ChatSseEvent } from '../lib/sse';
 import { ensureMicPermission, micBlockReason } from '../lib/micPermission';
+import { pickLang } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
 import {
   createVoiceTurnId,
@@ -131,7 +132,9 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
   ]);
   const [userTranscript, setUserTranscript] = useState('');
   const [assistantTranscript, setAssistantTranscript] = useState('');
-  const [statusNote, setStatusNote] = useState('Avvio microfono, Whisper e voce Piper IT...');
+  const [statusNote, setStatusNote] = useState(() =>
+    pickLang('Avvio microfono, Whisper e voce neurale...', 'Starting microphone, Whisper, and neural voice...'),
+  );
   const [sttInfo, setSttInfo] = useState<{
     stt_ready?: boolean;
     tts_ready?: boolean;
@@ -293,7 +296,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         if ((d.state === 'downloading' || d.state === 'loading') && d.message) {
           setStatusNote(d.message);
         } else if (d.state === 'ready' && phaseRef.current === 'listening' && !speechStartedRef.current) {
-          setStatusNote('Qwen2.5-Omni pronto — parla pure...');
+          setStatusNote(pickLang('Qwen2.5-Omni pronto — parla pure...', 'Qwen2.5-Omni ready — go ahead and speak...'));
         } else if (d.state === 'error' && d.error) {
           setStatusNote(`Qwen-Omni: ${d.error}`);
         }
@@ -392,7 +395,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       wsResultRef.current = null;
       wsWavPartsRef.current = [];
       if (!closedRef.current) {
-        setStatusNote('Interruzione: ti ascolto di nuovo.');
+        setStatusNote(pickLang('Interruzione: ti ascolto di nuovo.', 'Interrupted: listening again.'));
         if (mutedRef.current) updatePhase('muted');
         else openMicAndListen();
       }
@@ -405,7 +408,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       wsSentenceBufRef.current = '';
       wsResultRef.current = null;
       wsWavPartsRef.current = [];
-      setStatusNote(msg.detail || 'Occupato, riprova tra un attimo.');
+      setStatusNote(msg.detail || pickLang('Occupato, riprova tra un attimo.', 'Busy, try again in a moment.'));
       if (!closedRef.current) {
         if (mutedRef.current) updatePhase('muted');
         else openMicAndListen();
@@ -435,7 +438,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       wsGotTokenRef.current = false;
       wsSentenceBufRef.current = '';
       wsWavPartsRef.current = [];
-      if (msg.type === 'error') setStatusNote(`Qwen-Omni: ${msg.detail || 'errore'}`);
+      if (msg.type === 'error') setStatusNote(`Qwen-Omni: ${msg.detail || pickLang('errore', 'error')}`);
       if (!closedRef.current) {
         if (mutedRef.current) updatePhase('muted');
         else openMicAndListen();
@@ -473,7 +476,12 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       if (ttsMutedRef.current || !ttsQueueRef.current?.isBusy()) {
         resumeListeningIfDone();
       } else {
-        setStatusNote(`Qwen-Omni (${res.speaker || omniSpeakerRef.current}) sta parlando...`);
+        setStatusNote(
+          pickLang(
+            `Qwen-Omni (${res.speaker || omniSpeakerRef.current}) sta parlando...`,
+            `Qwen-Omni (${res.speaker || omniSpeakerRef.current}) is speaking...`,
+          ),
+        );
       }
     }
   };
@@ -606,7 +614,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         wsRecordingTurnIdRef.current = null;
       }
     } catch (e: any) {
-      setStatusNote(`Errore registrazione audio: ${e?.message || e}`);
+      setStatusNote(pickLang(`Errore registrazione audio: ${e?.message || e}`, `Audio recording error: ${e?.message || e}`));
       updatePhase('error');
     }
   };
@@ -623,7 +631,10 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
     if (!micOk) {
       updatePhase('blocked');
       setStatusNote(
-        'Permesso microfono negato. Su Android: Impostazioni › App › OmniLocal AI › Autorizzazioni › Microfono, poi riprova.',
+        pickLang(
+          'Permesso microfono negato. Su Android: Impostazioni › App › Omniko › Autorizzazioni › Microfono, poi riprova.',
+          'Microphone permission denied. On Android: Settings › Apps › Omniko › Permissions › Microphone, then retry.',
+        ),
       );
       return;
     }
@@ -631,8 +642,11 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       updatePhase('blocked');
       setStatusNote(
         !window.isSecureContext
-          ? 'Il browser richiede HTTPS per aprire microfono e audio Live da remoto.'
-          : 'Microfono non supportato su questo browser.',
+          ? pickLang(
+              'Il browser richiede HTTPS per aprire microfono e audio Live da remoto.',
+              'Your browser requires HTTPS to use the microphone and Live voice remotely.',
+            )
+          : pickLang('Microfono non supportato su questo browser.', 'Microphone is not supported in this browser.'),
       );
       return;
     }
@@ -668,10 +682,13 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       updatePhase('listening');
       setStatusNote(
         omniStatusRef.current?.loaded
-          ? 'In ascolto... parla naturalmente'
+          ? pickLang('In ascolto... parla naturalmente', 'Listening... speak naturally')
           : omniStatusRef.current?.state === 'loading' || omniStatusRef.current?.state === 'downloading'
-            ? `Modello vocale in caricamento (${omniStatusRef.current?.progress_pct || 0}%): parla pure, nel frattempo rispondo con la voce classica.`
-            : 'In ascolto... parla naturalmente',
+            ? pickLang(
+                `Modello vocale in caricamento (${omniStatusRef.current?.progress_pct || 0}%): parla pure, nel frattempo rispondo con la voce classica.`,
+                `Loading voice model (${omniStatusRef.current?.progress_pct || 0}%): go ahead and speak, using fallback voice meanwhile.`,
+              )
+            : pickLang('In ascolto... parla naturalmente', 'Listening... speak naturally'),
       );
       startFreshRecorder();
 
@@ -694,7 +711,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
           if (!speechStartedRef.current) {
             speechStartedRef.current = true;
             speechStartTsRef.current = now;
-            setStatusNote('Ti sto ascoltando...');
+            setStatusNote(pickLang('Ti sto ascoltando...', 'Listening to you...'));
           }
           lastVoiceTsRef.current = now;
         } else if (speechStartedRef.current) {
@@ -718,10 +735,19 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       const name = String(err?.name || '');
       setStatusNote(
         name === 'NotFoundError' || name === 'OverconstrainedError'
-          ? 'Nessun microfono trovato ("Requested device not found"): controlla microfono collegato, permessi Windows (Privacy > Microfono) e dispositivo predefinito in brave://settings/content/microphone.'
+          ? pickLang(
+              'Nessun microfono trovato ("Requested device not found"): controlla microfono collegato, permessi OS e dispositivo predefinito.',
+              'No microphone found ("Requested device not found"): check your microphone connection, OS permissions, and default browser device.',
+            )
           : name === 'NotAllowedError'
-            ? 'Permesso microfono negato per questo sito: consenti il microfono dall\'icona a sinistra dell\'indirizzo, poi riprova.'
-            : `Permesso microfono negato o non disponibile: ${err?.message || err}`,
+            ? pickLang(
+                "Permesso microfono negato per questo sito: consenti il microfono dall'icona a sinistra dell'indirizzo, poi riprova.",
+                'Microphone permission denied for this site: allow it from the address bar icon, then retry.',
+              )
+            : pickLang(
+                `Permesso microfono negato o non disponibile: ${err?.message || err}`,
+                `Microphone denied or unavailable: ${err?.message || err}`,
+              ),
       );
     }
   };
@@ -732,7 +758,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       if (phaseRef.current === 'speaking' || phaseRef.current === 'thinking' || phaseRef.current === 'transcribing') {
         if (mutedRef.current) {
           updatePhase('muted');
-          setStatusNote('Microfono in pausa');
+          setStatusNote(pickLang('Microfono in pausa', 'Microphone paused'));
         } else {
           openMicAndListen();
         }
@@ -761,7 +787,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
             .then(async r =>
               r.ok
                 ? r.json()
-                : { state: 'error', message: (await r.json().catch(() => ({})))?.detail || `Errore warmup ${r.status}` },
+                : { state: 'error', message: (await r.json().catch(() => ({})))?.detail || pickLang(`Errore warmup ${r.status}`, `Warmup error ${r.status}`) },
             )
             .then(d => d && setOmniStatus(d))
             .catch(() => {});
@@ -817,7 +843,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       setStatusNote(`Qwen-Omni (${omniSpeakerRef.current}) sta ascoltando e generando voce...`);
       try {
         const cid = await resolveConversationId();
-        if (!cid || closedRef.current) throw new Error('Impossibile creare la conversazione');
+        if (!cid || closedRef.current) throw new Error(pickLang('Impossibile creare la conversazione', 'Could not create conversation'));
 
         const controller = new AbortController();
         chatAbortRef.current = controller;
@@ -839,7 +865,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         });
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
-          throw new Error(errJson.detail || `Errore Qwen-Omni HTTP ${res.status}`);
+          throw new Error(errJson.detail || pickLang(`Errore Qwen-Omni HTTP ${res.status}`, `Qwen-Omni HTTP error ${res.status}`));
         }
         const data = await res.json();
         if (data.empty_audio) {
@@ -878,7 +904,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || closedRef.current) return;
-        setStatusNote(`Errore Qwen-Omni: ${err?.message || err}`);
+        setStatusNote(pickLang(`Errore Qwen-Omni: ${err?.message || err}`, `Qwen-Omni error: ${err?.message || err}`));
         if (!closedRef.current) {
           if (mutedRef.current) updatePhase('muted');
           else openMicAndListen();
@@ -890,7 +916,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
     }
 
     updatePhase('transcribing');
-    setStatusNote('Trascrizione vocale con Whisper...');
+    setStatusNote(pickLang('Trascrizione vocale con Whisper...', 'Transcribing with Whisper...'));
 
     try {
       const arrayBuf = await audioBlob.arrayBuffer();
@@ -905,7 +931,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
 
       if (!sttRes.ok) {
         const errJson = await sttRes.json().catch(() => ({}));
-        throw new Error(errJson.detail || `Errore STT HTTP ${sttRes.status}`);
+        throw new Error(errJson.detail || pickLang(`Errore STT HTTP ${sttRes.status}`, `STT HTTP error ${sttRes.status}`));
       }
 
       const sttData = await sttRes.json();
@@ -914,7 +940,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         if (!closedRef.current) {
           if (mutedRef.current) {
             updatePhase('muted');
-            setStatusNote('Microfono in pausa');
+            setStatusNote(pickLang('Microfono in pausa', 'Microphone paused'));
           } else {
             openMicAndListen();
           }
@@ -925,11 +951,11 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       setUserTranscript(spokenText);
       setAssistantTranscript('');
       updatePhase('thinking');
-      setStatusNote('Elaborazione risposta AI...');
+      setStatusNote(pickLang('Elaborazione risposta AI...', 'Generating response...'));
 
       const cid = await resolveConversationId();
       if (!cid || closedRef.current) {
-        throw new Error('Impossibile creare la conversazione');
+        throw new Error(pickLang('Impossibile creare la conversazione', 'Could not create conversation'));
       }
 
       const controller = new AbortController();
@@ -954,7 +980,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       });
 
       if (!chatRes.ok || !chatRes.body) {
-        throw new Error(`Errore LLM HTTP ${chatRes.status}`);
+        throw new Error(pickLang(`Errore LLM HTTP ${chatRes.status}`, `LLM HTTP error ${chatRes.status}`));
       }
 
       let fullReply = '';
@@ -986,15 +1012,15 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         } else if (ev.type === 'status' && ev.message) {
           setStatusNote(ev.message);
         } else if (ev.type === 'error') {
-          const errText = String((ev as any).error || (ev as any).message || 'Errore elaborazione risposta');
+          const errText = String((ev as any).error || (ev as any).message || pickLang('Errore elaborazione risposta', 'Response processing error'));
           streamError = errText;
-          setStatusNote(`Errore: ${errText}`);
+          setStatusNote(`${pickLang('Errore', 'Error')}: ${errText}`);
           if (!fullReply.trim()) {
             setAssistantTranscript(`⚠️ ${errText}`);
           }
         } else if (ev.type === 'tool_approval_required') {
-          const toolName = String((ev as any).tool || 'azione');
-          setStatusNote(`Richiesta conferma in chat per: ${toolName}`);
+          const toolName = String((ev as any).tool || pickLang('azione', 'action'));
+          setStatusNote(pickLang(`Richiesta conferma in chat per: ${toolName}`, `Confirmation requested in chat for: ${toolName}`));
         } else if (ev.type === 'done') {
           if (ev.content) {
             fullReply = ev.content;
@@ -1030,14 +1056,14 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
       if (ttsMutedRef.current || !ttsQueueRef.current?.isBusy()) {
         resumeListeningIfDone();
         if (streamError && !fullReply.trim()) {
-          setStatusNote(`Errore: ${streamError}`);
+          setStatusNote(`${pickLang('Errore', 'Error')}: ${streamError}`);
         }
       } else {
-        setStatusNote('In riproduzione vocale (tocca l’orb per interrompere)...');
+        setStatusNote(pickLang('In riproduzione vocale (tocca l’orb per interrompere)...', 'Playing reply (tap the orb to interrupt)...'));
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || closedRef.current) return;
-      setStatusNote(`Errore: ${err?.message || err}`);
+      setStatusNote(`${pickLang('Errore', 'Error')}: ${err?.message || err}`);
       if (!closedRef.current) {
         if (mutedRef.current) updatePhase('muted');
         else openMicAndListen();
@@ -1062,7 +1088,7 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
     setUserTranscript('');
     setAssistantTranscript('');
     updatePhase('connecting');
-    setStatusNote('Preparazione microfono e voce neurale...');
+    setStatusNote(pickLang('Preparazione microfono e voce neurale...', 'Preparing microphone and voice engine...'));
     wsReadyRef.current = false;
     wsFailedRef.current = false;
     wsStreamedRef.current = false;
@@ -1076,7 +1102,12 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
         if (closedRef.current) return;
         if (speaking) {
           updatePhase('speaking');
-          setStatusNote('OmniLocal sta parlando (parla o tocca per interrompere)...');
+          setStatusNote(
+            pickLang(
+              'Omniko sta parlando (parla o tocca per interrompere)...',
+              'Omniko is speaking (speak or tap to interrupt)...',
+            ),
+          );
           startBargeMonitor();
         } else {
           stopBargeMonitor();
@@ -1116,7 +1147,10 @@ export function useVoiceLiveSession(params: UseVoiceLiveSessionParams) {
           d.free_vram_gb < 12.3
         ) {
           setStatusNote(
-            `Qwen-Omni non sta nella GPU ora (liberi ${d.free_vram_gb.toFixed(1)} GB): uso le voci Neurali senza GPU.`,
+            pickLang(
+              `Qwen-Omni non sta nella GPU ora (liberi ${d.free_vram_gb.toFixed(1)} GB): uso le voci Neurali senza GPU.`,
+              `Qwen-Omni does not fit in GPU right now (${d.free_vram_gb.toFixed(1)} GB free): using 0-VRAM neural voices.`,
+            ),
           );
         }
       })
