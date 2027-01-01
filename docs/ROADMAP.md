@@ -144,6 +144,19 @@ in locale viene marcato `DA VERIFICARE NEL REPO`.
   candidata.
 - **Issue:** —.
 
+### 9. Omniko Relay gestito (URL fisso fuori casa senza Tailscale — Pro)
+
+- **Problema:** il Cloudflare Quick Tunnel integrato (`cloudflared`) elimina la
+  necessità di Tailscale/VPN sul telefono, ma genera un URL temporaneo
+  (`trycloudflare.com`) che cambia quando il PC viene riavviato.
+- **Stato:** Aperto (pianificato per **Omniko Pro**, stile Home Assistant Cloud /
+  Nabu Casa).
+- **Criterio di uscita:** servizio relay cifrato end-to-end con URL fisso per
+  installazione (`https://<id>.relay.omniko.space`), attivazione 1-click da
+  desktop + QR pairing Android, zero porte aperte sul router, revoca immediata
+  del token e nessun accesso in chiaro ai prompt/dati utente lato relay.
+- **Issue:** —.
+
 ## Later
 
 ### 9. Inventario licenze di terze parti e compliance AGPL

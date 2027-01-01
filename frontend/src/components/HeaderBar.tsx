@@ -13,6 +13,7 @@ interface HeaderBarProps {
   setSettingsOpen: (open: boolean) => void;
   settings: GlobalSettings;
   status: ServerStatus | null;
+  serverOnline?: boolean;
   strataInstances: NonNullable<ServerStatus['strata_instances']>;
   selectedModel: string;
   models: ModelItem[];
@@ -38,6 +39,7 @@ export function HeaderBar({
   setSettingsOpen,
   settings,
   status,
+  serverOnline = true,
   strataInstances,
   selectedModel,
   models,
@@ -109,12 +111,14 @@ export function HeaderBar({
   const provider = settings.llm_provider || 'local';
   const engineErr = status?.engine_error || '';
   const isAuthErr = /401|403|api key/i.test(engineErr);
-  const serverConnected = Boolean(status?.engine_online);
+  const serverConnected = Boolean(serverOnline && status?.engine_online);
   const syntheticStatus = isLoadingModel
     ? L('Caricamento…', 'Loading…')
     : deviceTarget === 'device'
       ? L('Telefono', 'Device')
-      : provider === 'strata'
+      : !serverOnline
+        ? L('Offline', 'Offline')
+        : provider === 'strata'
         ? (status?.engine_online
             ? L('Server Locale', 'Local Server')
             : isAuthErr
@@ -132,9 +136,11 @@ export function HeaderBar({
     ? 'bg-amber-500 animate-ping'
     : serverConnected || deviceTarget === 'device'
       ? 'bg-emerald-500'
-      : isAuthErr
+      : !serverOnline
         ? 'bg-amber-500'
-        : 'bg-zinc-400';
+        : isAuthErr
+          ? 'bg-amber-500'
+          : 'bg-zinc-400';
 
   const activeModelTitle =
     (status?.active_model && !status.active_model.startsWith('Nessuno')

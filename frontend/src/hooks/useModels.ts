@@ -36,6 +36,7 @@ export function useModels(deps: {
 
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [serverOnline, setServerOnline] = useState<boolean>(true);
+  const statusFailCountRef = useRef<number>(0);
   const [models, setModels] = useState<ModelItem[]>([]);
   const [selectedModel, setSelectedModel] = useState<string>('LFM2.5-24B-A2B-UD-Q4_K_XL.gguf');
   const [gpuTelemetry, setGpuTelemetry] = useState<any>(null);
@@ -245,6 +246,7 @@ export function useModels(deps: {
           setIsLoadingModel(false);
           setModelLoadingMessage('');
         }
+        statusFailCountRef.current = 0;
         setServerOnline(true);
         try {
           const capRes = await fetch(getApi('/api/agent/capabilities'));
@@ -261,14 +263,22 @@ export function useModels(deps: {
         refreshPhoneAccess();
       } else {
         if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
-          setServerOnline(false);
+          statusFailCountRef.current += 1;
+          if (statusFailCountRef.current >= 3) {
+            setServerOnline(false);
+          }
         }
       }
-    } catch {
-      // Su Android/mobile una fetch in background fallisce per sospensione OS:
-      // non mostrare il banner "Server non connesso" finche' l'app non e' visibile.
+    } catch (err: any) {
+      // Su Android/mobile una fetch in background o annullata al rientro (AbortError)
+      // fallisce spesso su 4G/relay Tailscale: richiedi 3 errori reali consecutivi
+      // prima di accendere il banner "Server not connected".
+      if (err?.name === 'AbortError') return;
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
-        setServerOnline(false);
+        statusFailCountRef.current += 1;
+        if (statusFailCountRef.current >= 3) {
+          setServerOnline(false);
+        }
       }
     }
   };

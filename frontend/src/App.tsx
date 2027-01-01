@@ -1079,6 +1079,7 @@ export default function App() {
           setSidebarOpen={setSidebarOpen}
           setSettingsOpen={setSettingsOpen}
           settings={settings}
+          serverOnline={serverOnline}
           status={status}
           strataInstances={strataInstances}
           selectedModel={selectedModel}

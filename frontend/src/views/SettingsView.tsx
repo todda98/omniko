@@ -52,6 +52,7 @@ import type { ApiUrlResolver } from '../lib/api';
 import { getApiToken, setApiToken } from '../lib/token';
 import { AgentPermissionControls } from '../components/AgentPermissionControls';
 import { PairingQr } from '../components/PairingQr';
+import { RemoteTunnelCard } from '../components/RemoteTunnelCard';
 import { PairingScan, type PairingPayload } from '../components/PairingScan';
 import { VoiceManagerModal } from '../components/VoiceManagerModal';
 import { ConnectionsSection } from '../components/ConnectionsSection';
@@ -470,6 +471,7 @@ export function SettingsView(props: SettingsViewProps) {
 
   // --- pairing QR (mostra/scansiona) ---
   const [showPairingQr, setShowPairingQr] = React.useState(false);
+  const [pairingQrUrlOverride, setPairingQrUrlOverride] = React.useState<string>('');
   const [showPairingScan, setShowPairingScan] = React.useState(false);
   const [voiceManagerOpen, setVoiceManagerOpen] = React.useState(false);
   const [pairingMsg, setPairingMsg] = React.useState<string | null>(null);
@@ -1356,6 +1358,17 @@ export function SettingsView(props: SettingsViewProps) {
             </p>
           </div>
         </div>
+        <RemoteTunnelCard
+          getApi={getApi}
+          onUseUrl={url => {
+            setServerUrl(url);
+            onAutoDetectServer(url);
+          }}
+          onShowQr={url => {
+            setPairingQrUrlOverride(url);
+            setShowPairingQr(true);
+          }}
+        />
             </SettingsConnectionGroup>
           )}
 
@@ -3732,7 +3745,14 @@ export function SettingsView(props: SettingsViewProps) {
         onClose={() => setVoiceManagerOpen(false)}
         getApi={getApi}
       />
-      <PairingQr open={showPairingQr} onClose={() => setShowPairingQr(false)} serverUrl={serverUrl} />
+      <PairingQr
+        open={showPairingQr}
+        onClose={() => {
+          setShowPairingQr(false);
+          setPairingQrUrlOverride('');
+        }}
+        serverUrl={pairingQrUrlOverride || serverUrl}
+      />
       <PairingScan
         open={showPairingScan}
         onClose={() => setShowPairingScan(false)}

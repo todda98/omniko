@@ -726,6 +726,38 @@ def api_get_system_network():
     """Restituisce le coordinate di rete per connettere altri dispositivi (LAN / Tailscale)."""
     return net_utils.get_network_device_status()
 
+
+@router.get("/api/system/tunnel/status")
+def api_get_tunnel_status():
+    """Stato del tunnel HTTPS Cloudflare Quick Tunnel (zero VPN)."""
+    import tunnel_manager
+
+    return tunnel_manager.get_status()
+
+
+@router.post("/api/system/tunnel/start")
+def api_start_tunnel(payload: Optional[Dict[str, Any]] = None):
+    """Avvia un Cloudflare Quick Tunnel HTTPS verso il server locale."""
+    import tunnel_manager
+
+    body = payload or {}
+    port = int(body.get("port") or 8000)
+    status = tunnel_manager.get_status()
+    if not status["token_configured"] and not bool(body.get("allow_without_token")):
+        raise HTTPException(
+            status_code=400,
+            detail="Configura prima un Token API (OMNILOCAL_API_TOKEN o config.json) prima di esporre il server su HTTPS pubblico.",
+        )
+    return tunnel_manager.start_tunnel(port=port)
+
+
+@router.post("/api/system/tunnel/stop")
+def api_stop_tunnel():
+    """Arresta il Cloudflare Quick Tunnel attivo."""
+    import tunnel_manager
+
+    return tunnel_manager.stop_tunnel()
+
 # --- SEZIONE COMMUNITY MESH RELAY, WORKER ISOLATO & COMPUTE POINTS (PHASE 6 STEP 1) ---
 
 def _resolve_apk_file_path() -> Path:

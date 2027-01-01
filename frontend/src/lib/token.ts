@@ -178,7 +178,7 @@ export function installApiTokenFetch(): void {
       // Se il chiamante non ha gia' un signal, applica un timeout di sicurezza per
       // non lasciare mai socket appesi su reti mobili/Tailscale.
       if (!init?.signal && !isLongRunning) {
-        const timeoutMs = isFastPoll ? 5000 : 12000;
+        const timeoutMs = isFastPoll ? 10000 : 15000;
         const ctrl = new AbortController();
         const pollKey = isFastPoll ? url : '';
         if (pollKey) {
