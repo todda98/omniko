@@ -137,9 +137,13 @@ class SettingsUpdateRequest(BaseModel):
     computer_advisor_enabled: str = "on"  # "on" | "off": consulente per autocorrezione computer-use
     computer_advisor_provider: str = "api"  # "api" | "strata" | "local"
     computer_agent_provider: str = "auto"   # "auto" | "local" | "strata" | "api"
+    wake_briefing_enabled: str = "on"       # "on" | "off"
+    wake_briefing_time: str = "07:30"       # HH:MM
+    user_city: str = ""
+    active_profile_preset: str = "balanced"
 
 @router.get("/api/status")
-async def get_status():
+async def get_status(request: Request):
     migration_status = get_migration_status()
     maintenance = database.get_maintenance_status()
     if maintenance["active"]:
@@ -207,6 +211,32 @@ async def get_status():
         for inst in llm_providers.detect_strata_instances()
     ]
 
+    adaptive_summary: Dict[str, Any] = {
+        "archetype": str(cfg.get("active_profile_preset") or "balanced"),
+        "local_only": False,
+        "wake_briefing_due": False,
+    }
+    try:
+        from features.profile import service as profile_service
+        from features.briefing import service as briefing_service
+
+        status_owner = "default"
+        _tm = pro_bridge.optional_import("teams_manager")
+        if _tm is not None:
+            tok = request.headers.get("X-Omniko-Session", "").strip()
+            if tok:
+                uid, err = _tm.resolve_request_user(tok)
+                if not err and uid:
+                    status_owner = uid
+        prof = profile_service.get_adaptive_profile(status_owner)["profile"]
+        adaptive_summary = {
+            "archetype": str(prof.get("archetype") or "balanced"),
+            "local_only": bool(prof.get("local_only")),
+            "wake_briefing_due": briefing_service.is_wake_briefing_due(status_owner),
+        }
+    except Exception:
+        pass
+
     return {
         "status": "online",
         "engine_online": engine_online,
@@ -234,6 +264,7 @@ async def get_status():
         "migrations": migration_status,
         "unavailable_modules": migration_status["unavailable_modules"],
         "maintenance": maintenance,
+        "adaptive_profile": adaptive_summary,
     }
 
 

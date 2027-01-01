@@ -30,9 +30,13 @@ const DESTINATION_LABELS: Partial<Record<AppTab, { label: string; subtitle: stri
   apps: { label: 'App e strumenti', subtitle: 'Spese, dispensa, dashboard e impostazioni', keywords: 'app spese dispensa dashboard utility' },
   hub: { label: 'Modelli', subtitle: 'Catalogo GGUF, runtime GPU e locale', keywords: 'modelli hub gguf download vram' },
   settings: { label: 'Impostazioni', subtitle: 'Connessione, modelli, voce, dati e aspetto', keywords: 'settings preferenze tema lingua token' },
-  pantry: { label: 'Dispensa', subtitle: 'Inventario cucina e scadenze', keywords: 'dispensa cucina alimenti' },
-  dashboard: { label: 'Dashboard', subtitle: 'Metriche locali d’uso e prestazioni', keywords: 'statistiche tok metriche' },
-  programs: { label: 'Programmi', subtitle: 'App integrate e web utility', keywords: 'programmi utility' },
+  pantry: { label: 'Dispensa / Pantry', subtitle: 'Inventario cucina e scadenze', keywords: 'dispensa cucina alimenti pantry' },
+  dashboard: { label: 'Dashboard', subtitle: 'Metriche locali, briefing e insight adattivi', keywords: 'statistiche tok metriche briefing insights' },
+  programs: { label: 'Programmi / Programs', subtitle: 'App integrate e web utility', keywords: 'programmi utility' },
+  calendar: { label: 'Calendar & Occasions', subtitle: 'Local agenda, .ics sync, birthdays & gift ideas', keywords: 'calendario calendar agenda ics eventi compleanni regali occasions' },
+  wardrobe: { label: 'Smart Wardrobe', subtitle: 'Clothing inventory & daily outfit suggestions', keywords: 'guardaroba armadio wardrobe outfit vestiti meteo' },
+  journal: { label: 'Daily Journal', subtitle: 'Indirect signals & editable daily reflections', keywords: 'diario journal segnali sonno passi ritmo' },
+  profile: { label: 'Adaptive Profile Studio', subtitle: 'Archetypes, custom roles, local-only & hybrid engine', keywords: 'profilo adattivo profile archetype athlete musician entrepreneur custom roles' },
 };
 
 export function buildSearchIndex(input: {

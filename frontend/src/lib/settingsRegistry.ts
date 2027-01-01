@@ -130,8 +130,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionSpec[] = [
   {
     id: 'sec-voce',
     group: 'voce',
-    label: 'Lingua, sintesi vocale (TTS) e chat live',
-    synonyms: 'voce voice tts stt microfono lingua audio edge qwen speech parlante',
+    label: 'Lingua, sintesi vocale (TTS), Morning Briefing e chat live',
+    synonyms: 'voce voice tts stt microfono lingua audio edge qwen speech parlante morning briefing wake sveglia',
   },
   // Dati e permessi
   {
@@ -212,7 +212,10 @@ export const SETTINGS_CENSUS: readonly SettingCensusEntry[] = [
   { key: 'voice_engine', label: 'Motore vocale live', group: 'voce', scope: 'global', defaultValue: 'pipeline', persistence: 'sqlite_settings', control: 'select', synonyms: ['live', 'omni', 'pipeline'] },
   { key: 'omni_model', label: 'Modello Omni audio', group: 'voce', scope: 'global', defaultValue: 'Qwen/Qwen2.5-Omni-3B', persistence: 'sqlite_settings', control: 'input[text]', synonyms: ['omni'] },
   { key: 'omni_speaker', label: 'Voce parlante Omni/Qwen3', group: 'voce', scope: 'global', defaultValue: 'edge:it-IT-IsabellaNeural', persistence: 'sqlite_settings', control: 'select', synonyms: ['speaker'] },
+  { key: 'wake_briefing_enabled', label: 'Morning Briefing al risveglio', group: 'voce', scope: 'global', defaultValue: 'on', persistence: 'sqlite_settings', control: 'toggle', synonyms: ['briefing', 'morning', 'wake', 'sveglia', 'tts'] },
+  { key: 'wake_briefing_time', label: 'Orario Morning Briefing', group: 'voce', scope: 'global', defaultValue: '07:30', persistence: 'sqlite_settings', control: 'input[time]', synonyms: ['briefing', 'time', 'orario', 'schedule'] },
   // Dati e permessi
+  { key: 'user_city', label: 'Città per meteo e outfit locali', group: 'dati_permessi', scope: 'global', defaultValue: '', persistence: 'sqlite_settings', control: 'input[text]', synonyms: ['city', 'citta', 'meteo', 'weather', 'wardrobe'] },
   { key: 'memory_enabled', label: 'Memoria persistente attiva', group: 'dati_permessi', scope: 'global', defaultValue: 'on', persistence: 'sqlite_settings', control: 'toggle', synonyms: ['memoria', 'ricordi', 'privacy'] },
   { key: 'appFactoryConsent', label: 'Consenti App Factory (app web generate)', group: 'dati_permessi', scope: 'global', defaultValue: 'off', persistence: 'local_storage', control: 'toggle', synonyms: ['app factory', 'webapp', 'consenso', 'same-origin', 'sandbox'] },
   { key: 'web_search', label: 'Ricerca Web in tempo reale', group: 'dati_permessi', scope: 'chat', defaultValue: 'off', persistence: 'conversation_override', control: 'toggle', synonyms: ['web', 'internet', 'ricerca'] },
@@ -222,7 +225,8 @@ export const SETTINGS_CENSUS: readonly SettingCensusEntry[] = [
   { key: 'persona', label: 'Profilo agente attivo', group: 'dati_permessi', scope: 'chat', defaultValue: 'default', persistence: 'conversation_override', control: 'select', synonyms: ['persona', 'profilo', 'agente'] },
   // Aspetto
   { key: 'theme', label: 'Tema chiaro / scuro', group: 'aspetto', scope: 'global', defaultValue: 'light', persistence: 'local_storage', control: 'segmented', synonyms: ['dark', 'light', 'notte', 'giorno', 'tema'] },
-  { key: 'ui_language', label: 'Lingua interfaccia (IT/EN)', group: 'aspetto', scope: 'global', defaultValue: 'it', persistence: 'local_storage', control: 'segmented', synonyms: ['language', 'italiano', 'english', 'traduzione'] },
+  { key: 'ui_language', label: 'Lingua interfaccia (IT/EN)', group: 'aspetto', scope: 'global', defaultValue: 'en', persistence: 'local_storage', control: 'segmented', synonyms: ['language', 'italiano', 'english', 'traduzione'] },
+  { key: 'active_profile_preset', label: 'Profilo Adattivo attivo', group: 'aspetto', scope: 'global', defaultValue: 'balanced', persistence: 'sqlite_settings', control: 'select', synonyms: ['profile', 'archetype', 'athlete', 'musician', 'entrepreneur', 'adaptive'] },
   // Avanzate
   { key: 'default_device_target', label: 'Target esecuzione predefinito', group: 'avanzate', scope: 'global', defaultValue: 'server', persistence: 'sqlite_settings', control: 'cards', synonyms: ['ibrido', 'telefono', 'server', 'gpu'] },
   { key: 'smart_router', label: 'Smart router locale', group: 'avanzate', scope: 'global', defaultValue: 'off', persistence: 'sqlite_settings', control: 'toggle', synonyms: ['router', 'auto'] },

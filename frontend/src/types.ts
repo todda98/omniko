@@ -3,7 +3,24 @@
  * Estratti da App.tsx (Fase 1 refactor) — nessuna logica, solo tipi.
  */
 
-export type AppTab = 'chat' | 'apps' | 'hub' | 'media' | 'cad' | 'projects' | 'agents' | 'team' | 'pantry' | 'health' | 'dashboard' | 'programs' | 'settings';
+export type AppTab =
+  | 'chat'
+  | 'apps'
+  | 'hub'
+  | 'media'
+  | 'cad'
+  | 'projects'
+  | 'agents'
+  | 'team'
+  | 'pantry'
+  | 'health'
+  | 'dashboard'
+  | 'programs'
+  | 'calendar'
+  | 'wardrobe'
+  | 'journal'
+  | 'profile'
+  | 'settings';
 
 export interface Conversation {
   id: string;
@@ -258,6 +275,11 @@ export interface ServerStatus {
     pro_available: boolean;
     modules: Record<string, boolean>;
   };
+  adaptive_profile?: {
+    archetype: string;
+    local_only: boolean;
+    wake_briefing_due: boolean;
+  };
   llama_engine?: {
     installed: boolean;
     status: string;
@@ -342,6 +364,10 @@ export interface GlobalSettings {
   llama_kv_cache?: 'auto' | 'f16' | 'q8_0' | 'q4_0';
   llama_ple_mtp?: 'auto' | 'on' | 'off';
   llama_extra_args?: string;
+  wake_briefing_enabled?: 'on' | 'off';
+  wake_briefing_time?: string;
+  user_city?: string;
+  active_profile_preset?: string;
 }
 
 export interface MemoryItem {
@@ -532,4 +558,376 @@ export interface AgentInteraction {
   message: string;
   reply: string | null;
   created_at: string;
+}
+
+// --- Adaptive Personal OS & Hybrid Engine ----------------------------------
+
+export type ProfileArchetype =
+  | 'athlete'
+  | 'musician'
+  | 'entrepreneur'
+  | 'student'
+  | 'creative'
+  | 'balanced'
+  | 'custom'
+  | string;
+
+export interface AdaptiveRole {
+  id: string;
+  label: string;
+  category: string;
+  priority_weight: number;
+  cadence_target_per_week: number;
+  keywords: string[];
+}
+
+export interface AdaptivePreferences {
+  briefing_tone?: string;
+  briefing_time?: string;
+  wake_briefing_enabled?: boolean;
+  city?: string;
+  style_preferences?: string[];
+  active_modules?: string[];
+  hidden_modules?: string[];
+  terminology_overrides?: Record<string, string>;
+}
+
+export interface AdaptiveSignalWeights {
+  sleep: number;
+  recovery: number;
+  activity: number;
+  calendar_load: number;
+  craft_cadence: number;
+  wardrobe_weather: number;
+  gift_lookahead: number;
+  [key: string]: number;
+}
+
+export interface AdaptiveUiMetric {
+  id: string;
+  label_en: string;
+  label_it: string;
+  value?: string | number;
+  unit?: string;
+}
+
+export interface AdaptiveUiManifest {
+  owner_id: string;
+  archetype: ProfileArchetype;
+  display_role_summary: string;
+  briefing_tone: string;
+  module_priority: string[];
+  hidden_modules: string[];
+  dashboard_cards: string[];
+  key_metrics: AdaptiveUiMetric[];
+  terminology: Record<string, string>;
+  signal_weights: AdaptiveSignalWeights;
+}
+
+export interface AdaptiveProfile {
+  owner_id: string;
+  archetype: ProfileArchetype;
+  local_only: boolean;
+  roles: AdaptiveRole[];
+  goals: Array<string | Record<string, any>>;
+  preferences: AdaptivePreferences;
+  signal_weights: AdaptiveSignalWeights;
+  ui_overrides?: Record<string, any>;
+  updated_at?: string;
+  created_at?: string;
+}
+
+export interface SignalHistoryItem {
+  id: string;
+  owner_id: string;
+  date: string;
+  signal_type: string;
+  delta: number;
+  new_weight: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface DecisionFactor {
+  name: string;
+  score?: number;
+  weight?: number;
+  value?: string | number | boolean;
+  detail?: string;
+}
+
+export interface DecisionTrace {
+  engine_mode: string;
+  latency_ms: number;
+  deterministic_factors: DecisionFactor[];
+  ai_augmented: boolean;
+  ai_fallback_reason?: string | null;
+  confidence?: number;
+}
+
+export interface EnergyOverloadWarning {
+  kind: string;
+  severity: string;
+  message_en: string;
+  message_it: string;
+}
+
+export interface EnergyBudgetInsight {
+  energy_envelope: number;
+  physical_budget: number;
+  cognitive_budget: number;
+  creative_budget: number;
+  readiness_index?: number;
+  rhythm_index?: number;
+  load_index?: number;
+  calendar_load_cost?: number;
+  recommended_focus_window?: string;
+  overload_warnings: Array<EnergyOverloadWarning | string>;
+  trace?: DecisionTrace;
+}
+
+export interface PrepCascadeStep {
+  id?: string;
+  kind: string;
+  event_id?: string;
+  event_title?: string;
+  source_event?: string;
+  due_at?: string;
+  title_en?: string;
+  title_it?: string;
+  detail_en?: string;
+  detail_it?: string;
+  title?: string;
+  detail?: string;
+  priority?: string;
+  action_tab?: string;
+  items?: string[];
+}
+
+export interface PrepCascadesPayload {
+  cascades: PrepCascadeStep[];
+  count?: number;
+  horizon_hours?: number;
+  trace?: DecisionTrace;
+}
+
+export interface CraftCadenceItem {
+  role_id?: string;
+  id?: string;
+  label: string;
+  category: string;
+  priority_weight?: number;
+  sessions_last_7d: number;
+  sessions_last_30d?: number;
+  target_per_week: number;
+  streak_days: number;
+  momentum_score: number;
+  drift_days: number;
+  decay_risk?: string;
+  status: 'on_track' | 'warming_up' | 'drifting' | 'resting' | string;
+}
+
+export interface CraftCadencePayload {
+  roles: CraftCadenceItem[];
+  overall_momentum?: number;
+  trace?: DecisionTrace;
+}
+
+export interface GiftMemoryEvidence {
+  source?: string;
+  date?: string;
+  snippet: string;
+  score?: number;
+  matched_tokens?: string[];
+}
+
+export interface GiftMemoryLink {
+  occasion_id: string;
+  person_name: string;
+  relationship?: string;
+  occasion_type: string;
+  month_day?: string;
+  days_until: number;
+  budget_hint?: string;
+  evidence?: GiftMemoryEvidence[];
+  evidence_snippets?: string[];
+  candidate_gifts?: string[];
+  gift_ideas?: string[];
+}
+
+export interface GiftLinksPayload {
+  links: GiftMemoryLink[];
+  upcoming_occasions_count?: number;
+  trace?: DecisionTrace;
+}
+
+export interface HybridInsightsResponse {
+  owner_id?: string;
+  archetype?: string;
+  local_only?: boolean;
+  indirect_indices?: {
+    readiness_index?: number;
+    rhythm_index?: number;
+    load_index?: number;
+    observed_signals_count?: number;
+  };
+  energy_budget?: EnergyBudgetInsight;
+  prep_cascades?: PrepCascadesPayload | PrepCascadeStep[];
+  craft_cadence?: CraftCadencePayload | CraftCadenceItem[];
+  gift_links?: GiftLinksPayload | GiftMemoryLink[];
+  ui_manifest?: AdaptiveUiManifest;
+  trace?: DecisionTrace;
+}
+
+export interface CalendarEventItem {
+  id: string;
+  owner_id?: string;
+  uid?: string;
+  title: string;
+  description: string;
+  location: string;
+  start_at: string;
+  end_at: string;
+  all_day: boolean | number;
+  category: string;
+  recurrence: string;
+  reminder_minutes: number;
+  source: string;
+  dress_code: string;
+  energy_cost: number;
+}
+
+export interface OccasionPersonItem {
+  id: string;
+  owner_id?: string;
+  person_name: string;
+  relationship: string;
+  occasion_type: string;
+  month_day: string;
+  year?: number | null;
+  lead_days: number;
+  interests: string[];
+  notes: string;
+  budget_hint: string;
+  gift_ideas: string[];
+  days_until?: number;
+}
+
+export interface WardrobeItem {
+  id: string;
+  owner_id?: string;
+  name: string;
+  category: string;
+  colors: string[];
+  seasons: string[];
+  styles: string[];
+  warmth: number;
+  waterproof: boolean | number;
+  clean_status: 'clean' | 'worn' | 'laundry' | string;
+  wear_count: number;
+  last_worn_at: string;
+  image_data_url: string;
+  tags: string[];
+  notes: string;
+}
+
+export interface WardrobeDraft {
+  name: string;
+  category: string;
+  colors: string[];
+  seasons: string[];
+  styles: string[];
+  warmth: number;
+  waterproof?: boolean;
+  tags: string[];
+  notes?: string;
+  image_data_url?: string;
+  needs_confirmation?: boolean;
+}
+
+export interface OutfitSuggestion {
+  id?: string;
+  occasion_label?: string;
+  items: WardrobeItem[];
+  item_ids?: string[];
+  score: number;
+  reason: string;
+  weather_summary?: string;
+  breakdown?: Record<string, number>;
+  trace?: DecisionTrace;
+}
+
+export interface IndirectSignalSnapshot {
+  id?: string;
+  owner_id?: string;
+  date: string;
+  sleep_min?: number | null;
+  sleep_efficiency?: number | null;
+  steps?: number | null;
+  active_kcal?: number | null;
+  workout_min?: number | null;
+  resting_hr?: number | null;
+  hrv_ms?: number | null;
+  calendar_events_count: number;
+  calendar_busy_min: number;
+  app_turns_count: number;
+  craft_minutes: number;
+  rhythm_index: number;
+  readiness_index: number;
+  load_index: number;
+  signals?: Record<string, any>;
+}
+
+export interface DailyJournalEntry {
+  id: string;
+  owner_id?: string;
+  date: string;
+  title: string;
+  summary_md: string;
+  user_notes: string;
+  mood_score?: number | null;
+  energy_score?: number | null;
+  tags: string[];
+  signals_snapshot_id?: string;
+  generation_mode: string;
+  user_edited: boolean | number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MorningBriefing {
+  id: string;
+  owner_id?: string;
+  date: string;
+  profile_archetype: string;
+  tone: string;
+  text_md: string;
+  spoken_script: string;
+  payload?: {
+    lang?: string;
+    city?: string;
+    local_only?: boolean;
+    weather?: Record<string, any>;
+    outfit?: {
+      target_dress_code?: string;
+      outfits?: OutfitSuggestion[];
+      items?: WardrobeItem[];
+    } | null;
+    agenda?: CalendarEventItem[];
+    indirect_signals?: IndirectSignalSnapshot | null;
+    indices?: {
+      readiness_index?: number;
+      rhythm_index?: number;
+      load_index?: number;
+    } | null;
+    energy_budget?: EnergyBudgetInsight | null;
+    prep_cascades?: PrepCascadesPayload | PrepCascadeStep[];
+    cascades?: PrepCascadeStep[];
+    craft_cadence?: CraftCadencePayload | CraftCadenceItem[];
+    gift_nudges?: GiftLinksPayload | GiftMemoryLink[];
+    trace?: DecisionTrace;
+  };
+  tts_voice?: string;
+  acknowledged_at?: string;
+  created_at?: string;
 }

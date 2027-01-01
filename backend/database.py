@@ -611,6 +611,10 @@ def _init_db_on_connection(
             "llama_ple_mtp": "auto",
             "llama_extra_args": "",
             "trusted_folders": "",
+            "wake_briefing_enabled": "on",
+            "wake_briefing_time": "07:30",
+            "user_city": "",
+            "active_profile_preset": "balanced",
         }
         for k, v in defaults.items():
             cursor.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))
@@ -2939,5 +2943,45 @@ def delete_scheduled_task(task_id: str) -> bool:
         cur = conn.execute("DELETE FROM scheduled_tasks WHERE id = ?", (task_id,))
         conn.commit()
         return cur.rowcount > 0
+
+
+_OWNER_TABLES_007 = (
+    "user_adaptive_profiles",
+    "profile_signal_history",
+    "calendar_events",
+    "occasions_people",
+    "wardrobe_items",
+    "wardrobe_outfits",
+    "indirect_signal_snapshots",
+    "daily_journal_entries",
+    "morning_briefings",
+)
+
+
+def delete_owner_data(owner_id: str, conn: Optional[sqlite3.Connection] = None) -> int:
+    """Remove all `owner_id` rows across `007_adaptive_personal_os` tables."""
+    clean_owner = (owner_id or "").strip()
+    if not clean_owner:
+        return 0
+
+    def _run(c: sqlite3.Connection) -> int:
+        removed = 0
+        for tbl in _OWNER_TABLES_007:
+            exists = c.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                (tbl,),
+            ).fetchone()
+            if not exists:
+                continue
+            cur = c.execute(f"DELETE FROM {tbl} WHERE owner_id = ?", (clean_owner,))
+            removed += max(0, int(cur.rowcount or 0))
+        return removed
+
+    if conn is not None:
+        return _run(conn)
+    with get_connection() as owned_conn:
+        total = _run(owned_conn)
+        owned_conn.commit()
+        return total
 
 

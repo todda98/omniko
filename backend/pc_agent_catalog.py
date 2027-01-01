@@ -600,6 +600,37 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
     {
         "type": "function",
         "function": {
+            "name": "calendar_delete_event",
+            "description": "Delete an event by ID from the user's local Omniko Calendar.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "event_id": {"type": "string", "description": "Event ID (e.g. 'evt_...')."},
+                },
+                "required": ["event_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "journal_add_note",
+            "description": "Save a quick idea, note, or personal reflection into the user's local Omniko Journal & Ideas notebook.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "kind": {"type": "string", "description": "One of: idea, note, reflection (default 'idea')."},
+                    "title": {"type": "string", "description": "Optional short title."},
+                    "content": {"type": "string", "description": "Note or idea content."},
+                    "tags": {"type": "array", "items": {"type": "string"}, "description": "Optional tags (e.g. ['idea', 'progetto'])."},
+                },
+                "required": ["content"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "google_calendar_list_events",
             "description": "List upcoming events from connected Google Calendar (title, start/end time, location, description).",
             "parameters": {
@@ -1343,6 +1374,102 @@ AGENT_TOOLS: List[Dict[str, Any]] = [
                 },
                 "required": ["url_or_arxiv_id"],
             },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "calendar_list",
+            "description": "List local calendar events, reminders, and upcoming personal occasions (100% local SQLite). Read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "start": {"type": "string", "description": "Optional start date/ISO filter (YYYY-MM-DD)."},
+                    "end": {"type": "string", "description": "Optional end date/ISO filter (YYYY-MM-DD)."},
+                    "days": {"type": "integer", "description": "Lookahead days for upcoming occasions (default 30)."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "calendar_create_event",
+            "description": "Create an event in the local SQLite calendar (100% local, works offline; always requires user approval).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "Event title."},
+                    "start_at": {"type": "string", "description": "Start ISO timestamp or YYYY-MM-DD."},
+                    "end_at": {"type": "string", "description": "Optional end ISO timestamp."},
+                    "all_day": {"type": "boolean", "description": "True for all-day event."},
+                    "category": {"type": "string", "description": "Category: work, fitness, music, social, formal, travel, errand, general."},
+                    "location": {"type": "string", "description": "Optional location."},
+                    "description": {"type": "string", "description": "Optional notes."},
+                    "dress_code": {"type": "string", "description": "Optional dress code: casual, smart_casual, formal, sport, stage."},
+                    "energy_cost": {"type": "integer", "description": "1 (low) to 5 (high)."},
+                },
+                "required": ["title", "start_at"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "wardrobe_list",
+            "description": "List items in the local Smart Wardrobe inventory with category, warmth, and clean status. Read-only.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "wardrobe_suggest_outfit",
+            "description": "Get deterministic daily outfit suggestions matched to weather, calendar events, and adaptive profile. Read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date": {"type": "string", "description": "Target date YYYY-MM-DD (default today)."},
+                    "occasion": {"type": "string", "description": "Optional occasion or dress code (casual, smart_casual, formal, sport, stage)."},
+                    "city": {"type": "string", "description": "Optional city override for weather."},
+                    "lang": {"type": "string", "description": "Response language ('en' or 'it')."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "journal_summary",
+            "description": "Read recent Daily Journal entries and today's non-GPS indirect signal indices (readiness, rhythm, load). Read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "days": {"type": "integer", "description": "Lookback days (default 7, max 60)."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "briefing_today",
+            "description": "Get or generate today's profile-adapted Morning Briefing (weather, outfit, agenda, energy budget, cascades). Read-only.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lang": {"type": "string", "description": "Briefing language ('en' or 'it')."},
+                    "city": {"type": "string", "description": "Optional city override."},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "profile_get",
+            "description": "Inspect the active user's Adaptive Profile (archetype, custom roles, goals, signal weights, and UI manifest). Read-only.",
+            "parameters": {"type": "object", "properties": {}},
         },
     },
 ]

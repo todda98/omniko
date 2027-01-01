@@ -8,7 +8,8 @@ credenziali di release. Lo stato qui riportato è allineato alla tabella di
 aggiornati entrambi i documenti.
 
 Legenda dello stato: **Aperto**, **In corso**, **Parziale** (esiste una base o
-una mitigazione, manca la chiusura), **Bloccato da credenziale** (serve un
+una mitigazione, manca la chiusura), **Completato** (implementato e coperto da
+test automatici in questo repository), **Bloccato da credenziale** (serve un
 certificato, un segreto o un accesso esterno; il codice può essere pronto ma
 la firma reale va verificata nel repository). Quando un dato non è verificabile
 in locale viene marcato `DA VERIFICARE NEL REPO`.
@@ -75,7 +76,9 @@ in locale viene marcato `DA VERIFICARE NEL REPO`.
   estrazione memorie e chiamanti TTS del frontend vanno tenuti sotto controllo
   e verificati con test di rete finta.
 - **Stato:** Parziale. In `FEATURES.md` il gateway OpenAI-compatible è **Beta**
-  con nota "non applica `local_only`"; la matrice completa dei residui è in
+  con nota "non applica `local_only`"; meteo (`weather.py`), TTS del Morning
+  Briefing (`voice_engine.py`), orchestratore ibrido e sync Google Calendar
+  applicano già il blocco `local_only`. La matrice completa dei residui è in
   [`PRIVACY_ENFORCEMENT.md`](PRIVACY_ENFORCEMENT.md).
 - **Criterio di uscita:** ogni canale elencato in `PRIVACY_ENFORCEMENT.md` ha un
   gate o un'eccezione documentata; con `local_only` attivo il gateway rifiuta i
@@ -157,9 +160,65 @@ in locale viene marcato `DA VERIFICARE NEL REPO`.
   del token e nessun accesso in chiaro ai prompt/dati utente lato relay.
 - **Issue:** —.
 
+### 10. Redesign Media Studio (esperienza "New Chat per immagini")
+
+- **Problema:** l'interfaccia precedente di **Studio** mostrava troppi modelli
+  e controlli insieme, risultando dispersiva.
+- **Stato:** Completato (UI, state helper e test unitari in `frontend/`).
+- **Implementazione raggiunta:**
+  - Apertura diretta sul **composer immagini** stile *New Chat* in
+    `frontend/src/views/MediaStudioView.tsx`.
+  - **Tendina unica (`<select id="media-model-select">`)** per scegliere il
+    modello con sincronizzazione automatica di step, guidance e backend
+    (`Local GPU` / `Colab GPU`).
+  - **Galleria rapida** (`getQuickGalleryItems(gallery, 5)` in
+    `frontend/src/lib/mediaStudioState.ts`) con le ultime 4–5 immagini
+    generate subito sotto il composer e modale completa per ricerca/confronto.
+  - Controlli avanzati (aspect ratio, steps, CFG, seed, LoRA, inpainting)
+    compressi e collassati di default; copertura bilingue EN default + IT.
+- **Issue:** —.
+
+### 11. Assistente Personale adattivo (`Motore Ibrido`, `Profilo Polimorfico`, `Morning Briefing`, `Calendario`, `Guardaroba` & `Daily Journal`)
+
+- **Problema:** il geofencing grezzo ("entra/esci da una zona") non chiariva
+  all'utente il valore reale di un assistente personale locale capace di
+  adattarsi a qualsiasi identità e collegare i domini quotidiani.
+- **Stato:** Completato nel Core Open-Source (`omnilocal.ai`, AGPL-3.0,
+  verificato anche con `OMNILOCAL_DISABLE_PRO=1`) con integrazioni opzionali
+  verso `omnilocal_pro/`. Architettura completa in
+  [`HYBRID_ENGINE_ARCHITECTURE.md`](HYBRID_ENGINE_ARCHITECTURE.md).
+- **Implementazione raggiunta:**
+  - **Motore decisionale ibrido Algoritmo vs AI (`backend/hybrid_engine/`):**
+    pipeline deterministiche/statistiche/a grafo `< 50 ms` con `DecisionTrace`
+    spiegabile (`Energy & Cognitive Budgeter`, `Preparation Cascades 72h`,
+    `Craft & Passion Cadence Tracker`, `Gift-Memory Linker`) + orchestrazione
+    AI locale opzionale e fallback deterministici offline/`local_only`.
+  - **Profilo Adattivo Polimorfico (`backend/features/profile/`, `ProfileStudioView.tsx`, `useAdaptiveProfile.ts`):**
+    6 archetipi iniziali (`athlete`, `musician`, `entrepreneur`, `student`,
+    `creative`, `balanced`) più combinazioni multi-ruolo arbitrarie, evoluzione
+    pesi EMA (`alpha = 0.15`, log in `profile_signal_history`) e
+    `AdaptiveUiManifest` che adatta dashboard, app, briefing e terminologia.
+  - **Morning Voice & Text Briefing (`backend/features/briefing/`, `BriefingBanner.tsx`):**
+    check idempotente al risveglio/primo sblocco (`wake-check`), TTS locale con
+    fallback `local_only` (`piper` → `qwen3` → `luxtts`) e notifiche OS
+    (Windows tray `DesktopJsApi.notify` e Android Capacitor).
+  - **Calendario & Occasioni (`backend/features/calendar/`, `CalendarView.tsx`):**
+    agenda locale, import/export RFC-5545 `.ics`, ricorrenze limitate,
+    compleanni/ricorrenze con lookahead circolare `MM-DD`, proposte regalo
+    dalla memoria locale e sync opzionale Google Calendar (Pro, bloccato con
+    `local_only`).
+  - **Guardaroba Intelligente (`backend/features/wardrobe/`, `WardrobeView.tsx`):**
+    inventario capi con import foto/tag a conferma esplicita, wear tracking e
+    matching outfit deterministico su meteo (`weather_cache`), agenda e profilo.
+  - **Daily Journal & Segnali indiretti (`backend/features/journal/`, `JournalView.tsx`):**
+    sintesi giornaliera modificabile/eliminabile basata su segnali passivi
+    non-GPS (sonno, passi, workout, agenda, interazioni locali) collegata a
+    `scheduled_blueprints.py`, `agent_scheduler.py` e `device_bridge.py` (Pro).
+- **Issue:** —.
+
 ## Later
 
-### 9. Inventario licenze di terze parti e compliance AGPL
+### 12. Inventario licenze di terze parti e compliance AGPL
 
 - **Problema:** la licenza del progetto è AGPL-3.0, ma un inventario
   automatico delle licenze delle dipendenze e degli asset di terze parti non è
@@ -172,7 +231,7 @@ in locale viene marcato `DA VERIFICARE NEL REPO`.
   segnalate in [`LICENSING.md`](LICENSING.md).
 - **Issue:** —.
 
-### 10. Pulizia dei caratteri non UTF-8 residui e uniformità documentale
+### 13. Pulizia dei caratteri non UTF-8 residui e uniformità documentale
 
 - **Problema:** esistono ancora caratteri non UTF-8 in documenti e commenti
   storici (per esempio in voci vecchie del changelog), con rischio di
@@ -184,7 +243,7 @@ in locale viene marcato `DA VERIFICARE NEL REPO`.
   senza perdere informazioni; nessun BOM non voluto nei file di configurazione.
 - **Issue:** —.
 
-### 11. Manutenzione continuativa della roadmap e delle matrici
+### 14. Manutenzione continuativa della roadmap e delle matrici
 
 - **Problema:** una roadmap senza manutenzione si scollega dalle funzionalità e
   dai test reali; i criteri di uscita possono diventare obsoleti.

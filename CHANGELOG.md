@@ -7,6 +7,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.0.0/)
 
 ## [Unreleased]
 
+## [3.1.0] - 2027-01-01
+### Added
+- **Hybrid Decision Engine (Algorithm vs AI) & Polymorphic Adaptive Profile (`backend/hybrid_engine/`, `backend/features/profile/`, `ProfileStudioView.tsx`):** `< 50 ms` zero-token deterministic/statistical/graph core with explainable `DecisionTrace`, 6 profile presets (`athlete`, `musician`, `entrepreneur`, `student`, `creative`, `balanced`) + custom multi-role combinations, EMA passive weight evolution, and bounded local LLM synthesis with offline/`local_only` deterministic fallbacks.
+- **Calendar & Occasions (`backend/features/calendar/`, `CalendarView.tsx`):** Local agenda, RFC-5545 `.ics` import/export, recurring `MM-DD` birthdays/anniversaries, and Serendipity Gift-Memory Linker.
+- **Smart Wardrobe (`backend/features/wardrobe/`, `WardrobeView.tsx`):** Evolution of Pantry with photo capture draft confirmation (`/import/photo` → `/import/confirm`) and weather/agenda-aware outfit suggestions.
+- **Daily Journal & Indirect Signals (`backend/features/journal/`, `JournalView.tsx`):** Editable/deletable local daily journal synthesized from passive indirect signals (sleep, steps, workouts, calendar load, app cadence) instead of raw GPS geofencing.
+- **Morning Voice & Text Briefing (`backend/features/briefing/`, `BriefingBanner.tsx`):** Idempotent `wake-check`, profile-adapted tone, local TTS playback, and native Windows + Android OS notifications.
+- **4 Distinctive Adaptive Insights (`AdaptiveInsightCards.tsx`):** Energy & Cognitive Budgeter, 72h Preparation Cascades, Passive-Signal Craft Cadence Tracker, and Serendipity Gift-Memory Linker.
+- **Media Studio Redesign (`MediaStudioView.tsx`):** Direct "New Chat"-style image composer, unified `#media-model-select` dropdown, 4–5 image Quick Gallery directly under the composer, and collapsible advanced controls.
+- **Scheduled Jobs (16 Hermes Blueprints) & Messaging Gateway (`scheduled_blueprints.py`, `messaging_gateway.py`, `ScheduledJobsPanel.tsx`, `MessagingChannelsPanel.tsx`):** 16 zero-cron scheduled job presets and step-by-step Messaging connectors for Telegram, Discord, WhatsApp Cloud API, Home Assistant, and generic Webhooks, plus unified Desktop/Android OS notifications (`NotificationsCard.tsx`).
+
 ## [3.0.1] - 2027-01-01
 ### Added
 - **1-Click Cloudflare Quick Tunnel (`backend/tunnel_manager.py`, `RemoteTunnelCard.tsx`):** Temporary HTTPS remote access from **Settings → Remote & LAN** without Tailscale, VPN on the phone, or router port forwarding, with QR pairing and automatic `api_token` safety check.

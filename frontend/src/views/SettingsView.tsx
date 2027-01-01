@@ -61,6 +61,7 @@ import { HelpPopover } from '../components/HelpPopover';
 import { useAppFactoryConsent } from '../hooks/useAppFactoryConsent';
 import { useI18n } from '../lib/i18n';
 import { SettingsAppearanceCard } from '../components/settings/SettingsAppearanceCard';
+import { NotificationsCard } from '../components/NotificationsCard';
 import { SettingsConnectionGroup } from '../components/settings/SettingsConnectionGroup';
 import { SettingsModelsGroup } from '../components/settings/SettingsModelsGroup';
 import { SECTION_CATEGORY, SETTINGS_GROUPS, searchSettingsSections } from '../lib/settingsRegistry';
@@ -1217,7 +1218,12 @@ export function SettingsView(props: SettingsViewProps) {
           )}
 
           {/* CONTENUTO MIRATO DEL SOTTOMENU */}
-          {showSec('sec-aspetto') && <SettingsAppearanceCard />}
+          {showSec('sec-aspetto') && (
+            <div className="space-y-4">
+              <SettingsAppearanceCard />
+              <NotificationsCard />
+            </div>
+          )}
 
           {showSec('sec-server') && (
             <SettingsConnectionGroup>

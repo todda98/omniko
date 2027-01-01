@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CalendarClock, Camera, Check, Loader2, Mic, Package, Plus, RefreshCw, ShoppingCart, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Camera, Check, Loader2, Mic, Package, Plus, RefreshCw, Shirt, ShoppingCart, Sparkles, Square, Trash2, X } from 'lucide-react';
 import { imageFileToResizedDataUrl } from '../lib/imageResize';
 import { ensureMicPermission, micBlockReason } from '../lib/micPermission';
 import { useI18n } from '../lib/i18n';
+import type { AppTab } from '../types';
 
 interface Props {
   getApi: (path: string) => string;
+  onOpenTab?: (tab: AppTab) => void;
 }
 
 const CARD = 'bg-white border border-[#E7E3DA] rounded-2xl';
@@ -81,7 +83,7 @@ function toDraftItem(raw: any): DraftItem {
   };
 }
 
-export function PantryView({ getApi }: Props) {
+export function PantryView({ getApi, onOpenTab }: Props) {
   const { lang, L } = useI18n();
   const catLabel = (c?: string) => (c ? (lang === 'en' ? PANTRY_CATEGORY_EN[c] || c : c) : '');
   const [data, setData] = useState<any>(null);
@@ -408,6 +410,16 @@ export function PantryView({ getApi }: Props) {
             <button type="button" className={BTN_SOFT} onClick={() => void load()} disabled={busy}>
               <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> {L('Aggiorna', 'Refresh')}
             </button>
+            {onOpenTab && (
+              <>
+                <button type="button" className={BTN_SOFT} onClick={() => onOpenTab('wardrobe')}>
+                  <Shirt className="h-3.5 w-3.5" /> {L('Guardaroba', 'Wardrobe')}
+                </button>
+                <button type="button" className={BTN_SOFT} onClick={() => onOpenTab('dashboard')}>
+                  <Sparkles className="h-3.5 w-3.5" /> {L('Cascate 72h', 'Prep Cascades')}
+                </button>
+              </>
+            )}
           </div>
         </div>
 

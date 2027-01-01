@@ -26,6 +26,8 @@ interface HeaderBarProps {
   getApi: (path: string) => string;
   onOpenConversation?: (id: string) => void | Promise<void>;
   onOpenSearch?: () => void;
+  onOpenModelPicker?: () => void;
+  adaptiveLabel?: string;
 }
 
 /**
@@ -52,6 +54,8 @@ export function HeaderBar({
   getApi,
   onOpenConversation,
   onOpenSearch,
+  onOpenModelPicker,
+  adaptiveLabel,
 }: HeaderBarProps) {
   const { t, L } = useI18n();
   const [dark, setDark] = useState(() => getTheme() === 'dark');
@@ -69,9 +73,7 @@ export function HeaderBar({
   const [widgetState, setWidgetState] = useState<'idle' | 'busy' | 'ok' | 'chat' | 'err'>('idle');
   const routeMeta = getNavRoute(activeTab);
   const backTarget = getNavBackTarget(activeTab);
-  const showBackButton = Boolean(
-    backTarget && (activeTab === 'pantry' || activeTab === 'health' || activeTab === 'dashboard' || activeTab === 'programs' || activeTab === 'hub'),
-  );
+  const showBackButton = Boolean(backTarget && backTarget !== activeTab);
 
   useEffect(() => {
     setDetailOpen(false);
@@ -196,6 +198,30 @@ export function HeaderBar({
           </div>
 
           <div className="flex items-center gap-1.5 min-w-0 justify-end shrink-0">
+            {hasNavAction(activeTab, 'image_model_picker') && onOpenModelPicker && (
+              <button
+                type="button"
+                onClick={onOpenModelPicker}
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-xs font-medium leading-none text-zinc-700 transition-colors cursor-pointer shrink-0"
+                title={L('Scegli modello immagine', 'Choose image model')}
+              >
+                <Boxes className="h-3.5 w-3.5 shrink-0" />
+                <span>{L('Modello', 'Model')}</span>
+              </button>
+            )}
+
+            {adaptiveLabel && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[#ECE9E2] text-xs font-medium leading-none transition-opacity hover:opacity-90 cursor-pointer shrink-0 max-w-[170px]"
+                style={{ backgroundColor: 'var(--ol-mint)', color: 'var(--ol-accent)' }}
+                title={L('Apri Spazio Personale', 'Open My Space')}
+              >
+                <span className="truncate">{adaptiveLabel}</span>
+              </button>
+            )}
+
             {onOpenSearch && (
               <button
                 type="button"

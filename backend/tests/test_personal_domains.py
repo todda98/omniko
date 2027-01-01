@@ -11,6 +11,15 @@ import memory_v2
 import personas
 
 
+@pytest.fixture(autouse=True)
+def _isolate_personal_domains_db(tmp_path, monkeypatch):
+    import database
+    tmp_db = tmp_path / "test_personal_domains.db"
+    monkeypatch.setattr(database, "DB_PATH", tmp_db)
+    database.init_db()
+    yield
+
+
 def test_persona_profiles_have_domain_and_whitelists():
     salute = personas.get_persona_profile("salute")
     assert salute["domain"] == "health"

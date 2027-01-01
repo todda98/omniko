@@ -8,10 +8,13 @@ import {
   Download,
   Image as ImageIcon,
   Layers,
+  Paperclip,
   RefreshCw,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Star,
   Terminal,
   Trash2,
   Upload,
@@ -23,7 +26,7 @@ import type { ApiUrlResolver } from '../lib/api';
 import { copyTextUniversal } from '../lib/clipboard';
 import { withApiToken } from '../lib/server';
 import type { MediaBusyNotice } from '../hooks/useMediaStudio';
-import { isMediaJobBusyUi, isMediaJobGpuActive } from '../lib/mediaStudioState';
+import { getQuickGalleryItems, isMediaJobBusyUi, isMediaJobGpuActive } from '../lib/mediaStudioState';
 import { useI18n } from '../lib/i18n';
 import { ModelDiscoverBar } from '../ModelDiscoverBar';
 
@@ -80,6 +83,8 @@ interface MediaStudioViewProps {
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onClearInputImage: () => void;
   onApplyImageAsReference: (item: GalleryItem) => void;
+  onReusePrompt?: (item: GalleryItem) => void;
+  onSelectImageModel?: (id: string) => void;
   onEnhancePrompt: () => void;
   onGenerateImage: () => void;
   onCancelMedia: () => void;
@@ -152,6 +157,8 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     onImageUpload,
     onClearInputImage,
     onApplyImageAsReference,
+    onReusePrompt,
+    onSelectImageModel,
     onEnhancePrompt,
     onGenerateImage,
     onCancelMedia,
@@ -170,18 +177,30 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     onConnectColab,
   } = props;
 
-  const { t } = useI18n();
-  // --- Galleria: ricerca + modalità confronto ---
+  const { t, L } = useI18n();
+
+  // Full gallery & 2-image compare modal state
+  const [fullGalleryOpen, setFullGalleryOpen] = useState(false);
   const [galleryQuery, setGalleryQuery] = useState('');
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showCompare, setShowCompare] = useState(false);
+
+  const visibleModels = imageModels.filter(m => computeBackend === 'colab' || !m.colab_only);
+  const selectedModelCfg = imageModels.find(m => m.id === selectedImageModel);
+  const is3dSelected = selectedModelCfg?.media_type === '3d' || selectedImageModel === 'Hunyuan3D-2';
+  const canSubmitMedia =
+    (Boolean(imagePrompt.trim()) || (is3dSelected && Boolean(inputImage))) &&
+    !isMediaJobBusyUi(mediaJob.status);
+
+  const quickItems = getQuickGalleryItems(gallery, 5);
 
   const filteredGallery = gallery.filter(g => {
     const q = galleryQuery.trim().toLowerCase();
     if (!q) return true;
     return g.prompt.toLowerCase().includes(q) || (g.model_name || '').toLowerCase().includes(q);
   });
+
   const compareItems = compareIds
     .map(id => gallery.find(g => g.id === id))
     .filter((g): g is GalleryItem => Boolean(g));
@@ -190,6 +209,35 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     setCompareIds(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= 2 ? [prev[1], id] : [...prev, id],
     );
+  };
+
+  const handleModelDropdownChange = (modelId: string) => {
+    if (onSelectImageModel) {
+      onSelectImageModel(modelId);
+      return;
+    }
+    setSelectedImageModel(modelId);
+    const m = imageModels.find(item => item.id === modelId);
+    if (m) {
+      setMediaSteps(m.default_steps);
+      setMediaGuidance(m.default_guidance);
+      if (m.colab_only && computeBackend !== 'colab') {
+        setComputeBackend('colab');
+      }
+    }
+  };
+
+  const handleReusePrompt = (item: GalleryItem) => {
+    if (onReusePrompt) {
+      onReusePrompt(item);
+      return;
+    }
+    if (item.prompt) setImagePrompt(item.prompt);
+    if (item.model_id && imageModels.some(m => m.id === item.model_id)) {
+      handleModelDropdownChange(item.model_id);
+    }
+    setSelectedGalleryItem(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const compareRows = (a: GalleryItem, b: GalleryItem) => [
@@ -201,294 +249,106 @@ export function MediaStudioView(props: MediaStudioViewProps) {
     { label: t('paramPrompt'), a: a.prompt, b: b.prompt, changed: a.prompt !== b.prompt },
   ];
 
-  const selectedModelCfg = imageModels.find(m => m.id === selectedImageModel);
-  const is3dSelected = selectedModelCfg?.media_type === '3d' || selectedImageModel === 'Hunyuan3D-2';
-  const canSubmitMedia =
-    (Boolean(imagePrompt.trim()) || (is3dSelected && Boolean(inputImage))) &&
-    !isMediaJobBusyUi(mediaJob.status);
+  const isDefaultModel = (settings.default_image_model || selectedImageModel) === selectedImageModel;
 
   return (
-    <div className="flex-1 p-4 sm:p-6 safe-bottom-padding overflow-y-auto max-w-5xl mx-auto w-full space-y-6">
-      {/* CARD 1: SELETTORE MODELLO DI IMMAGINE */}
-      <div className="rounded-2xl border border-[#ECE9E2] bg-white p-5 space-y-4 shadow-lg backdrop-blur-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#ECE9E2] pb-3">
-          <div>
-            <h3 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
-              <Wand2 className="h-5 w-5 text-blue-700" />
-              Studio Generazione Immagini & Arte Locale
-            </h3>
-            <p className="text-xs text-zinc-600 mt-0.5">
+    <div className="flex-1 px-3 sm:px-6 py-4 sm:py-6 safe-bottom-padding overflow-y-auto max-w-4xl mx-auto w-full space-y-5">
+      {/* 1. COMPACT HEADER BAR */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600/10 text-blue-700 shrink-0">
+            <Wand2 className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold tracking-tight text-zinc-900 truncate">
+              {L('Media Studio', 'Media Studio')}
+            </h1>
+            <p className="text-[11px] text-zinc-500 truncate">
               {computeBackend === 'colab'
-                ? 'Genera foto e video su Google Colab Pro (L4/A100/T4) con cache modelli salvata su Google Drive — senza scaricare Qwen dalla tua GPU locale.'
-                : `Genera foto, illustrazioni e concept art con accelerazione nativa su ${serverGpuName} (${serverGpuVram}).`}
+                ? L('Google Colab GPU + cache Google Drive', 'Google Colab GPU + Google Drive cache')
+                : `${serverGpuName} (${serverGpuVram})`}
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="inline-flex rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-0.5">
-              <button
-                type="button"
-                onClick={() => setComputeBackend('local')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  computeBackend === 'local'
-                    ? 'bg-white text-zinc-900 shadow-sm border border-[#ECE9E2]'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                GPU Locale
-              </button>
-              <button
-                type="button"
-                onClick={() => setComputeBackend('colab')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                  computeBackend === 'colab'
-                    ? 'bg-amber-500 text-white shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-900'
-                }`}
-              >
-                Google Colab GPU (Drive)
-              </button>
-            </div>
-            {computeBackend === 'local' && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 border border-emerald-500/30 flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                GPU Arbiter Attivo
-              </span>
-            )}
-          </div>
         </div>
 
-        {/* BARRA GOOGLE COLAB PRO + CACHE GOOGLE DRIVE */}
-        {computeBackend === 'colab' && (
-          <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap text-xs font-semibold text-amber-950">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    colabStatus.browser_connected ? 'bg-emerald-600' : 'bg-amber-500 animate-pulse'
-                  }`}
-                />
-                <span>
-                  {colabStatus.browser_connected
-                    ? `Google Colab GPU connesso (${colabStatus.tools_count} tool notebook attivi)`
-                    : 'Google Colab GPU pronto — collega la scheda browser per iniziare'}
-                </span>
-              </div>
-              <label className="inline-flex items-center gap-2 text-[11px] text-amber-900 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={useDriveCache}
-                  onChange={e => setUseDriveCache(e.target.checked)}
-                />
-                <span>
-                  Salva modelli e output su Google Drive (
-                  <code className="font-mono text-[10px]">MyDrive/omnilocal_models</code>) — scarica ogni modello una volta sola
-                </span>
-              </label>
-            </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex rounded-xl border border-[#ECE9E2] bg-white p-0.5">
             <button
               type="button"
-              onClick={onConnectColab}
-              disabled={colabConnecting}
-              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+              onClick={() => setComputeBackend('local')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                computeBackend === 'local'
+                  ? 'bg-zinc-900 text-white'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
             >
-              {colabConnecting
-                ? 'Pairing Colab (60s)...'
-                : colabStatus.browser_connected
-                  ? 'Ricollega Colab'
-                  : 'Apri Colab & Collega'}
+              {L('GPU Locale', 'Local GPU')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setComputeBackend('colab')}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                computeBackend === 'colab'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              {L('Colab GPU', 'Colab GPU')}
             </button>
           </div>
-        )}
-
-        {/* SELEZIONE MODELLO */}
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-zinc-700 uppercase tracking-wider flex items-center justify-between">
-            <span>Scegli il Modello di Generazione:</span>
-            <span className="text-[11px] font-normal text-blue-700">
-              {computeBackend === 'colab'
-                ? 'Google Colab Pro GPU • Modelli su Google Drive'
-                : `${serverGpuName} (${serverGpuVram})`}
+          {computeBackend === 'local' && (
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+              {L('Arbiter Attivo', 'GPU Ready')}
             </span>
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {imageModels.filter(m => computeBackend === 'colab' || !m.colab_only).map(m => {
-              const isSelected = selectedImageModel === m.id;
-              return (
-                <div
-                  key={m.id}
-                  onClick={() => {
-                    setSelectedImageModel(m.id);
-                    setMediaSteps(m.default_steps);
-                    setMediaGuidance(m.default_guidance);
-                    if (m.colab_only && computeBackend !== 'colab') {
-                      setComputeBackend('colab');
-                    }
-                  }}
-                  className={`relative rounded-xl p-3.5 border cursor-pointer transition-all duration-200 flex flex-col justify-between ${
-                    isSelected
-                      ? 'bg-blue-50/80 border-blue-600 ring-1 ring-blue-600/35 shadow-md'
-                      : 'bg-[#FBFAF7] border-[#ECE9E2] hover:border-[#ECE9E2] hover:bg-white'
-                  }`}
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm text-zinc-900">{m.name}</span>
-                      {isSelected && <span className="h-2 w-2 rounded-full bg-blue-600"></span>}
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-blue-600/10 text-blue-700 border border-blue-600/30">
-                        {m.badge}
-                      </span>
-                      {computeBackend === 'colab' || m.colab_only ? (
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-800 border border-amber-500/40">
-                          {useDriveCache ? '☁️ Cache su Google Drive' : '☁️ Esegui su Colab GPU'}
-                        </span>
-                      ) : m.is_cached ? (
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-700 border border-emerald-500/40">
-                          ⚡ Pronto Offline (0s attesa)
-                        </span>
-                      ) : m.cached_gb && m.cached_gb > 0 ? (
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/20 text-sky-700 border border-cyan-500/40">
-                          💾 {m.cached_gb} GB già su PC (mancano ~{((m.total_gb || 23.2) - m.cached_gb).toFixed(1)} GB)
-                        </span>
-                      ) : (
-                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-700 border border-amber-500/30">
-                          🌐 Download Richiesto
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-zinc-600 line-clamp-3 leading-relaxed">{m.description}</p>
-                  </div>
-
-                  <div className="mt-3 pt-2 border-t border-[#ECE9E2] flex items-center justify-between text-[10px] text-zinc-500 font-medium">
-                    <span>VRAM: ~{Math.round(m.vram_mb / 1024)} GB • {m.default_steps} Passi</span>
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        const newS = { ...settings, default_image_model: m.id };
-                        setSettings(newS);
-                        setSelectedImageModel(m.id);
-                        onSaveGlobalSettings(newS);
-                      }}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer ${
-                        (settings.default_image_model || selectedImageModel) === m.id
-                          ? 'bg-amber-500/20 text-amber-700 border border-amber-500/40'
-                          : 'bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-600 hover:text-zinc-800 border border-[#ECE9E2]'
-                      }`}
-                      title="Imposta questo modello come predefinito per tutte le future sessioni"
-                    >
-                      {(settings.default_image_model || selectedImageModel) === m.id ? '⭐ Predefinito' : 'Imposta Predefinito'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="pt-2">
-            <ModelDiscoverBar
-              kind="image"
-              getApi={getApi}
-              hwLabel={serverGpuName}
-              onImageModelSelected={(repoId, isTurbo) => {
-                onFetchImageModels();
-                setSelectedImageModel(repoId);
-                setMediaSteps(isTurbo ? 4 : 24);
-                setMediaGuidance(isTurbo ? 0.0 : 5.5);
-              }}
-            />
-          </div>
+          )}
         </div>
+      </div>
 
-        {/* CARD 2: PROMPT & ASPECT RATIO & IMAGE-TO-IMAGE */}
-        <div className="space-y-4 pt-2">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
-                <ImageIcon className="h-4 w-4 text-blue-700" />
-                <span>
-                  {is3dSelected
-                    ? 'Foto di Partenza per Modello 3D (.GLB):'
-                    : 'Foto di Partenza (Image Editing / Variazione):'}
-                </span>
-              </label>
-              <span
-                className={`text-[10px] font-medium ${
-                  is3dSelected
-                    ? inputImage
-                      ? 'text-emerald-700 font-semibold'
-                      : 'text-amber-700 font-semibold'
-                    : 'text-zinc-500'
-                }`}
-              >
-                {is3dSelected
-                  ? inputImage
-                    ? '✓ Pronta per Hunyuan3D-2 (Foto → .GLB)'
-                    : 'Obbligatoria per Hunyuan3D-2 (Foto → .GLB)'
-                  : 'Opzionale (Qwen / Wan I2V / Hunyuan3D)'}
+      {computeBackend === 'colab' && (
+        <div className="rounded-2xl border border-amber-300/70 bg-amber-50/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-950">
+              <span className={`h-2 w-2 rounded-full ${colabStatus.browser_connected ? 'bg-emerald-600' : 'bg-amber-500 animate-pulse'}`} />
+              <span>
+                {colabStatus.browser_connected
+                  ? L(`Google Colab connesso (${colabStatus.tools_count} tool)`, `Google Colab connected (${colabStatus.tools_count} tools)`)
+                  : L('Collega la scheda browser Google Colab per generare', 'Connect your Google Colab browser tab to generate')}
               </span>
             </div>
+            <label className="inline-flex items-center gap-2 text-[11px] text-amber-900 cursor-pointer">
+              <input type="checkbox" checked={useDriveCache} onChange={e => setUseDriveCache(e.target.checked)} />
+              <span>{L('Cache modelli e output su Google Drive', 'Cache models & outputs on Google Drive')}</span>
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={onConnectColab}
+            disabled={colabConnecting}
+            className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+          >
+            {colabConnecting
+              ? L('Pairing Colab (60s)...', 'Pairing Colab (60s)...')
+              : colabStatus.browser_connected
+                ? L('Ricollega Colab', 'Reconnect Colab')
+                : L('Apri Colab & Collega', 'Open Colab & Connect')}
+          </button>
+        </div>
+      )}
 
-            {!inputImage ? (
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-[#ECE9E2] hover:border-blue-600/50 hover:bg-blue-50/80 rounded-xl p-3 flex flex-col sm:flex-row items-center justify-center gap-3 cursor-pointer transition-all text-center sm:text-left group"
-              >
-                <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onImageUpload} />
-                <div className="h-8 w-8 rounded-full bg-[#F3F1EA] group-hover:bg-blue-600/10 text-zinc-600 group-hover:text-blue-700 flex items-center justify-center transition-colors shrink-0">
-                  <Upload className="h-4 w-4" />
+      {/* 2. "NEW CHAT"-STYLE COMPOSER CARD */}
+      <div className="rounded-3xl border border-[#E7E3DA] bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        {/* Reference image pill if attached */}
+        {inputImage && (
+          <div className="p-2.5 rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src={inputImage} alt={L('Riferimento', 'Reference')} className="h-11 w-11 rounded-xl object-cover border border-[#ECE9E2] shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-zinc-900 truncate">
+                  {inputImageName || L('Foto di riferimento', 'Reference photo')}
                 </div>
-                <div>
-                  <div className="text-xs font-medium text-zinc-800 group-hover:text-blue-700">
-                    Carica una foto dal dispositivo per modificarla con un prompt
-                  </div>
-                  <div className="text-[10px] text-zinc-500">
-                    Oppure clicca &quot;Modifica&quot; su qualsiasi immagine nella galleria locale sotto
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-600/40 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img src={inputImage} alt="Reference" className="h-14 w-14 object-cover rounded-lg border border-blue-600/40 shadow-sm shrink-0" />
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-blue-600/12 text-blue-700 border border-blue-600/40">
-                          Foto Base Attiva
-                        </span>
-                        <span className="text-xs font-medium text-zinc-800 truncate">{inputImageName || 'Foto selezionata'}</span>
-                      </div>
-                      <p className="text-[11px] text-zinc-600 leading-snug">
-                        Il modello Qwen3-VL 8B analizzerà questa immagine per applicare le modifiche richieste nel prompt.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={onClearInputImage}
-                    className="p-1.5 rounded-lg text-zinc-600 hover:text-red-700 hover:bg-[#F3F1EA] transition-colors shrink-0"
-                    title="Rimuovi foto di partenza"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="pt-2 border-t border-blue-600/20 space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-zinc-700 font-medium">Intensità Modifica (Denoise):</span>
-                    <span className="font-semibold text-blue-700">
-                      {Math.round(inputImageDenoise * 100)}%{' '}
-                      {inputImageDenoise >= 0.95
-                        ? '(Sfondo & Scena nuova col soggetto)'
-                        : inputImageDenoise <= 0.5
-                          ? '(Ritocchi minimi alla foto)'
-                          : '(Trasformazione parziale)'}
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2 text-[11px] text-zinc-500">
+                  <span>{L('Denoise', 'Denoise')}: {Math.round(inputImageDenoise * 100)}%</span>
                   <input
                     type="range"
                     min="0.2"
@@ -496,298 +356,149 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                     step="0.05"
                     value={inputImageDenoise}
                     onChange={e => setInputImageDenoise(parseFloat(e.target.value))}
-                    className="w-full accent-purple-500 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer"
+                    className="w-24 accent-zinc-900 h-1 cursor-pointer"
                   />
-                  <p className="text-[10px] text-zinc-600">
-                    {inputImageDenoise >= 0.9
-                      ? '💡 Ideale per cambiare completamente ambiente (es. dal divano alla spiaggia) preservando il soggetto.'
-                      : '💡 Ideale per piccole modifiche preservando la stanza e la composizione originaria.'}
-                  </p>
                 </div>
               </div>
-            )}
-
-            {/* Fase 5.3: maschera inpainting — solo con foto di partenza */}
-            {inputImage && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
-                    <ImageIcon className="h-4 w-4 text-purple-700" />
-                    <span>Maschera Inpainting:</span>
-                  </label>
-                  <span className="text-[10px] text-zinc-500 font-medium">Bianco = zona da rigenerare</span>
-                </div>
-                {!maskImage ? (
-                  <div
-                    onClick={() => maskInputRef.current?.click()}
-                    className="border-2 border-dashed border-[#ECE9E2] hover:border-purple-600/50 hover:bg-purple-50/80 rounded-xl p-2.5 flex items-center justify-center gap-2 cursor-pointer transition-all group"
-                  >
-                    <input ref={maskInputRef} type="file" accept="image/*" className="hidden" onChange={onMaskUpload} />
-                    <Upload className="h-3.5 w-3.5 text-zinc-600 group-hover:text-purple-700" />
-                    <span className="text-[11px] text-zinc-700 group-hover:text-purple-700">
-                      Carica una maschera (bianco = rigenera, nero = mantieni)
-                    </span>
-                  </div>
-                ) : (
-                  <div className="p-2 rounded-xl bg-purple-50/80 border border-purple-600/40 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <img src={maskImage} alt="Maschera" className="h-10 w-10 object-cover rounded-lg border border-purple-600/40 shrink-0" />
-                      <span className="text-xs font-medium text-zinc-800 truncate">{maskImageName || 'Maschera attiva'}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={onClearMaskImage}
-                      className="p-1.5 rounded-lg text-zinc-600 hover:text-red-700 hover:bg-[#F3F1EA] transition-colors shrink-0"
-                      title="Rimuovi maschera"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="text-xs font-semibold text-zinc-700">Prompt Descrittivo:</label>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onEnhancePrompt}
-                  disabled={!imagePrompt.trim() || isEnhancingPrompt}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600/10 hover:bg-blue-600/20 border border-blue-600/30 text-blue-700 hover:text-blue-900 hover:border-blue-600/50 text-[11px] font-semibold transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Espandi e arricchisci questo prompt con il modello LLM locale"
-                >
-                  <Sparkles className={`h-3 w-3 text-blue-700 ${isEnhancingPrompt ? 'animate-spin' : ''}`} />
-                  <span>{isEnhancingPrompt ? 'Miglioramento...' : '✨ Migliora con AI'}</span>
-                </button>
-                <span className="text-zinc-600">•</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setImagePrompt(
-                      inputImage
-                        ? 'Aggiungi occhiali da sole vintage e trasforma lo sfondo in una spiaggia al tramonto con luci dorate'
-                        : 'Primo piano cinematografico di un gatto samurai con armatura cyberpunk luminescente sotto la pioggia di Neo-Tokyo, illuminazione volumetrica al neon, 8k raytracing',
-                    )
-                  }
-                  className="text-[10px] text-blue-700 hover:text-blue-700 underline"
-                >
-                  {inputImage ? 'Modifica Es. 1' : 'Esempio 1'}
-                </button>
-                <span className="text-zinc-600">•</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setImagePrompt(
-                      inputImage
-                        ? 'Trasforma lo stile in un dipinto a olio impressionista ad alto contrasto con pennellate visibili'
-                        : 'Ritratto fotorealistico in stile National Geographic di una ragazza che legge un libro antico in una biblioteca gotica con raggi di sole polverosi, bokeh, 35mm f/1.4',
-                    )
-                  }
-                  className="text-[10px] text-blue-700 hover:text-blue-700 underline"
-                >
-                  {inputImage ? 'Modifica Es. 2' : 'Esempio 2'}
-                </button>
-              </div>
             </div>
-            <textarea
-              value={imagePrompt}
-              onChange={e => setImagePrompt(e.target.value)}
-              placeholder={
-                is3dSelected
-                  ? "Opzionale per Hunyuan3D-2: carica una foto sopra (o clicca 'Modifica' su una foto in Galleria) e premi Genera. Puoi scrivere una breve etichetta (es. 'Lancia Delta Rally')."
-                  : inputImage
-                  ? 'Descrivi le modifiche da applicare alla foto... es: Cambia il colore del vestito in verde smeraldo, aggiungi illuminazione soffusa da candele...'
-                  : 'Descrivi nei dettagli cosa vuoi creare... es: Paesaggio montano al tramonto con lago cristallino che riflette le cime innevate, atmosfera mistica...'
-              }
-              rows={3}
-              className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl p-3 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-purple-500/40"
-            />
+            <button
+              type="button"
+              onClick={onClearInputImage}
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-red-600 hover:bg-white cursor-pointer"
+              title={L('Rimuovi foto', 'Remove photo')}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Prompt Textarea */}
+        <textarea
+          value={imagePrompt}
+          onChange={e => setImagePrompt(e.target.value)}
+          onKeyDown={e => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && canSubmitMedia) {
+              e.preventDefault();
+              onGenerateImage();
+            }
+          }}
+          placeholder={
+            is3dSelected
+              ? L(
+                  'Carica una foto di riferimento qui sotto e descrivi brevemente l’oggetto 3D (.GLB)...',
+                  'Attach a reference photo below and optionally describe the 3D object (.GLB)...',
+                )
+              : inputImage
+                ? L(
+                    'Descrivi come trasformare la foto allegata...',
+                    'Describe how to edit or transform the attached photo...',
+                  )
+                : L(
+                    'Descrivi l’immagine che vuoi creare (Ctrl/Cmd + Invio per generare)...',
+                    'Describe the image you want to create (Ctrl/Cmd + Enter to generate)...',
+                  )
+          }
+          rows={3}
+          className="w-full bg-transparent text-sm sm:text-[15px] text-zinc-900 placeholder-zinc-400 focus:outline-none resize-y min-h-[76px]"
+        />
+
+        {/* Composer Toolbar: Single <select> Model Dropdown + Reference Attach + Enhance + Generate */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F3F1EA]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+            <label className="sr-only" htmlFor="media-model-select">{t('mediaSelectModel')}</label>
+            <select
+              id="media-model-select"
+              aria-label={t('mediaSelectModel')}
+              value={selectedImageModel}
+              onChange={e => handleModelDropdownChange(e.target.value)}
+              className="max-w-[260px] sm:max-w-[300px] rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-2 text-xs font-medium text-zinc-900 focus:outline-none focus:border-zinc-900 cursor-pointer"
+            >
+              {visibleModels.map(m => {
+                const statusTag =
+                  computeBackend === 'colab' || m.colab_only
+                    ? L('Colab', 'Colab')
+                    : m.is_cached
+                      ? L('Pronto', 'Ready')
+                      : L('Download', 'Download');
+                return (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.badge} · {statusTag})
+                  </option>
+                );
+              })}
+              {visibleModels.length === 0 && (
+                <option value={selectedImageModel}>{selectedImageModel}</option>
+              )}
+            </select>
+
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onImageUpload} />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-2 text-xs font-medium text-zinc-700 transition-colors cursor-pointer"
+              title={L('Allega foto di riferimento (Img2Img / 3D)', 'Attach reference photo (Img2Img / 3D)')}
+            >
+              <Paperclip className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{L('Foto', 'Reference')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onEnhancePrompt}
+              disabled={!imagePrompt.trim() || isEnhancingPrompt}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/80 hover:bg-blue-100/80 px-3 py-2 text-xs font-semibold text-blue-800 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={L('Arricchisci il prompt con il modello LLM locale', 'Enhance prompt with local LLM')}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${isEnhancingPrompt ? 'animate-spin' : ''}`} />
+              <span>{isEnhancingPrompt ? L('Miglioro...', 'Enhancing...') : L('Migliora con AI', 'Enhance with AI')}</span>
+            </button>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-zinc-700">Formato & Proporzioni:</label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {[
-                { id: '1:1', label: '1:1 Quadrato', desc: '1024x1024 (Post / Avatar)' },
-                { id: '16:9', label: '16:9 Orizzontale', desc: '1280x720 (Desktop / Cinema)' },
-                { id: '9:16', label: '9:16 Verticale', desc: '720x1280 (Stories / Mobile)' },
-                { id: '4:3', label: '4:3 Classico', desc: '1152x864 (Fotografia)' },
-                { id: '3:4', label: '3:4 Ritratto', desc: '864x1152 (Poster)' },
-              ].map(ar => (
-                <button
-                  key={ar.id}
-                  type="button"
-                  onClick={() => setAspectRatio(ar.id as any)}
-                  className={`p-2.5 rounded-xl border text-left transition-all ${
-                    aspectRatio === ar.id
-                      ? 'bg-blue-50/80 border-blue-600 text-blue-700 ring-1 ring-purple-500/40'
-                      : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:bg-white hover:text-zinc-800'
-                  }`}
-                >
-                  <div className="font-semibold text-xs text-zinc-800">{ar.label}</div>
-                  <div className="text-[10px] text-zinc-500 mt-0.5">{ar.desc}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setShowAdvancedMedia(!showAdvancedMedia)}
-              className="flex items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-800 font-medium py-1"
+              className="inline-flex items-center gap-1 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-2.5 py-2 text-xs font-medium text-zinc-600 cursor-pointer"
+              aria-expanded={showAdvancedMedia}
+              title={t('mediaShowAdvanced')}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-blue-700" />
-              <span>Parametri Avanzati (Passi, Guidance, Seed)</span>
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t('mediaShowAdvanced')}</span>
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAdvancedMedia ? 'rotate-180' : ''}`} />
             </button>
 
-            {showAdvancedMedia && (
-              <div className="mt-2.5 p-3.5 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-zinc-700">
-                    <span>Passi (Steps):</span>
-                    <span className="font-semibold text-blue-700">{mediaSteps}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="4"
-                    max="60"
-                    step="1"
-                    value={mediaSteps}
-                    onChange={e => setMediaSteps(parseInt(e.target.value))}
-                    className="w-full accent-purple-500 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-zinc-700">
-                    <span>Guidance Scale:</span>
-                    <span className="font-semibold text-blue-700">{mediaGuidance.toFixed(1)}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="10"
-                    step="0.5"
-                    value={mediaGuidance}
-                    onChange={e => setMediaGuidance(parseFloat(e.target.value))}
-                    className="w-full accent-purple-500 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between text-xs text-zinc-700">
-                    <span>Seed (Casuale se vuoto):</span>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="es: 42 o lascia vuoto"
-                    value={mediaSeed}
-                    onChange={e => setMediaSeed(e.target.value)}
-                    className="w-full bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-
-                <div className="sm:col-span-3 pt-2 border-t border-[#ECE9E2] grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                  <div className="sm:col-span-2 space-y-1">
-                    <label className="text-xs text-zinc-700 block">LoRA Opzionale ({loras.length} trovate in loras/):</label>
-                    <select
-                      value={selectedLora}
-                      onChange={e => setSelectedLora(e.target.value)}
-                      className="w-full bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 focus:outline-none focus:border-blue-600"
-                    >
-                      <option value="">Nessuna LoRA</option>
-                      {loras.map(l => (
-                        <option key={l.id} value={l.id}>
-                          {l.name} ({l.size_mb} MB)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-zinc-700">
-                      <span>Peso LoRA:</span>
-                      <span className="font-semibold text-blue-700">{loraScale.toFixed(2)}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1.5"
-                      step="0.05"
-                      disabled={!selectedLora}
-                      value={loraScale}
-                      onChange={e => setLoraScale(parseFloat(e.target.value))}
-                      className="w-full accent-purple-500 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer disabled:opacity-40"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] text-xs text-zinc-600 flex items-start gap-2.5">
-            <Cpu className="h-4 w-4 text-blue-700 shrink-0 mt-0.5" />
-            <div className="text-[11px] leading-relaxed">
-              {computeBackend === 'colab' ? (
-                <>
-                  <span className="font-semibold text-zinc-800">Modalità Google Colab GPU + Drive: </span>
-                  I pesi del modello vengono salvati sul tuo Google Drive (<code className="font-mono">MyDrive/omnilocal_models</code>) e girano sulla GPU cloud di Colab (A100/L4/T4). La tua GPU locale e la chat Qwen restano 100% libere; foto, video e modelli 3D <code className="font-mono">.glb</code> (salvati anche in <code className="font-mono">scratch/assets/</code> per Blender) compaiono subito nella Galleria qui sotto.
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold text-zinc-800">Scambio Intelligente di Memoria: </span>
-                  Dato che i modelli LLM occupano gran parte della VRAM della GPU, durante la generazione di immagini il motore esegue lo swap dinamico della VRAM per caricare il modello di diffusione (Qwen-Image / FLUX) e restituire la chat al termine, preservando l&apos;integrità del sistema.
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-2">
             <button
+              type="button"
               onClick={onGenerateImage}
               disabled={!canSubmitMedia}
-              className={`w-full py-3 px-4 rounded-xl font-medium text-sm flex items-center justify-center gap-2 shadow-lg transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm transition-all cursor-pointer ${
                 !canSubmitMedia
-                  ? 'bg-[#F3F1EA] text-zinc-500 cursor-not-allowed border border-[#ECE9E2]'
+                  ? 'bg-[#F3F1EA] text-zinc-400 cursor-not-allowed'
                   : computeBackend === 'colab'
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white active:scale-[0.99] border border-amber-400/30'
-                    : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white active:scale-[0.99] border border-purple-400/30'
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : 'bg-zinc-900 hover:bg-zinc-700 text-white'
               }`}
             >
-              <Wand2 className="h-4 w-4" />
+              <Wand2 className="h-3.5 w-3.5" />
               <span>
                 {mediaJob.status === 'submitting'
                   ? t('mediaSubmitting')
                   : mediaJob.status === 'cancelling'
                     ? t('mediaCancelling')
                     : isMediaJobGpuActive(mediaJob.status)
-                      ? computeBackend === 'colab'
-                        ? 'Generazione su Google Colab GPU in corso...'
-                        : 'Generazione / Download in corso sulla GPU...'
+                      ? L('In corso...', 'Running...')
                       : is3dSelected
-                        ? inputImage
-                          ? 'Genera Modello 3D (.GLB) su Colab GPU (Hunyuan3D-2)'
-                          : 'Carica prima una Foto di Partenza per generare il 3D (.GLB)'
-                        : computeBackend === 'colab'
-                          ? selectedModelCfg?.media_type === 'video'
-                            ? `Genera Video 720p su Colab GPU (${selectedModelCfg?.name || 'Wan2.2'})`
-                            : `Genera su Google Colab GPU (${selectedModelCfg?.name || 'Modello'})`
-                          : inputImage
-                            ? `Modifica Foto con ${selectedModelCfg?.name || 'Qwen-Image 2.1'}`
-                            : `Genera Immagine con ${selectedModelCfg?.name || 'Modello'}`}
+                        ? L('Genera 3D', 'Generate 3D')
+                        : L('Genera', 'Generate')}
               </span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* BANNER MOTORE OCCUPATO (200 negativo / 409) CON "VEDI LAVORO ATTIVO" */}
+      {/* LIVE JOB & STATUS BANNERS */}
       {busyNotice && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-50/90 p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-50/90 p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="font-semibold text-amber-800">{t('mediaBusyTitle')}</div>
             <p className="text-amber-800/90">{busyNotice.message}</p>
@@ -797,7 +508,7 @@ export function MediaStudioView(props: MediaStudioViewProps) {
               <button
                 type="button"
                 onClick={onViewActiveJob}
-                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
               >
                 {t('mediaViewActiveJob')}
               </button>
@@ -806,20 +517,19 @@ export function MediaStudioView(props: MediaStudioViewProps) {
               <button
                 type="button"
                 onClick={onDismissBusyNotice}
-                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-medium transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-medium cursor-pointer"
               >
-                Chiudi
+                {L('Chiudi', 'Dismiss')}
               </button>
             )}
           </div>
         </div>
       )}
 
-      {/* BANNER ERRORE RICHIESTA / RETE ASSENTE (prompt e parametri conservati) */}
       {requestError && (
-        <div className="rounded-2xl border border-red-500/40 bg-red-50/85 p-4 text-xs text-red-800 flex items-start justify-between gap-3 shadow-sm">
+        <div className="rounded-2xl border border-red-500/40 bg-red-50/85 p-4 text-xs text-red-800 flex items-start justify-between gap-3">
           <div className="space-y-0.5">
-            <div className="font-semibold text-red-700">Richiesta non confermata</div>
+            <div className="font-semibold text-red-700">{L('Richiesta non confermata', 'Request not confirmed')}</div>
             <p>{requestError}</p>
           </div>
           {onDismissRequestError && (
@@ -828,15 +538,14 @@ export function MediaStudioView(props: MediaStudioViewProps) {
               onClick={onDismissRequestError}
               className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-100 border border-red-300 text-red-700 text-[11px] font-medium shrink-0 cursor-pointer"
             >
-              Chiudi
+              {L('Chiudi', 'Dismiss')}
             </button>
           )}
         </div>
       )}
 
-      {/* BANNER STATI TRANSITORI NON ANCORA CONFERMATI: INVIO / ANNULLAMENTO RICHIESTO */}
       {(mediaJob.status === 'submitting' || mediaJob.status === 'cancelling') && (
-        <div className="rounded-2xl border border-indigo-400/40 bg-indigo-50/80 p-4 flex items-center gap-3 text-xs text-indigo-800 shadow-sm">
+        <div className="rounded-2xl border border-indigo-400/40 bg-indigo-50/80 p-4 flex items-center gap-3 text-xs text-indigo-800">
           <RefreshCw className="h-4 w-4 text-indigo-700 animate-spin shrink-0" />
           <span className="font-semibold">
             {mediaJob.message || (mediaJob.status === 'submitting' ? t('mediaSubmitting') : t('mediaCancelling'))}
@@ -844,9 +553,8 @@ export function MediaStudioView(props: MediaStudioViewProps) {
         </div>
       )}
 
-      {/* BANNER ANNULLATO / SCADUTO */}
       {(mediaJob.status === 'cancelled' || mediaJob.status === 'timed_out') && (
-        <div className="rounded-2xl border border-zinc-300 bg-[#F3F1EA] p-4 flex items-center justify-between gap-3 text-xs text-zinc-700 shadow-sm">
+        <div className="rounded-2xl border border-zinc-300 bg-[#F3F1EA] p-4 flex items-center justify-between gap-3 text-xs text-zinc-700">
           <span className="font-medium">
             {mediaJob.message || (mediaJob.status === 'timed_out' ? t('mediaTimedOut') : t('mediaCancelled'))}
           </span>
@@ -855,300 +563,540 @@ export function MediaStudioView(props: MediaStudioViewProps) {
             onClick={() => setMediaJob({ status: 'idle', progress_pct: 0, message: '' })}
             className="px-2.5 py-1 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-300 text-zinc-700 text-[11px] font-medium cursor-pointer"
           >
-            Chiudi
+            {L('Chiudi', 'Dismiss')}
           </button>
         </div>
       )}
 
-      {/* CARD 3: BANNER STATO LIVE & PROGRESS BAR CON ANNULLA */}
       {isMediaJobGpuActive(mediaJob.status) && (
-        <div className="rounded-2xl border border-blue-600/40 bg-blue-50/80 p-5 space-y-3.5 shadow-md">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-blue-700 animate-spin" />
-              <span className="font-semibold text-blue-700">{mediaJob.message || 'Elaborazione in corso...'}</span>
-              {mediaJob.status === 'swapping_vram' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-700 border border-amber-500/40">
-                  🔄 Switch Modello
-                </span>
-              )}
-              {mediaJob.status === 'downloading' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/20 text-sky-700 border border-cyan-500/40">
-                  📥 Download Pesi
-                </span>
-              )}
-              {mediaJob.status === 'loading_model' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-600/12 text-blue-700 border border-blue-600/40">
-                  ⚙️ Allocazione VRAM
-                </span>
-              )}
-              {mediaJob.status === 'generating' && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-700 border border-emerald-500/40">
-                  ✨ Campionamento
-                </span>
-              )}
+        <div className="rounded-2xl border border-blue-600/40 bg-blue-50/80 p-4 space-y-3 shadow-sm">
+          <div className="flex items-center justify-between text-xs gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <RefreshCw className="h-4 w-4 text-blue-700 animate-spin shrink-0" />
+              <span className="font-semibold text-blue-800 truncate">
+                {mediaJob.message || L('Generazione in corso...', 'Generating...')}
+              </span>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="font-bold text-blue-700 text-sm">{mediaJob.progress_pct}%</span>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <span className="font-bold text-blue-700">{mediaJob.progress_pct}%</span>
               <button
+                type="button"
                 onClick={onCancelMedia}
-                className="px-2.5 py-1 rounded-lg bg-red-50/80 hover:bg-red-50/80 border border-red-500/50 text-red-700 text-[11px] font-medium transition-colors"
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 border border-red-300 text-red-700 text-[11px] font-medium cursor-pointer"
               >
-                Annulla
+                {L('Annulla', 'Cancel')}
               </button>
             </div>
           </div>
 
-          <div className="w-full bg-white rounded-full h-2.5 overflow-hidden border border-blue-200">
+          <div className="w-full bg-white rounded-full h-2 overflow-hidden border border-blue-200">
             <div
-              className="bg-gradient-to-r from-purple-500 to-indigo-500 h-2.5 rounded-full transition-all duration-300"
+              className="bg-blue-600 h-2 rounded-full transition-all duration-300"
               style={{ width: `${mediaJob.progress_pct}%` }}
             />
           </div>
 
-          {mediaJob.download_info && (
-            <div className="flex items-center justify-between text-[11px] text-sky-700 bg-sky-50/80 border border-cyan-800/40 px-3 py-1.5 rounded-lg">
-              <span>
-                Avanzamento download: <strong>{mediaJob.download_info.downloaded_gb} GB</strong> di{' '}
-                <strong>{mediaJob.download_info.total_gb} GB</strong>
-              </span>
-              <span>{mediaJob.download_info.pct}% scaricato</span>
-            </div>
-          )}
-
           {mediaJob.step_info && (
-            <div className="flex items-center justify-between text-[11px] text-emerald-700 bg-emerald-50/80 border border-emerald-800/40 px-3 py-1.5 rounded-lg">
+            <div className="flex items-center justify-between text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
               <span>
-                Passo di denoising: <strong>{mediaJob.step_info.current_step}</strong> /{' '}
-                <strong>{mediaJob.step_info.total_steps}</strong>
+                {L('Passo:', 'Step:')} <strong>{mediaJob.step_info.current_step}</strong> / {mediaJob.step_info.total_steps}
               </span>
-              {mediaJob.step_info.eta_seconds !== null && mediaJob.step_info.eta_seconds !== undefined && (
-                <span>Tempo stimato: ~{mediaJob.step_info.eta_seconds.toFixed(1)}s</span>
+              {mediaJob.step_info.eta_seconds != null && (
+                <span>ETA ~{mediaJob.step_info.eta_seconds.toFixed(1)}s</span>
               )}
             </div>
           )}
 
           {mediaJob.logs && mediaJob.logs.length > 0 && (
-            <div className="rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-3 space-y-2 text-[11px] font-mono shadow-inner">
-              <div className="flex items-center justify-between text-zinc-600 border-b border-[#ECE9E2] pb-1.5">
-                <span className="flex items-center gap-1.5 font-semibold text-zinc-800">
-                  <Terminal className="h-3.5 w-3.5 text-blue-700" />
-                  Log Motore & Eventi Switch GPU
-                </span>
-                <span className="text-[10px] text-zinc-500">{mediaJob.logs.length} eventi</span>
+            <div className="rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-2.5 text-[11px] font-mono max-h-28 overflow-y-auto space-y-0.5">
+              <div className="flex items-center gap-1.5 font-semibold text-zinc-700 pb-1">
+                <Terminal className="h-3 w-3" /> {L('Log motore', 'Engine logs')}
               </div>
-              <div className="max-h-32 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
-                {mediaJob.logs.map((logLine, idx) => (
-                  <div key={idx} className="leading-tight text-zinc-600">
-                    {logLine.includes('❌') ? (
-                      <span className="text-red-700">{logLine}</span>
-                    ) : logLine.includes('✅') || logLine.includes('🎉') ? (
-                      <span className="text-emerald-700">{logLine}</span>
-                    ) : logLine.includes('🔄') ? (
-                      <span className="text-amber-700 font-semibold">{logLine}</span>
-                    ) : logLine.includes('📥') ? (
-                      <span className="text-sky-700">{logLine}</span>
-                    ) : (
-                      <span>{logLine}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
+              {mediaJob.logs.map((line, i) => (
+                <div key={i} className="text-zinc-600 leading-tight">{line}</div>
+              ))}
             </div>
-          )}
-
-          {mediaJob.status === 'downloading' && (
-            <p className="text-[11px] text-zinc-600 leading-normal">
-              💡 <span className="text-zinc-700 font-medium">Suggerimento:</span> Se il download dei pesi richiede troppo tempo sulla tua connessione, puoi cliccare <span className="text-red-700 font-medium">Annulla</span> e scegliere un modello già segnato con <span className="text-emerald-700 font-medium">⚡ Pronto in locale</span> oppure un modello leggero come <span className="text-blue-700 font-medium">SDXL Turbo / Realistic Vision</span>.
-            </p>
           )}
         </div>
       )}
 
       {mediaJob.status === 'error' && (
-        <div className="rounded-2xl border border-red-500/40 bg-red-50/80 p-4 text-xs text-red-700 space-y-3 shadow-lg select-text">
-          <div className="flex items-center justify-between border-b border-red-500/20 pb-2">
-            <div className="flex items-center gap-2 font-semibold text-red-700">
-              <span className="text-sm">⚠️</span>
-              <span>Dettagli Errore Generazione</span>
-            </div>
+        <div className="rounded-2xl border border-red-500/40 bg-red-50/80 p-4 text-xs text-red-700 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold">{L('Errore Generazione', 'Generation Error')}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={async () => {
-                  const errText = mediaJob.error || mediaJob.message || 'Errore sconosciuto';
-                  const ok = await copyTextUniversal(errText);
+                  const ok = await copyTextUniversal(mediaJob.error || mediaJob.message || 'Error');
                   if (ok) {
                     setCopiedError(true);
                     setTimeout(() => setCopiedError(false), 2500);
                   }
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-600/10 hover:bg-red-600/20 text-red-700 text-[11px] font-medium border border-red-300 transition-colors active:scale-95 cursor-pointer"
-                title="Copia l'intero errore negli appunti per incollarlo in chat"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-300 text-red-700 text-[11px] font-medium cursor-pointer"
               >
-                {copiedError ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedError ? 'Copiato!' : 'Copia Errore'}</span>
+                {copiedError ? <Check className="h-3 w-3 text-emerald-700" /> : <Copy className="h-3 w-3" />}
+                {copiedError ? L('Copiato', 'Copied') : L('Copia errore', 'Copy error')}
               </button>
               <button
                 type="button"
                 onClick={() => setMediaJob({ status: 'idle', progress_pct: 0, message: '' })}
-                className="px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 text-[11px] font-medium transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-white border border-zinc-300 text-zinc-700 text-[11px] cursor-pointer"
               >
-                Chiudi
+                {L('Chiudi', 'Dismiss')}
               </button>
             </div>
           </div>
-          <div className="max-h-52 overflow-y-auto p-3 rounded-xl bg-red-50 border border-red-300 font-mono text-[11px] text-red-800 whitespace-pre-wrap break-all select-all leading-relaxed">
-            {mediaJob.error || mediaJob.message || "Errore durante la generazione dell'immagine."}
+          <div className="max-h-40 overflow-y-auto p-2.5 rounded-xl bg-white border border-red-200 font-mono text-[11px] whitespace-pre-wrap break-all">
+            {mediaJob.error || mediaJob.message || L('Errore durante la generazione.', 'Error during generation.')}
           </div>
-          <p className="text-[10px] text-zinc-600">
-            💡 <em>Puoi cliccare su <strong>&quot;Copia Errore&quot;</strong> o selezionare direttamente il testo qui sopra per fare copia e incolla senza dover inviare screenshot.</em>
-          </p>
         </div>
       )}
 
-      {/* CARD 4: GALLERIA IMMAGINI GENERATE */}
-      <div className="rounded-2xl border border-[#ECE9E2] bg-white p-5 space-y-4 shadow-md">
-        <div className="flex items-center justify-between border-b border-[#ECE9E2] pb-3">
+      {/* 3. QUICK GALLERY (4-5 MOST RECENT IMAGES DIRECTLY BELOW COMPOSER) */}
+      <section className="space-y-2.5" aria-label={t('mediaQuickGallery')}>
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="h-5 w-5 text-blue-700" />
-            <h3 className="text-base font-semibold text-zinc-900">{t('gallery')}</h3>
-            <span className="text-xs text-zinc-600 bg-[#F3F1EA] px-2 py-0.5 rounded-full">{gallery.length} {t('creations')}</span>
+            <Layers className="h-4 w-4 text-zinc-600" />
+            <h2 className="text-sm font-semibold text-zinc-900">{t('mediaQuickGallery')}</h2>
+            <span className="text-[11px] text-zinc-500 font-mono">
+              {quickItems.length}/{gallery.length}
+            </span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
-              <input
-                value={galleryQuery}
-                onChange={e => setGalleryQuery(e.target.value)}
-                placeholder={t('searchGallery')}
-                className="pl-7 pr-2 py-1.5 rounded-lg border border-[#ECE9E2] bg-[#FBFAF7] text-xs text-zinc-800 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600/60 w-36 sm:w-52"
-              />
-            </div>
             <button
-              onClick={() => { setCompareMode(v => !v); setCompareIds([]); setShowCompare(false); }}
-              className={`p-1.5 rounded-lg transition-colors ${compareMode ? 'bg-blue-600 text-white' : 'text-zinc-600 hover:text-zinc-800 hover:bg-[#F3F1EA]'}`}
-              title={t('compareToggle')}
-            >
-              <Columns2 className="h-4 w-4" />
-            </button>
-            {compareItems.length === 2 && (
-              <button
-                onClick={() => setShowCompare(true)}
-                className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-md"
-              >
-                {t('compareBtn')}
-              </button>
-            )}
-            <button
+              type="button"
               onClick={onFetchGallery}
               disabled={loadingGallery}
-              className="p-1.5 rounded-lg text-zinc-600 hover:text-zinc-800 hover:bg-[#F3F1EA] transition-colors"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-white border border-transparent hover:border-[#ECE9E2] cursor-pointer"
               title={t('refreshGallery')}
             >
-              <RefreshCw className={`h-4 w-4 ${loadingGallery ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingGallery ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setFullGalleryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium bg-white border border-[#E7E3DA] text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{t('mediaAllCreations')} ({gallery.length}) / {L('Confronta', 'Compare')}</span>
             </button>
           </div>
         </div>
 
-        {gallery.length === 0 ? (
-          <div className="py-12 text-center space-y-2">
-            <div className="flex justify-center">
-              <ImageIcon className="h-10 w-10 text-zinc-600" />
-            </div>
-            <p className="text-xs text-zinc-600">{t('noImages')}</p>
+        {quickItems.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#E7E3DA] bg-white/60 p-6 text-center space-y-1.5">
+            <ImageIcon className="h-8 w-8 text-zinc-400 mx-auto" />
+            <p className="text-xs font-medium text-zinc-700">{t('noImages')}</p>
             <p className="text-[11px] text-zinc-500">
-              Scrivi un prompt sopra e sperimenta con Qwen-Image 2.1 o FLUX per iniziare la tua collezione.
+              {L(
+                'Scrivi un prompt sopra e premi Genera: le tue ultime 5 creazioni appariranno subito qui.',
+                'Write a prompt above and click Generate: your latest 5 creations will appear right here.',
+              )}
             </p>
           </div>
-        ) : filteredGallery.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-xs text-zinc-600">{t('noSearchResults')}</p>
-          </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {compareMode && (
-              <div className="sm:col-span-full text-[11px] text-blue-700 bg-blue-600/10 border border-blue-600/30 rounded-lg px-3 py-2">
-                {t('compareHint')}
-              </div>
-            )}
-            {filteredGallery.map(item => {
-              const isSel = compareIds.includes(item.id);
-              return (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {quickItems.map(item => (
               <div
                 key={item.id}
-                onClick={() => (compareMode ? toggleCompare(item.id) : setSelectedGalleryItem(item))}
-                className={`group relative rounded-xl overflow-hidden border bg-[#FBFAF7] hover:border-blue-600/50 cursor-pointer transition-all duration-200 shadow-md flex flex-col ${isSel ? 'border-blue-600 ring-2 ring-blue-600' : 'border-[#ECE9E2]'}`}
+                onClick={() => setSelectedGalleryItem(item)}
+                className="group relative rounded-2xl overflow-hidden border border-[#E7E3DA] bg-white hover:border-zinc-900/40 cursor-pointer transition-all shadow-xs flex flex-col"
               >
-                <div className="aspect-square w-full bg-white overflow-hidden relative">
-                  {compareMode && isSel && (
-                    <span className="absolute top-2 left-2 z-10 h-6 w-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center shadow-md">
-                      {compareIds.indexOf(item.id) + 1}
-                    </span>
-                  )}
+                <div className="aspect-square w-full bg-[#FBFAF7] overflow-hidden relative">
                   <img
                     src={withApiToken(getApi(item.url))}
                     alt={item.prompt}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-between p-3">
+                  <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/75 via-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-between gap-1">
                     <button
+                      type="button"
                       onClick={e => {
                         e.stopPropagation();
                         onApplyImageAsReference(item);
                       }}
-                      className="text-[10px] text-zinc-900 bg-[#2563EB]/90 hover:bg-blue-700 px-2.5 py-1 rounded-lg backdrop-blur-xs flex items-center gap-1 transition-colors shadow-md"
-                      title="Usa come foto di partenza per modificarla"
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-zinc-900 cursor-pointer"
+                      title={t('mediaUseReference')}
                     >
-                      <Wand2 className="h-3 w-3" /> Modifica
+                      <Wand2 className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleReusePrompt(item);
+                      }}
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-zinc-900 cursor-pointer"
+                      title={t('mediaReusePrompt')}
+                    >
+                      <RotateCcw className="h-3 w-3" />
                     </button>
                     <a
                       href={withApiToken(getApi(item.glb_url || item.url))}
                       download={item.glb_filename || item.filename}
                       onClick={e => e.stopPropagation()}
-                      className={`p-1.5 rounded-lg text-zinc-900 transition-colors ${item.glb_url ? 'bg-amber-300 hover:bg-amber-400' : 'bg-[#F3F1EA] hover:bg-[#2563EB]'}`}
-                      title={item.glb_url ? 'Scarica Modello 3D (.GLB)' : 'Scarica HD'}
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-zinc-900"
+                      title={L('Scarica', 'Download')}
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-3 w-3" />
                     </a>
-                  </div>
-                </div>
-
-                <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-blue-600/10 text-blue-700 border border-blue-600/30">
-                        {item.model_name || 'Diffuser'}
-                      </span>
-                      <span className="text-[10px] text-zinc-500">
-                        {item.width}x{item.height}
-                      </span>
-                    </div>
-                    <p className="text-xs text-zinc-700 line-clamp-2 leading-relaxed" title={item.prompt}>
-                      {item.prompt}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-[#ECE9E2] text-[10px] text-zinc-500">
-                    <span>{new Date(item.created_at).toLocaleDateString()}</span>
                     <button
+                      type="button"
                       onClick={e => onDeleteGalleryItem(item.id, e)}
-                      className="text-zinc-500 hover:text-red-700 p-1 rounded hover:bg-[#F3F1EA] transition-colors"
-                      title="Elimina immagine"
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-red-50 text-red-700 cursor-pointer"
+                      title={t('delete')}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3 w-3" />
                     </button>
                   </div>
                 </div>
+                <div className="p-2 space-y-0.5">
+                  <div className="text-[10px] font-semibold text-zinc-500 truncate">{item.model_name || 'Diffuser'}</div>
+                  <div className="text-[11px] text-zinc-800 line-clamp-1">{item.prompt}</div>
+                </div>
               </div>
-            );
-            })}
+            ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* LIGHTBOX MODALE A SCHERMO INTERO */}
+      {/* 4. COLLAPSIBLE SECONDARY ADVANCED CONTROLS */}
+      {showAdvancedMedia && (
+        <section className="rounded-2xl border border-[#E7E3DA] bg-white p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F1EA] pb-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+              <SlidersHorizontal className="h-4 w-4 text-zinc-600" />
+              <span>{t('mediaShowAdvanced')}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const newS = { ...settings, default_image_model: selectedImageModel };
+                setSettings(newS);
+                onSaveGlobalSettings(newS);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                isDefaultModel
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : 'bg-[#F3F1EA] text-zinc-700 hover:bg-[#E7E3DA]'
+              }`}
+            >
+              <Star className="h-3 w-3" />
+              {isDefaultModel ? L('Modello Predefinito', 'Default Model') : L('Imposta Predefinito', 'Set as Default')}
+            </button>
+          </div>
+
+          {/* Aspect ratio */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-zinc-700">{L('Proporzioni', 'Aspect Ratio')}</label>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {[
+                { id: '1:1', label: L('1:1 Quadrato', '1:1 Square'), desc: '1024×1024' },
+                { id: '16:9', label: L('16:9 Orizzontale', '16:9 Landscape'), desc: '1280×720' },
+                { id: '9:16', label: L('9:16 Verticale', '9:16 Portrait'), desc: '720×1280' },
+                { id: '4:3', label: L('4:3 Classico', '4:3 Classic'), desc: '1152×864' },
+                { id: '3:4', label: L('3:4 Poster', '3:4 Poster'), desc: '864×1152' },
+              ].map(ar => (
+                <button
+                  key={ar.id}
+                  type="button"
+                  onClick={() => setAspectRatio(ar.id as any)}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    aspectRatio === ar.id
+                      ? 'bg-zinc-900 text-white border-zinc-900'
+                      : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-700 hover:bg-white'
+                  }`}
+                >
+                  <div className="font-semibold text-xs">{ar.label}</div>
+                  <div className={`text-[10px] ${aspectRatio === ar.id ? 'text-zinc-300' : 'text-zinc-500'}`}>{ar.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Steps, Guidance, Seed */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-zinc-700">
+                <span>{t('paramSteps')}:</span>
+                <span className="font-semibold">{mediaSteps}</span>
+              </div>
+              <input
+                type="range"
+                min="4"
+                max="60"
+                step="1"
+                value={mediaSteps}
+                onChange={e => setMediaSteps(parseInt(e.target.value, 10))}
+                className="w-full accent-zinc-900 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-zinc-700">
+                <span>{L('Guidance Scale:', 'Guidance Scale:')}</span>
+                <span className="font-semibold">{mediaGuidance.toFixed(1)}</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.5"
+                value={mediaGuidance}
+                onChange={e => setMediaGuidance(parseFloat(e.target.value))}
+                className="w-full accent-zinc-900 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-zinc-700 block">{L('Seed (casuale se vuoto):', 'Seed (random if empty):')}</label>
+              <input
+                type="text"
+                placeholder={L('es: 42', 'e.g. 42')}
+                value={mediaSeed}
+                onChange={e => setMediaSeed(e.target.value)}
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 focus:outline-none focus:border-zinc-900"
+              />
+            </div>
+          </div>
+
+          {/* LoRA */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-2 border-t border-[#F3F1EA]">
+            <div className="sm:col-span-2 space-y-1">
+              <label className="text-xs text-zinc-700 block">
+                {L(`LoRA Opzionale (${loras.length} disponibili):`, `Optional LoRA (${loras.length} available):`)}
+              </label>
+              <select
+                value={selectedLora}
+                onChange={e => setSelectedLora(e.target.value)}
+                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 focus:outline-none focus:border-zinc-900"
+              >
+                <option value="">{L('Nessuna LoRA', 'No LoRA')}</option>
+                {loras.map(l => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.size_mb} MB)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-zinc-700">
+                <span>{L('Peso LoRA:', 'LoRA Weight:')}</span>
+                <span className="font-semibold">{loraScale.toFixed(2)}</span>
+              </div>
+              <input
+                type="range"
+                min="0.1"
+                max="1.5"
+                step="0.05"
+                disabled={!selectedLora}
+                value={loraScale}
+                onChange={e => setLoraScale(parseFloat(e.target.value))}
+                className="w-full accent-zinc-900 h-1.5 bg-[#F3F1EA] rounded-lg cursor-pointer disabled:opacity-40"
+              />
+            </div>
+          </div>
+
+          {/* Inpainting Mask when inputImage is active */}
+          {inputImage && (
+            <div className="pt-2 border-t border-[#F3F1EA] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-zinc-700">{L('Maschera Inpainting', 'Inpainting Mask')}</span>
+                <span className="text-[11px] text-zinc-500">{L('Bianco = zona da rigenerare', 'White = region to regenerate')}</span>
+              </div>
+              {!maskImage ? (
+                <div
+                  onClick={() => maskInputRef.current?.click()}
+                  className="border-2 border-dashed border-[#ECE9E2] hover:border-zinc-900/40 rounded-xl p-2.5 flex items-center justify-center gap-2 cursor-pointer text-xs text-zinc-600"
+                >
+                  <input ref={maskInputRef} type="file" accept="image/*" className="hidden" onChange={onMaskUpload} />
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{L('Carica maschera (bianco = rigenera)', 'Upload mask image (white = regenerate)')}</span>
+                </div>
+              ) : (
+                <div className="p-2 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <img src={maskImage} alt={L('Maschera', 'Mask')} className="h-9 w-9 object-cover rounded-lg" />
+                    <span className="text-xs text-zinc-800 truncate">{maskImageName || L('Maschera attiva', 'Active mask')}</span>
+                  </div>
+                  <button type="button" onClick={onClearMaskImage} className="p-1 text-zinc-500 hover:text-red-600 cursor-pointer">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Model Discovery Bar */}
+          <div className="pt-2 border-t border-[#F3F1EA]">
+            <ModelDiscoverBar
+              kind="image"
+              getApi={getApi}
+              hwLabel={serverGpuName}
+              onImageModelSelected={(repoId, isTurbo) => {
+                onFetchImageModels();
+                handleModelDropdownChange(repoId);
+                setMediaSteps(isTurbo ? 4 : 24);
+                setMediaGuidance(isTurbo ? 0.0 : 5.5);
+              }}
+            />
+          </div>
+
+          <div className="p-3 rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] text-[11px] text-zinc-600 flex items-start gap-2">
+            <Cpu className="h-4 w-4 text-zinc-600 shrink-0 mt-0.5" />
+            <span>
+              {computeBackend === 'colab'
+                ? L(
+                    'Esecuzione su Google Colab GPU con pesi salvati su Google Drive.',
+                    'Runs on Google Colab GPU with model weights cached on Google Drive.',
+                  )
+                : L(
+                    'Lo swap VRAM scarica automaticamente il modello chat durante la generazione immagini e lo ripristina al termine.',
+                    'Dynamic VRAM swap temporarily unloads chat weights during image diffusion and restores them afterward.',
+                  )}
+            </span>
+          </div>
+        </section>
+      )}
+
+      {/* FULL SEARCHABLE GALLERY & COMPARE MODAL */}
+      {fullGalleryOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setFullGalleryOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('gallery')}
+        >
+          <div
+            className="max-w-5xl w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90dvh]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="p-4 border-b border-[#ECE9E2] bg-white flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-blue-700" />
+                <h3 className="text-sm font-semibold text-zinc-900">
+                  {t('gallery')} ({gallery.length} {t('creations')})
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                  <input
+                    value={galleryQuery}
+                    onChange={e => setGalleryQuery(e.target.value)}
+                    placeholder={t('searchGallery')}
+                    className="pl-8 pr-2.5 py-1.5 rounded-lg border border-[#ECE9E2] bg-[#FBFAF7] text-xs text-zinc-800 w-44 sm:w-56"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompareMode(v => !v);
+                    setCompareIds([]);
+                    setShowCompare(false);
+                  }}
+                  className={`p-1.5 rounded-lg cursor-pointer ${compareMode ? 'bg-blue-600 text-white' : 'text-zinc-600 hover:bg-[#F3F1EA]'}`}
+                  title={t('compareToggle')}
+                >
+                  <Columns2 className="h-4 w-4" />
+                </button>
+                {compareItems.length === 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCompare(true)}
+                    className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer"
+                  >
+                    {t('compareBtn')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFullGalleryOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-600 hover:bg-[#F3F1EA] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              {compareMode && (
+                <div className="mb-3 text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+                  {t('compareHint')}
+                </div>
+              )}
+              {filteredGallery.length === 0 ? (
+                <div className="py-12 text-center text-xs text-zinc-500">
+                  {gallery.length === 0 ? t('noImages') : t('noSearchResults')}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {filteredGallery.map(item => {
+                    const isSel = compareIds.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => (compareMode ? toggleCompare(item.id) : setSelectedGalleryItem(item))}
+                        className={`group rounded-xl overflow-hidden border bg-white cursor-pointer flex flex-col ${
+                          isSel ? 'border-blue-600 ring-2 ring-blue-600' : 'border-[#ECE9E2]'
+                        }`}
+                      >
+                        <div className="aspect-square w-full bg-[#FBFAF7] relative overflow-hidden">
+                          {compareMode && isSel && (
+                            <span className="absolute top-2 left-2 z-10 h-6 w-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
+                              {compareIds.indexOf(item.id) + 1}
+                            </span>
+                          )}
+                          <img
+                            src={withApiToken(getApi(item.url))}
+                            alt={item.prompt}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <div className="p-3 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] text-zinc-500">
+                            <span className="font-semibold text-blue-700">{item.model_name || 'Diffuser'}</span>
+                            <span>{item.width}×{item.height}</span>
+                          </div>
+                          <p className="text-xs text-zinc-700 line-clamp-2">{item.prompt}</p>
+                          <div className="flex items-center justify-between pt-1.5 border-t border-[#F3F1EA] text-[10px] text-zinc-500">
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                handleReusePrompt(item);
+                                setFullGalleryOpen(false);
+                              }}
+                              className="text-blue-700 hover:underline cursor-pointer"
+                            >
+                              {t('mediaReusePrompt')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={e => onDeleteGalleryItem(item.id, e)}
+                              className="text-zinc-500 hover:text-red-700 p-1 cursor-pointer"
+                              title={t('delete')}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LIGHTBOX MODAL */}
       {selectedGalleryItem && (
         <div
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
@@ -1168,8 +1116,9 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedGalleryItem(null)}
-                className="p-1 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA]"
+                className="p-1 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1185,42 +1134,51 @@ export function MediaStudioView(props: MediaStudioViewProps) {
 
             <div className="p-4 border-t border-[#ECE9E2] bg-white space-y-3">
               <div className="space-y-1">
-                <span className="text-[11px] font-semibold uppercase text-zinc-500">Prompt:</span>
+                <span className="text-[11px] font-semibold uppercase text-zinc-500">{t('paramPrompt')}:</span>
                 <p className="text-xs text-zinc-800 leading-relaxed max-h-20 overflow-y-auto">{selectedGalleryItem.prompt}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECE9E2] text-xs">
                 <div className="flex items-center gap-3 text-[11px] text-zinc-600">
-                  <span>Passi: <strong className="text-zinc-800">{selectedGalleryItem.steps}</strong></span>
-                  <span>CFG: <strong className="text-zinc-800">{selectedGalleryItem.guidance}</strong></span>
-                  {selectedGalleryItem.seed && (
-                    <span>Seed: <strong className="text-zinc-800">{selectedGalleryItem.seed}</strong></span>
+                  <span>{t('paramSteps')}: <strong className="text-zinc-800">{selectedGalleryItem.steps}</strong></span>
+                  <span>{t('paramCfg')}: <strong className="text-zinc-800">{selectedGalleryItem.guidance}</strong></span>
+                  {selectedGalleryItem.seed != null && (
+                    <span>{t('paramSeed')}: <strong className="text-zinc-800">{selectedGalleryItem.seed}</strong></span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <button
+                    type="button"
                     onClick={() => onApplyImageAsReference(selectedGalleryItem)}
-                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs text-white font-medium flex items-center gap-1.5 transition-colors shadow-md"
-                    title="Usa questa foto come base per modificarla"
+                    className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs text-white font-medium flex items-center gap-1.5 cursor-pointer"
                   >
                     <Wand2 className="h-3.5 w-3.5" />
-                    Modifica Foto
+                    {t('mediaUseReference')}
                   </button>
                   <button
+                    type="button"
+                    onClick={() => handleReusePrompt(selectedGalleryItem)}
+                    className="px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-xs text-zinc-800 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t('mediaReusePrompt')}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onCopy(selectedGalleryItem.prompt, 'modal-prompt')}
-                    className="px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-xs text-zinc-800 flex items-center gap-1.5 transition-colors"
+                    className="px-3 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-xs text-zinc-800 flex items-center gap-1.5 cursor-pointer"
                   >
                     {copiedId === 'modal-prompt' ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
-                    Copia Prompt
+                    {L('Copia Prompt', 'Copy Prompt')}
                   </button>
                   <a
                     href={withApiToken(getApi(selectedGalleryItem.glb_url || selectedGalleryItem.url))}
                     download={selectedGalleryItem.glb_filename || selectedGalleryItem.filename}
-                    className={`px-3 py-1.5 rounded-lg text-xs text-white font-medium flex items-center gap-1.5 transition-colors shadow-md ${selectedGalleryItem.glb_url ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#2563EB] hover:bg-blue-700'}`}
+                    className={`px-3 py-1.5 rounded-lg text-xs text-white font-medium flex items-center gap-1.5 ${selectedGalleryItem.glb_url ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#2563EB] hover:bg-blue-700'}`}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    {selectedGalleryItem.glb_url ? 'Scarica .GLB' : 'Scarica HD'}
+                    {selectedGalleryItem.glb_url ? L('Scarica .GLB', 'Download .GLB') : L('Scarica HD', 'Download HD')}
                   </a>
                 </div>
               </div>
@@ -1229,7 +1187,7 @@ export function MediaStudioView(props: MediaStudioViewProps) {
         </div>
       )}
 
-      {/* MODALE CONFRONTO 2 IMMAGINI */}
+      {/* 2-IMAGE COMPARE MODAL */}
       {showCompare && compareItems.length === 2 && (
         <div
           className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
@@ -1245,8 +1203,9 @@ export function MediaStudioView(props: MediaStudioViewProps) {
                 <h3 className="text-base font-semibold text-zinc-900">{t('compareTitle')}</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setShowCompare(false)}
-                className="p-1 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA]"
+                className="p-1 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>

@@ -14,12 +14,14 @@ import { useMemories } from './hooks/useMemories';
 import { useModels, DEFAULT_SLASH_COMMANDS } from './hooks/useModels';
 import { useAuthGuard } from './hooks/useAuthGuard';
 import { useMediaStudio } from './hooks/useMediaStudio';
+import { useAdaptiveProfile } from './hooks/useAdaptiveProfile';
 import { useVoice } from './hooks/useVoice';
 import { useChat } from './hooks/useChat';
 import { useProjects } from './hooks/useProjects';
 import { OfflineBanner } from './components/OfflineBanner';
 import { ApkUpdateBanner } from './components/ApkUpdateBanner';
 import { DesktopUpdateBanner } from './components/DesktopUpdateBanner';
+import { BriefingBanner } from './components/BriefingBanner';
 import { Sidebar } from './components/Sidebar';
 import { HeaderBar } from './components/HeaderBar';
 import { BottomNav } from './components/BottomNav';
@@ -45,18 +47,23 @@ import { HealthView } from './views/HealthView';
 import { DashboardView } from './views/DashboardView';
 import { ProgramsView } from './views/ProgramsView';
 import { CadStudioView } from './views/CadStudioView';
+import { CalendarView } from './views/CalendarView';
+import { WardrobeView } from './views/WardrobeView';
+import { JournalView } from './views/JournalView';
+import { ProfileStudioView } from './views/ProfileStudioView';
 import { ProFeatureGate } from './components/ProFeatureGate';
 import { useI18n } from './lib/i18n';
+import type { MorningBriefing } from './types';
 
 export { DEFAULT_SLASH_COMMANDS };
 
 export default function App() {
-  const { lang } = useI18n();
+  const { lang, L } = useI18n();
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     try {
       const saved = localStorage.getItem('omnilocal_last_tab');
-      if (saved && ['chat', 'apps', 'hub', 'media', 'cad', 'projects', 'agents', 'pantry', 'health', 'dashboard', 'programs', 'settings'].includes(saved)) {
-        return saved as AppTab;
+      if (isAppTab(saved)) {
+        return saved;
       }
     } catch {}
     return 'chat';
@@ -235,6 +242,56 @@ export default function App() {
   } = modelState;
 
   const authFailed = useAuthGuard(getApi);
+
+  const adaptive = useAdaptiveProfile(getApi, serverOnline, lang);
+  const [wakeBriefing, setWakeBriefing] = useState<MorningBriefing | null>(null);
+  const [briefingDismissed, setBriefingDismissed] = useState(false);
+  const lastWakeCheckRef = useRef<number>(0);
+
+  const runWakeCheck = useCallback(async () => {
+    if (!serverOnline) return;
+    const now = Date.now();
+    if (now - lastWakeCheckRef.current < 120_000) return;
+    lastWakeCheckRef.current = now;
+    try {
+      const res = await fetch(getApi('/api/briefing/wake-check'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lang }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.briefing) {
+        setWakeBriefing(data.briefing as MorningBriefing);
+      }
+      if (data?.due && data?.briefing) {
+        setBriefingDismissed(false);
+        const b = data.briefing as MorningBriefing;
+        const preview = (b.spoken_script || b.text_md || '').replace(/\s+/g, ' ').slice(0, 140);
+        void notifyCompletion(
+          L('Morning Briefing pronto', 'Morning Briefing ready'),
+          preview || L('Il tuo riepilogo mattutino è pronto.', 'Your personalized morning briefing is ready.'),
+          { forceForeground: true },
+        );
+      }
+    } catch {
+      /* offline or Core endpoint unavailable */
+    }
+  }, [getApi, serverOnline, L, lang]);
+
+  useEffect(() => {
+    if (!serverOnline) return;
+    void runWakeCheck();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') void runWakeCheck();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [serverOnline, runWakeCheck]);
 
   const mediaState = useMediaStudio(getApi, serverGpuName, setActiveTab);
   const {
@@ -785,7 +842,7 @@ export default function App() {
           changed = true;
           const title = `${r.agent_name} · ${r.status === 'ok' ? 'Report pronto' : 'Errore esecuzione'}`;
           const body = r.preview || 'Apri la chat dell’agente per leggere il report completo.';
-          void notifyCompletion(title, body);
+          void notifyCompletion(title, body, { forceForeground: true });
         }
       }
       if (changed) {
@@ -1070,6 +1127,7 @@ export default function App() {
           setAccountLoginMandatory(false);
           setAccountModalOpen(true);
         }}
+        adaptiveManifest={adaptive.manifest}
       />
 
       <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-[#FBFAF7] relative pb-14 md:pb-0">
@@ -1091,6 +1149,10 @@ export default function App() {
           gpuTelemetry={gpuTelemetry}
           onUnloadGpuAll={handleUnloadGpuAll}
           getApi={getApi}
+          onOpenModelPicker={() => {
+            if (canOpenModelPicker(activeTab)) setModelSheetOpen(true);
+          }}
+          adaptiveLabel={adaptive.manifest.display_role_summary}
           onOpenSearch={() => {
             void fetchProjects(false);
             setSearchPaletteOpen(true);
@@ -1138,6 +1200,19 @@ export default function App() {
                 ✕
               </button>
             </div>
+          </div>
+        )}
+
+        {wakeBriefing && !wakeBriefing.acknowledged_at && !briefingDismissed && activeTab === 'chat' && (
+          <div className="px-3 sm:px-5 pt-2">
+            <BriefingBanner
+              briefing={wakeBriefing}
+              getApi={getApi}
+              onOpenTab={navigateToTab}
+              onBriefingUpdated={next => setWakeBriefing(next)}
+              onDismiss={() => setBriefingDismissed(true)}
+              compact
+            />
           </div>
         )}
 
@@ -1245,19 +1320,20 @@ export default function App() {
         )}
 
         {activeTab === 'apps' && (
-          status?.pro && !status.pro.modules?.apps ? (
-            <ProFeatureGate feature="apps" onBackToChat={() => navigateToTab('chat')} />
-          ) : (
-            <AppsView
-              getApi={getApi}
-              onOpenTab={navigateToTab}
-              autoOpenExpense={autoOpenExpense}
-              onAutoOpenConsumed={() => setAutoOpenExpense(false)}
-              autoOpenWebApp={autoOpenWebApp}
-              onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
-              onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
-            />
-          )
+          <AppsView
+            getApi={getApi}
+            onOpenTab={navigateToTab}
+            autoOpenExpense={autoOpenExpense}
+            onAutoOpenConsumed={() => setAutoOpenExpense(false)}
+            autoOpenWebApp={autoOpenWebApp}
+            onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
+            onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
+            manifest={adaptive.manifest}
+            briefing={wakeBriefing}
+            onBriefingUpdated={next => setWakeBriefing(next)}
+            proAvailable={status?.pro ? status.pro.pro_available : true}
+            proModules={status?.pro?.modules}
+          />
         )}
 
         {activeTab === 'cad' && (
@@ -1325,6 +1401,8 @@ export default function App() {
             onImageUpload={mediaState.handleImageUpload}
             onClearInputImage={mediaState.clearInputImage}
             onApplyImageAsReference={mediaState.applyImageAsReference}
+            onReusePrompt={mediaState.reusePromptFromItem}
+            onSelectImageModel={mediaState.selectImageModel}
             onEnhancePrompt={mediaState.handleEnhancePrompt}
             onGenerateImage={mediaState.handleGenerateImage}
             onCancelMedia={mediaState.handleCancelMedia}
@@ -1458,7 +1536,7 @@ export default function App() {
           status?.pro && !status.pro.modules?.pantry ? (
             <ProFeatureGate feature="apps" onBackToChat={() => navigateToTab('chat')} />
           ) : (
-            <PantryView getApi={getApi} />
+            <PantryView getApi={getApi} onOpenTab={navigateToTab} />
           )
         )}
 
@@ -1466,16 +1544,60 @@ export default function App() {
           status?.pro && !status.pro.modules?.integrations ? (
             <ProFeatureGate feature="integrations" onBackToChat={() => navigateToTab('chat')} />
           ) : (
-            <HealthView getApi={getApi} />
+            <HealthView getApi={getApi} onOpenTab={navigateToTab} />
           )
         )}
 
         {activeTab === 'dashboard' && (
-          status?.pro && !status.pro.pro_available ? (
-            <ProFeatureGate feature="apps" onBackToChat={() => navigateToTab('chat')} />
-          ) : (
-            <DashboardView getApi={getApi} />
-          )
+          <DashboardView
+            getApi={getApi}
+            manifest={adaptive.manifest}
+            insights={adaptive.insights}
+            briefing={wakeBriefing}
+            onBriefingUpdated={next => setWakeBriefing(next)}
+            onOpenTab={navigateToTab}
+          />
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarView
+            getApi={getApi}
+            localOnly={Boolean(adaptive.profile?.local_only)}
+            proAvailable={status?.pro ? status.pro.pro_available : true}
+          />
+        )}
+
+        {activeTab === 'wardrobe' && (
+          <WardrobeView
+            getApi={getApi}
+            defaultCity={adaptive.profile?.preferences?.city || settings.user_city || ''}
+          />
+        )}
+
+        {activeTab === 'journal' && (
+          <JournalView getApi={getApi} />
+        )}
+
+        {activeTab === 'profile' && (
+          <ProfileStudioView
+            getApi={getApi}
+            profile={adaptive.profile}
+            manifest={adaptive.manifest}
+            insights={adaptive.insights}
+            briefing={wakeBriefing}
+            onBriefingUpdated={next => setWakeBriefing(next)}
+            onOpenTab={navigateToTab}
+            currentAccountName={currentAccount?.display_name || (settings as any).display_name || ''}
+            onOpenAccountModal={() => setAccountModalOpen(true)}
+            signalHistory={adaptive.signalHistory}
+            loading={adaptive.loading}
+            saving={adaptive.saving}
+            error={adaptive.error}
+            onRefresh={adaptive.refreshAll}
+            onApplyPreset={adaptive.applyPreset}
+            onUpdateProfile={adaptive.updateProfile}
+            onEvolveWeights={adaptive.evolveWeights}
+          />
         )}
 
         {activeTab === 'programs' && (

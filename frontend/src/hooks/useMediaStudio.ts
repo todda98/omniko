@@ -325,6 +325,29 @@ export function useMediaStudio(
     }
   };
 
+  const selectImageModel = (modelId: string) => {
+    setSelectedImageModel(modelId);
+    const found = imageModels.find(m => m.id === modelId);
+    if (found) {
+      setMediaSteps(found.default_steps);
+      setMediaGuidance(found.default_guidance);
+      if (found.colab_only && computeBackend !== 'colab') {
+        setComputeBackend('colab');
+      }
+    }
+  };
+
+  const reusePromptFromItem = (item: GalleryItem) => {
+    if (item?.prompt) {
+      setImagePrompt(item.prompt);
+    }
+    if (item?.model_id && imageModels.some(m => m.id === item.model_id)) {
+      selectImageModel(item.model_id);
+    }
+    setSelectedGalleryItem(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const applyImageAsReference = (item: GalleryItem) => {
     setInputImage(withApiToken(getApi(item.url)));
     setInputImageName(item.filename);
@@ -529,6 +552,8 @@ export function useMediaStudio(
     setImageModels,
     selectedImageModel,
     setSelectedImageModel,
+    selectImageModel,
+    reusePromptFromItem,
     imagePrompt,
     setImagePrompt,
     aspectRatio,

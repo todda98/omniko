@@ -99,7 +99,7 @@ SCRATCH_ROOTS = [
 ]
 
 # Tool che richiedono sempre l'approvazione umana (human-in-the-loop).
-ALWAYS_APPROVAL_TOOLS = {"run_command", "computer_control", "email_send_message", "google_calendar_create_event", "program_factory_create", "program_factory_write_files"}
+ALWAYS_APPROVAL_TOOLS = {"run_command", "computer_control", "email_send_message", "google_calendar_create_event", "calendar_create_event", "program_factory_create", "program_factory_write_files"}
 
 _SAFE_DEV_CMD_RE = re.compile(
     r"^\s*(?:(?:python|python3|py|pytest|node|npm(?:\.cmd)?|npx(?:\.cmd)?|git\s+(?:status|diff|log|branch|show)|"
@@ -2108,6 +2108,24 @@ async def _execute_tool_inner(
         secs = args.get("sections") if isinstance(args.get("sections"), list) else None
         res = await worldfin_connector.analyze_worldfin_ticker(str(args.get("symbol", "")), sections=secs)
         return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "calendar_delete_event":
+        from features.calendar import service as cal_service
+        deleted = await asyncio.to_thread(cal_service.delete_event, owner_id, str(args.get("event_id", "")).strip())
+        return json.dumps({"ok": bool(deleted)}, ensure_ascii=False)
+    if name == "journal_add_note":
+        from features.journal import service as jrn_service
+        raw_tags = args.get("tags") if isinstance(args.get("tags"), list) else []
+        note = await asyncio.to_thread(
+            jrn_service.create_note,
+            owner_id,
+            {
+                "kind": str(args.get("kind", "idea") or "idea"),
+                "title": str(args.get("title", "") or ""),
+                "content": str(args.get("content", "") or ""),
+                "tags": [str(t) for t in raw_tags],
+            },
+        )
+        return json.dumps({"ok": True, "note": note}, ensure_ascii=False, indent=2)
     if name == "google_calendar_list_events":
         import google_connector
         res = await asyncio.to_thread(
@@ -2132,6 +2150,76 @@ async def _execute_tool_inner(
             account_id=str(args.get("account_id", "")),
         )
         return json.dumps(res, ensure_ascii=False, indent=2)
+    if name == "calendar_list":
+        from features.calendar import service as calendar_service
+        res = await asyncio.to_thread(
+            calendar_service.get_overview,
+            owner_id,
+            start=args.get("start"),
+            end=args.get("end"),
+            occasion_days=int(args.get("days") or 30),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "calendar_create_event":
+        from features.calendar import service as calendar_service
+        try:
+            ev = await asyncio.to_thread(
+                calendar_service.create_event,
+                owner_id,
+                {
+                    "title": str(args.get("title") or ""),
+                    "start_at": str(args.get("start_at") or ""),
+                    "end_at": str(args.get("end_at") or ""),
+                    "all_day": bool(args.get("all_day", False)),
+                    "category": str(args.get("category") or "general"),
+                    "location": str(args.get("location") or ""),
+                    "description": str(args.get("description") or ""),
+                    "dress_code": str(args.get("dress_code") or ""),
+                    "energy_cost": int(args.get("energy_cost") or 2),
+                },
+            )
+            return json.dumps({"ok": True, "event": ev}, ensure_ascii=False, indent=2)
+        except ValueError as exc:
+            return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+    if name == "wardrobe_list":
+        from features.wardrobe import service as wardrobe_service
+        items = await asyncio.to_thread(wardrobe_service.list_items, owner_id)
+        compact = [{k: v for k, v in it.items() if k != "image_data_url"} for it in items]
+        return json.dumps({"count": len(compact), "items": compact}, ensure_ascii=False, indent=2)[:12000]
+    if name == "wardrobe_suggest_outfit":
+        from features.wardrobe import service as wardrobe_service
+        res = await asyncio.to_thread(
+            wardrobe_service.suggest_outfit,
+            owner_id,
+            date_str=args.get("date"),
+            occasion=str(args.get("occasion") or ""),
+            city=args.get("city"),
+            lang=str(args.get("lang") or "en"),
+            limit=3,
+        )
+        for o in res.get("outfits") or []:
+            o["items"] = [{k: v for k, v in it.items() if k != "image_data_url"} for it in (o.get("items") or [])]
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "journal_summary":
+        from features.journal import service as journal_service
+        res = await asyncio.to_thread(
+            journal_service.get_overview,
+            owner_id,
+            days=max(1, min(int(args.get("days") or 7), 60)),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "briefing_today":
+        from features.briefing import service as briefing_service
+        res = await briefing_service.get_today_briefing(
+            owner_id,
+            lang=str(args.get("lang") or "en"),
+            city=args.get("city"),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
+    if name == "profile_get":
+        from features.profile import service as profile_service
+        res = await asyncio.to_thread(profile_service.get_adaptive_profile, owner_id)
+        return json.dumps(res, ensure_ascii=False, indent=2)[:12000]
     try:
         from features.pantry import tools as pantry_tools
         pantry_res = await asyncio.to_thread(pantry_tools.handle_tool, name, args, owner_id)

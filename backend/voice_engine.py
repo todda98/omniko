@@ -1094,6 +1094,144 @@ def synthesize_speech(
     return _apply_voice_style_fx(wav, speed=1.0, audio_fx=eff_fx)
 
 
+def _find_installed_piper_voice(lang_code: str) -> Optional[str]:
+    """Return an installed Piper voice ID (`piper:...`), preferring `lang_code`."""
+    piper_dir = Path(__file__).resolve().parent.parent / "models" / "piper"
+    if not piper_dir.is_dir():
+        return None
+    for item in PIPER_VOICES_CATALOG:
+        if item["lang"] == lang_code:
+            raw_vid = item["id"].split(":", 1)[1]
+            if (piper_dir / f"{raw_vid}.onnx").is_file():
+                return item["id"]
+    for item in PIPER_VOICES_CATALOG:
+        raw_vid = item["id"].split(":", 1)[1]
+        if (piper_dir / f"{raw_vid}.onnx").is_file():
+            return item["id"]
+    for onnx in sorted(piper_dir.glob("*.onnx")):
+        return f"piper:{onnx.stem}"
+    return None
+
+
+def _pick_local_briefing_candidates(lang_code: str) -> List[str]:
+    """Deterministic installed local TTS engine priority: piper -> qwen3 -> luxtts."""
+    candidates: List[str] = []
+    piper_vid = _find_installed_piper_voice(lang_code)
+    if piper_vid:
+        candidates.append(piper_vid)
+
+    try:
+        from qwen3_tts_engine import qwen3_tts_manager
+        if qwen3_tts_manager.is_ready_or_downloaded():
+            candidates.append("qwen3:serena")
+    except Exception:
+        pass
+
+    try:
+        from lux_tts_engine import luxtts_manager
+        if luxtts_manager.is_installed():
+            candidates.append("luxtts:en-studio")
+    except Exception:
+        pass
+
+    return candidates
+
+
+def synthesize_briefing_audio(
+    text: str,
+    *,
+    voice: str = "",
+    language: str = "en",
+    voice_style: Optional[Dict[str, Any]] = None,
+    local_only: bool = False,
+) -> Dict[str, Any]:
+    """Synthesize morning briefing audio with automatic local-only TTS engine fallback.
+
+    When `local_only=True` and `voice` is empty or starts with `edge:`, falls back
+    deterministically across installed local engines (`piper:` -> `qwen3:` -> `luxtts:`).
+    Never invokes Edge TTS or raises when no local engine is installed.
+    """
+    clean = " ".join((text or "").strip().split())
+    if not clean:
+        return {"ok": False, "reason": "empty_text", "wav_b64": "", "voice_used": ""}
+
+    lang_code = normalize_language_code(language)
+    requested = (voice or "").strip()
+
+    if local_only:
+        candidates: List[str] = []
+        if requested and not requested.startswith(("edge:", "tars:")):
+            candidates.append(requested)
+        for cand in _pick_local_briefing_candidates(lang_code):
+            if cand not in candidates:
+                candidates.append(cand)
+
+        if not candidates:
+            return {
+                "ok": False,
+                "reason": "audio_unavailable_local_only",
+                "wav_b64": "",
+                "voice_used": "",
+            }
+
+        for cand in candidates:
+            try:
+                wav = synthesize_speech(
+                    clean,
+                    voice=cand,
+                    language=lang_code,
+                    voice_style=voice_style,
+                    local_only=True,
+                )
+                if wav:
+                    return {
+                        "ok": True,
+                        "reason": "",
+                        "wav_b64": base64.b64encode(wav).decode("ascii"),
+                        "voice_used": cand,
+                    }
+            except Exception as exc:
+                logger.warning("Local briefing TTS fallback candidate '%s' failed: %s", cand, exc)
+
+        return {
+            "ok": False,
+            "reason": "audio_unavailable_local_only",
+            "wav_b64": "",
+            "voice_used": "",
+        }
+
+    eff_voice = requested or get_default_voice_for_language(lang_code)
+    try:
+        wav = synthesize_speech(
+            clean,
+            voice=eff_voice,
+            language=lang_code,
+            voice_style=voice_style,
+            local_only=False,
+        )
+        if not wav:
+            return {
+                "ok": False,
+                "reason": "empty_audio",
+                "wav_b64": "",
+                "voice_used": eff_voice,
+            }
+        return {
+            "ok": True,
+            "reason": "",
+            "wav_b64": base64.b64encode(wav).decode("ascii"),
+            "voice_used": eff_voice,
+        }
+    except Exception as exc:
+        logger.warning("Briefing TTS synthesis failed (%s): %s", eff_voice, exc)
+        return {
+            "ok": False,
+            "reason": f"tts_error:{exc}",
+            "wav_b64": "",
+            "voice_used": eff_voice,
+        }
+
+
 def truncate_repeated_sentences(text: str, max_repeats: int = 2) -> str:
     """Anti-loop per i turni vocali Live: se la stessa frase si ripete oltre
     ``max_repeats`` volte, taglia il testo alla seconda occorrenza.

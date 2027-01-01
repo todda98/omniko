@@ -8,7 +8,7 @@ import rehypeKatex from 'rehype-katex';
 import type { GlobalSettings, Message, VoiceStyleConfig } from '../types';
 import { withApiToken } from '../lib/server';
 import { appendApiTokenQuery } from '../lib/token';
-import { getPersonaColorTheme } from '../lib/personaColors';
+import { getPersonaColorTheme, isValidAvatarUrl } from '../lib/personaColors';
 import { GeminiSparkle } from './GeminiSparkle';
 import { ToolTraceList } from './ToolTraceList';
 import { TaskPlanCard } from './TaskPlanCard';
@@ -98,14 +98,16 @@ export const MessageBubble = React.memo(function MessageBubble({
   const [editingMemText, setEditingMemText] = React.useState('');
   const [memOverrides, setMemOverrides] = React.useState<Record<string, string | null>>({});
   const [liveHtmlPreview, setLiveHtmlPreview] = React.useState<{ title: string; html: string } | null>(null);
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
 
   const agentMeta = msg.role === 'assistant' && msg.agent_meta && msg.agent_meta.persona_id !== 'default' ? msg.agent_meta : null;
   const agentTheme = agentMeta ? getPersonaColorTheme(agentMeta.color) : null;
+  const showAgentImg = Boolean(agentMeta && !avatarFailed && isValidAvatarUrl(agentMeta.avatar_url));
   return (
     <div className={`max-w-3xl mx-auto w-full flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
       {msg.role === 'user' ? (
         <div className="max-w-[85%] md:max-w-[75%] flex flex-col items-end gap-1">
-          <div className="w-full rounded-3xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed bg-[#18181B] text-white shadow-xs select-text prose prose-invert max-w-none [&_img]:max-h-56 [&_img]:rounded-xl [&_img]:mt-2">
+          <div className="w-full rounded-3xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed bg-[#18181B] border border-white/10 text-white shadow-xs select-text prose prose-invert max-w-none [&_img]:max-h-56 [&_img]:rounded-xl [&_img]:mt-2">
             <ReactMarkdown
               remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
               rehypePlugins={[rehypeKatex]}
@@ -169,10 +171,15 @@ export const MessageBubble = React.memo(function MessageBubble({
         </div>
       ) : (
         <div className="w-full flex items-start gap-3 sm:gap-4 text-[15px] text-zinc-900">
-          <div className={`pt-1 hidden sm:flex shrink-0 items-center justify-center ${agentTheme ? `h-8 w-8 rounded-full overflow-hidden ${agentTheme.avatar}` : ''}`}>
+          <div className={`hidden sm:flex shrink-0 items-center justify-center ${agentTheme ? `mt-1 h-8 w-8 rounded-full overflow-hidden ${agentTheme.avatar}` : 'pt-1'}`}>
             {agentMeta ? (
-              agentMeta.avatar_url ? (
-                <img src={resolveUrl(agentMeta.avatar_url)} alt={agentMeta.label} className="h-full w-full object-cover" />
+              showAgentImg ? (
+                <img
+                  src={resolveUrl(agentMeta.avatar_url!)}
+                  alt={agentMeta.label}
+                  onError={() => setAvatarFailed(true)}
+                  className="h-full w-full object-cover"
+                />
               ) : (
                 <Bot className="h-4 w-4" />
               )
@@ -183,11 +190,17 @@ export const MessageBubble = React.memo(function MessageBubble({
           <div className={`flex-1 min-w-0 ${agentTheme ? `${agentTheme.bubble} shadow-2xs` : ''}`}>
             {msg.agent_meta && msg.agent_meta.persona_id !== 'default' && (() => {
               const theme = getPersonaColorTheme(msg.agent_meta.color);
+              const badgeImgOk = !avatarFailed && isValidAvatarUrl(msg.agent_meta.avatar_url);
               return (
                 <div className="mb-2 flex items-center gap-1.5 flex-wrap">
                   <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${theme.badge}`}>
-                    {msg.agent_meta.avatar_url ? (
-                      <img src={msg.agent_meta.avatar_url} alt={msg.agent_meta.label} className="h-4 w-4 rounded-full object-cover shrink-0" />
+                    {badgeImgOk ? (
+                      <img
+                        src={resolveUrl(msg.agent_meta.avatar_url!)}
+                        alt={msg.agent_meta.label}
+                        onError={() => setAvatarFailed(true)}
+                        className="h-4 w-4 rounded-full object-cover shrink-0"
+                      />
                     ) : (
                       <span className={`h-1.5 w-1.5 rounded-full ${theme.swatch}`} />
                     )}

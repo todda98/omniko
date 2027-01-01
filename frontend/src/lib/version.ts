@@ -3,47 +3,47 @@ import whatsnewThemesImg from '../assets/whatsnew_themes.jpg';
 import whatsnewSetupImg from '../assets/whatsnew_setup.jpg';
 import whatsnewSettingsImg from '../assets/whatsnew_settings.jpg';
 
-export const APP_VERSION = '3.0.1';
+export const APP_VERSION = '3.1.0';
 export const WHATS_NEW_SEEN_KEY = 'omnilocal_last_seen_version';
 
 export const WHATS_NEW_DATA: WhatsNewPayload = {
   version: APP_VERSION,
   changesIt: [
-    'Nuovo nome e identità: OmniLocal diventa Omniko, il tuo assistente personale 100% locale (omniko.space).',
-    'Nuovi temi atmosferici Cosmos (blu notte, orizzonte cosmico e card traslucide) e Linear Aurora (ossidiana #0A0A0C con linea indaco).',
-    'Saluto personalizzabile in Home tramite il campo locale display_name ("Buongiorno, [Nome].").',
-    'Account Locali & Team: profili isolati con PIN opzionale, canali team condivisi su LAN/Tailscale e blocco privacy su @salute.',
-    'Agenti Proattivi locali: controlli automatici Salute, geofencing Android opt-in e regole trigger if/then con cooldown.',
-    'Impostazioni Simple/Advanced, Smart Setup Wizard al primo avvio, Confronto Modelli side-by-side e import Apple Health XML/ZIP.',
+    'Motore Ibrido (Algoritmo vs AI) & Profilo Adattivo Polimorfico: 6 preset (Sportivo, Musicista, Imprenditore, Studente, Creativo, Bilanciato) + ruoli personalizzati con pipeline deterministica < 50 ms e DecisionTrace spiegabile.',
+    'Morning Voice & Text Briefing: saluto mattutino personalizzato con meteo, outfit dal Guardaroba, allenamento, impegni, riproduzione vocale TTS locale e notifiche native Desktop + Android.',
+    'Nuove App Personali: Calendario & Occasioni (import/export .ics e Gift-Memory Linker), Guardaroba Intelligente (capi da foto + abbinamento outfit) e Daily Journal da segnali indiretti.',
+    '4 nuove capacità proattive: Energy & Cognitive Budgeter, 72h Preparation Cascades, Passive-Signal Craft Cadence Tracker e Serendipity Gift-Memory Linker.',
+    'Redesign Media Studio: apertura diretta sul composer immagini in stile "New Chat", tendina unica per il modello e Quick Gallery delle ultime 4–5 immagini subito sotto il prompt.',
+    'Scheduled Jobs (16 Blueprint stile Hermes) & Messaging Gateway (Telegram, Discord, WhatsApp Cloud API, Home Assistant, Webhook) con guide passo-passo e notifiche di sistema unificate.',
   ],
   changesEn: [
-    'New identity: OmniLocal becomes Omniko, Your Personal Assistant (omniko.space).',
-    'New atmospheric themes: Cosmos (midnight blue, cosmic horizon artwork, translucent cards) and Linear Aurora (obsidian #0A0A0C, hairline borders, indigo glass aurora).',
-    'Personalized Home greeting powered by the local display_name field ("Good morning, [Name].").',
-    'Local Accounts & Teams: isolated local profiles with optional PINs, shared LAN/Tailscale team channels, and strict @health privacy guardrails.',
-    'Proactive Local Agents: automatic Health check-ins, opt-in Android geofencing, and local if/then trigger rules with anti-spam cooldowns.',
-    'Simple/Advanced Settings, guided Smart Setup Wizard, side-by-side Model Compare, and Apple Health XML/ZIP import.',
+    'Hybrid Decision Engine (Algorithm vs AI) & Polymorphic Adaptive Profile: 6 presets (Athlete, Musician, Entrepreneur, Student, Creative, Balanced) + arbitrary custom roles with a < 50 ms deterministic core and explainable DecisionTrace.',
+    'Morning Voice & Text Briefing: personalized wake-up brief with weather, Wardrobe outfit suggestion, workout, agenda, local TTS voice playback, and native Windows + Android notifications.',
+    'New Personal Apps: Calendar & Occasions (.ics import/export + Gift-Memory Linker), Smart Wardrobe (photo item capture + contextual outfits), and indirect-signal Daily Journal.',
+    '4 distinctive adaptive engines: Energy & Cognitive Budgeter, 72h Preparation Cascades, Passive-Signal Craft Cadence Tracker, and Serendipity Gift-Memory Linker.',
+    'Media Studio Redesign: opens directly into a "New Chat"-style image composer with a single model dropdown, 4–5 image Quick Gallery right below, and collapsible advanced controls.',
+    'Scheduled Jobs (16 Hermes-style Blueprints) & Messaging Gateway (Telegram, Discord, WhatsApp Cloud API, Home Assistant, Webhook) with built-in setup guides and unified OS notifications.',
   ],
   slides: [
     {
-      titleIt: 'Nuovi temi Cosmos e Linear Aurora',
-      titleEn: 'New Cosmos & Linear Aurora Themes',
-      descIt: 'Scegli tra Light Forest, Dark Forest, Dark Ocean, Cosmos e Linear Aurora con artwork dedicati in Home.',
-      descEn: 'Switch between Light Forest, Dark Forest, Dark Ocean, Cosmos, and Linear Aurora, each paired with bespoke editorial Home artwork.',
+      titleIt: 'Motore Ibrido & Profilo Polimorfico',
+      titleEn: 'Hybrid Engine & Polymorphic Profile',
+      descIt: 'Apri Profile Studio per adattare Omniko a chi sei (Sportivo, Musicista, Imprenditore o un ruolo su misura): il core algoritmico (< 50 ms, zero token) adatta dashboard, insight e priorità, mentre l’AI locale interviene solo per la sintesi naturale.',
+      descEn: 'Open Profile Studio to mold Omniko around who you are (Athlete, Musician, Entrepreneur, or any custom role): a < 50 ms zero-token algorithmic core reshapes cards and priorities while local AI polishes natural prose.',
       image: whatsnewThemesImg,
     },
     {
-      titleIt: 'Smart Setup Wizard guidato',
-      titleEn: 'Guided Smart Setup Wizard',
-      descIt: 'Scegli il tuo profilo (solo testo, immagini, voce o completo) e lascia che Omniko consigli i modelli giusti per la tua GPU.',
-      descEn: 'Pick your profile (text, images, voice, or full) and let Omniko recommend models tailored to your GPU.',
+      titleIt: 'Morning Voice Briefing, Calendario, Guardaroba e Diario',
+      titleEn: 'Morning Voice Briefing, Calendar, Wardrobe & Journal',
+      descIt: 'Collega agenda (.ics), ricorrenze con idee regalo, capi del tuo armadio e segnali giornalieri (sonno, passi, workout) per ricevere ogni mattina un briefing testuale e vocale pronto all’ascolto.',
+      descEn: 'Connect your calendar (.ics), birthdays with gift ideas, wardrobe items, and daily indirect signals (sleep, steps, workouts) for a morning text and voice briefing ready on wake-up.',
       image: whatsnewSetupImg,
     },
     {
-      titleIt: 'Impostazioni Simple & Advanced',
-      titleEn: 'Simple & Advanced Settings',
-      descIt: 'La vista Simple mostra solo le 5 card essenziali; passa ad Advanced quando vuoi accedere a ogni parametro tecnico.',
-      descEn: 'Simple view focuses on 5 clean cards; switch to Advanced anytime for every engine, network, and extension control.',
+      titleIt: 'Nuovo Media Studio, Scheduled Jobs & Messaging',
+      titleEn: 'New Media Studio, Scheduled Jobs & Messaging',
+      descIt: 'Studio si apre subito sul composer immagini con tendina modello unica e Quick Gallery sotto il prompt. In Agenti trovi i 16 Scheduled Jobs, Messaging (Telegram, Discord, WhatsApp, Home Assistant) e le nuove Notifiche di sistema.',
+      descEn: 'Media Studio opens straight to a clean image composer with a single model picker and Quick Gallery. In Agents you now get 16 Scheduled Job blueprints, Messaging connectors, and unified OS notifications.',
       image: whatsnewSettingsImg,
     },
   ],

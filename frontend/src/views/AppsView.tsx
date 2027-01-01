@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, ArrowLeft, Box, Boxes, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Settings, ShieldAlert, Sparkles, XCircle } from 'lucide-react';
-import type { AppTab, McpAppMeta } from '../types';
+import { AppWindow, ArrowLeft, BookOpen, Box, Boxes, Calendar, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Settings, ShieldAlert, Shirt, Sparkles, UserCog, XCircle } from 'lucide-react';
+import type { AdaptiveUiManifest, AppTab, McpAppMeta, MorningBriefing } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
 import { attachIframeBackBridge, registerBackHandler } from '../lib/backNavigation';
 import { useAppFactoryConsent } from '../hooks/useAppFactoryConsent';
 import { McpAppFrame } from '../components/McpAppFrame';
 import { AppFactoryConsentDialog } from '../components/AppFactoryConsentDialog';
+import { BriefingBanner } from '../components/BriefingBanner';
 
 interface Props {
   getApi: (path: string) => string;
@@ -16,14 +17,32 @@ interface Props {
   autoOpenWebApp?: any;
   onAutoOpenWebAppConsumed?: () => void;
   onEditWithJarvis?: (program: any) => void;
+  manifest?: AdaptiveUiManifest;
+  briefing?: MorningBriefing | null;
+  onBriefingUpdated?: (next: MorningBriefing | null) => void;
+  proAvailable?: boolean;
+  proModules?: Record<string, boolean>;
 }
 
 /**
- * Vista "App" (OL-15): raccoglie Dashboard, Spese (app web integrata),
- * Dispensa, Programmi e gli accessi rapidi a Modelli e Impostazioni.
+ * Vista "App" polimorfica: ordina i moduli Core e Pro in base al profilo adattivo
+ * (`AdaptiveUiManifest`), mostra il Morning Briefing e mantiene il confine Open-Core.
  */
-export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsumed, autoOpenWebApp, onAutoOpenWebAppConsumed, onEditWithJarvis }: Props) {
-  const { t, L } = useI18n();
+export function AppsView({
+  getApi,
+  onOpenTab,
+  autoOpenExpense,
+  onAutoOpenConsumed,
+  autoOpenWebApp,
+  onAutoOpenWebAppConsumed,
+  onEditWithJarvis,
+  manifest,
+  briefing,
+  onBriefingUpdated,
+  proAvailable = true,
+  proModules,
+}: Props) {
+  const { t, L, lang } = useI18n();
   const [programs, setPrograms] = useState<any[]>([]);
   const [mcpApps, setMcpApps] = useState<McpAppMeta[]>([]);
   const [activeMcpApp, setActiveMcpApp] = useState<McpAppMeta | null>(null);
@@ -137,91 +156,159 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
     }
   }, [autoOpenWebApp, onAutoOpenWebAppConsumed, requestOpenWebApp]);
 
-  const tiles: Array<{
+  const craftLabel =
+    lang === 'en'
+      ? manifest?.terminology?.craft_noun_en || 'Craft'
+      : manifest?.terminology?.craft_noun_it || 'Attività';
+
+  const hasProMod = (mod: string) => {
+    if (!proAvailable) return false;
+    if (!proModules) return true;
+    return Boolean(proModules[mod]);
+  };
+
+  const rawTiles: Array<{
     id: string;
     title: string;
     desc: string;
     Icon: typeof LayoutDashboard;
+    isPro?: boolean;
     onClick: () => void;
   }> = [
     {
-      id: 'dashboard',
-      title: t('navDashboard'),
-      desc: L('Stato sistema, GPU, VRAM e attività recenti', 'System status, GPU, VRAM and recent activity'),
-      Icon: LayoutDashboard,
-      onClick: () => onOpenTab('dashboard'),
-    },
-    {
-      id: 'cad',
-      title: t('navCad'),
-      desc: L('Modelli 3D parametrici (.STEP/.STL), schede KiCad PCB, ERC e calcolatore SPICE', 'Parametric 3D CAD (.STEP/.STL), KiCad PCB, ERC and SPICE calculator'),
-      Icon: Box,
-      onClick: () => onOpenTab('cad'),
-    },
-    {
-      id: 'worldfin',
-      title: L('WorldFin (Web Link)', 'WorldFin (Web Link)'),
+      id: 'calendar',
+      title: t('navCalendar'),
       desc: L(
-        'Esempio di collegamento a una web app esterna locale — puoi collegare qualsiasi URL da Programmi',
-        'Example external web-app link — connect any self-hosted web app or URL from Programs',
+        `Agenda locale (.ics), promemoria ${craftLabel.toLowerCase()} e idee regalo dalle ricorrenze`,
+        `Local agenda (.ics), ${craftLabel.toLowerCase()} reminders & occasion gift ideas`,
       ),
-      Icon: LineChart,
-      onClick: () => {
-        setNotice('');
-        setActiveWebApp({
-          id: 'builtin-worldfin',
-          name: 'WorldFin',
-          target_url: '/worldfin/',
-        });
-      },
+      Icon: Calendar,
+      onClick: () => onOpenTab('calendar'),
     },
     {
-      id: 'allenamento-pro',
-      title: L('Allenamento Pro', 'Workout Pro'),
-      desc: L(
-        'La tua app palestra completa integrata in Omniko (schede, serie, carichi, timer)',
-        'Built-in full gym & workout tracker app (plans, sets, loads, timer)',
-      ),
-      Icon: Dumbbell,
-      onClick: () => {
-        setNotice('');
-        setActiveWebApp({
-          id: 'allenamento-pro',
-          name: L('Allenamento Pro', 'Workout Pro'),
-          target_url: '/apps/allenamento-pro/',
-        });
-      },
+      id: 'wardrobe',
+      title: t('navWardrobe'),
+      desc: L('Inventario capi da foto/tag e suggerimenti outfit meteo + agenda', 'Clothing inventory via photo/tags & weather-aware outfit suggestions'),
+      Icon: Shirt,
+      onClick: () => onOpenTab('wardrobe'),
     },
     {
-      id: 'health',
-      title: t('navHealth'),
-      desc: L('Sonno dettagliato, fasi, passi, battito, SpO2 e allenamenti', 'Detailed sleep stages, steps, heart rate, SpO2 and workouts'),
-      Icon: HeartPulse,
-      onClick: () => onOpenTab('health'),
+      id: 'journal',
+      title: t('navJournal'),
+      desc: L('Taccuino personale per catturare idee al volo, appunti e riflessioni', 'Personal notebook for quick ideas, notes, and daily reflections'),
+      Icon: BookOpen,
+      onClick: () => onOpenTab('journal'),
     },
-    {
-      id: 'pantry',
-      title: t('navPantry'),
-      desc: L('Scorte di casa, scadenze e lista spesa condivisa', 'Home pantry, expirations and shared shopping list'),
-      Icon: Package,
-      onClick: () => onOpenTab('pantry'),
-    },
-    {
-      id: 'programs',
-      title: t('navPrograms'),
-      desc: `${programs.length > 0 ? `${programs.length} ${L('registrati', 'registered')} · ` : ''}${L('App web, CLI allowlist e connettori MCP', 'Web apps, allowlisted CLI and MCP connectors')}`,
-      Icon: AppWindow,
-      onClick: () => onOpenTab('programs'),
-    },
+    ...(hasProMod('cad')
+      ? [{
+          id: 'cad',
+          title: t('navCad'),
+          desc: L('Modelli 3D parametrici (.STEP/.STL), schede KiCad PCB, ERC e calcolatore SPICE', 'Parametric 3D CAD (.STEP/.STL), KiCad PCB, ERC and SPICE calculator'),
+          Icon: Box,
+          isPro: true,
+          onClick: () => onOpenTab('cad'),
+        }]
+      : []),
+    ...(hasProMod('apps')
+      ? [
+          {
+            id: 'worldfin',
+            title: L('WorldFin (Web App)', 'WorldFin (Web App)'),
+            desc: L(
+              'Dashboard finanziaria e mercati self-hosted integrata in locale',
+              'Built-in local self-hosted financial & markets dashboard',
+            ),
+            Icon: LineChart,
+            isPro: true,
+            onClick: () => {
+              setNotice('');
+              setActiveWebApp({
+                id: 'builtin-worldfin',
+                name: 'WorldFin',
+                target_url: '/worldfin/',
+              });
+            },
+          },
+          {
+            id: 'allenamento-pro',
+            title: L('Allenamento Pro', 'Workout Pro'),
+            desc: L(
+              'App palestra integrata (schede, serie, carichi, timer)',
+              'Built-in gym & workout tracker app (plans, sets, loads, timer)',
+            ),
+            Icon: Dumbbell,
+            isPro: true,
+            onClick: () => {
+              setNotice('');
+              setActiveWebApp({
+                id: 'allenamento-pro',
+                name: L('Allenamento Pro', 'Workout Pro'),
+                target_url: '/apps/allenamento-pro/',
+              });
+            },
+          },
+        ]
+      : []),
+    ...(hasProMod('integrations')
+      ? [{
+          id: 'health',
+          title: t('navHealth'),
+          desc: L('Sonno dettagliato, fasi, passi, battito, SpO2 e allenamenti', 'Detailed sleep stages, steps, heart rate, SpO2 and workouts'),
+          Icon: HeartPulse,
+          isPro: true,
+          onClick: () => onOpenTab('health'),
+        }]
+      : []),
+    ...(hasProMod('pantry')
+      ? [{
+          id: 'pantry',
+          title: t('navPantry'),
+          desc: L('Scorte di casa, scadenze e lista spesa condivisa', 'Home pantry, expirations and shared shopping list'),
+          Icon: Package,
+          isPro: true,
+          onClick: () => onOpenTab('pantry'),
+        }]
+      : []),
   ];
+
+  const hiddenSet = new Set((manifest?.hidden_modules || []).filter(m => m !== 'profile'));
+  const priorityList = manifest?.module_priority || [];
+  const tiles = rawTiles
+    .filter(tile => !hiddenSet.has(tile.id))
+    .sort((a, b) => {
+      const ia = priorityList.indexOf(a.id);
+      const ib = priorityList.indexOf(b.id);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
 
   return (
     <div className="flex-1 overflow-y-auto min-h-0 px-3 sm:px-6 md:px-8 py-5 pb-24 md:pb-8">
       <div className="max-w-3xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{t('navApps')}</h1>
-          <p className="text-sm text-zinc-500 mt-1">{L('Strumenti personali, dati locali e utilità di sistema.', 'Personal tools, local data, and system utilities.')}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{t('navApps')}</h1>
+            <p className="text-sm text-zinc-500 mt-1">{L('Tutti i tuoi strumenti quotidiani: calendario, casa, salute, guardaroba e app locali.', 'Your everyday local tools: calendar, home, health, wardrobe, and custom apps.')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenTab('profile')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#ECE9E2] px-3 py-1.5 text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90"
+            style={{ backgroundColor: 'var(--ol-mint)', color: 'var(--ol-accent)' }}
+          >
+            <UserCog className="h-3.5 w-3.5" />
+            <span>{L('Spazio Personale', 'My Space')} · {manifest?.display_role_summary || manifest?.archetype || 'Balanced'}</span>
+          </button>
         </div>
+
+        {briefing && (
+          <BriefingBanner
+            briefing={briefing}
+            getApi={getApi}
+            onOpenTab={onOpenTab}
+            onBriefingUpdated={onBriefingUpdated}
+            compact
+          />
+        )}
 
         {notice && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-3">
@@ -241,7 +328,10 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
               className="text-left rounded-2xl border border-[#ECE9E2] bg-white hover:bg-[#F3F1EA] transition-colors p-4 min-h-[84px] flex flex-col justify-between gap-2 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F1EA] text-emerald-700">
+                <span
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#ECE9E2]"
+                  style={{ backgroundColor: 'var(--ol-mint)', color: 'var(--ol-accent)' }}
+                >
                   <Icon className="h-5 w-5" />
                 </span>
                 <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
@@ -370,6 +460,21 @@ export function AppsView({ getApi, onOpenTab, autoOpenExpense, onAutoOpenConsume
         </div>
 
         <div className="rounded-2xl border border-[#ECE9E2] bg-white divide-y divide-[#ECE9E2] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onOpenTab('dashboard')}
+            className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-left hover:bg-[#F3F1EA] transition-colors cursor-pointer"
+          >
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F1EA] text-zinc-700 shrink-0">
+              <LayoutDashboard className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-zinc-900 truncate">{L('Telemetria & Risorse PC', 'PC Telemetry & Resources')}</span>
+              <span className="block text-xs text-zinc-500 truncate">{L('Uso GPU/VRAM, token generati e statistiche locali', 'GPU/VRAM usage, generated tokens, and local stats')}</span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
+          </button>
+
           <button
             type="button"
             onClick={() => onOpenTab('hub')}

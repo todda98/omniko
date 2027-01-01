@@ -1,16 +1,17 @@
 import React from 'react';
 import {
   AppWindow,
+  BookOpen,
   Bot,
   Box,
   Boxes,
+  Calendar,
   ChevronDown,
   Dumbbell,
   Edit2,
   FolderGit2,
   HeartPulse,
   Image as ImageIcon,
-  LayoutDashboard,
   LayoutGrid,
   Lightbulb,
   LineChart,
@@ -20,14 +21,16 @@ import {
   Plus,
   Search,
   Settings,
+  Shirt,
   Trash2,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
-import type { AppTab, Conversation, GlobalSettings, ModelItem, ServerStatus } from '../types';
+import type { AdaptiveUiManifest, AppTab, Conversation, GlobalSettings, ModelItem, ServerStatus } from '../types';
 import type { ClientHardwareInfo } from '../lib/webllm';
 import { useI18n } from '../lib/i18n';
-import { NAV_ROUTES, resolveProgramNavigation } from '../lib/navigation';
+import { resolveProgramNavigation } from '../lib/navigation';
 import { OmniLogo } from './OmniLogo';
 import { ProBadge } from './ProFeatureGate';
 
@@ -78,6 +81,7 @@ interface SidebarProps {
   onNewChatInProject?: (projectId: string, projectName: string) => void;
   currentAccount?: { id: string; display_name: string; avatar_color: string; has_pin: boolean } | null;
   onOpenAccountModal?: () => void;
+  adaptiveManifest?: AdaptiveUiManifest;
 }
 
 const AGENT_ICON_COLOR: Record<string, string> = {
@@ -135,6 +139,7 @@ export function Sidebar({
   onNewChatInProject,
   currentAccount,
   onOpenAccountModal,
+  adaptiveManifest,
 }: SidebarProps) {
   const { t, lang, setLang, L } = useI18n();
   // In modalità Open-Source Core (senza `omnilocal_pro/`), nascondi le sezioni Pro.
@@ -401,6 +406,17 @@ export function Sidebar({
             )}
           </div>
 
+          {/* Spazio Personale (dedicato all'utente: Oggi, Briefing, Ruoli & Profilo) */}
+          <button
+            type="button"
+            className={`w-full ${navItemCls(activeTab === 'profile')}`}
+            onClick={() => { setActiveTab('profile'); setSidebarOpen(false); }}
+            aria-current={activeTab === 'profile' ? 'page' : undefined}
+          >
+            <UserCog className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t('navProfile')}</span>
+          </button>
+
           {/* Team locali & profili */}
           <button
             type="button"
@@ -412,9 +428,9 @@ export function Sidebar({
             <span className="truncate">{t('navTeam')}</span>
           </button>
 
-          {/* App: voce principale + sottomenu (Dashboard, Spese, Dispensa, Programmi) */}
+          {/* App: voce principale + sottomenu strumenti concreti */}
           <div>
-            <div className={`${navItemCls(activeTab === 'apps' || activeTab === 'dashboard' || activeTab === 'pantry' || activeTab === 'health' || activeTab === 'programs')} ${!(hasPro('apps') || proAvailable) ? 'opacity-75' : ''}`}>
+            <div className={navItemCls(activeTab === 'apps' || activeTab === 'dashboard' || activeTab === 'pantry' || activeTab === 'health' || activeTab === 'programs' || activeTab === 'calendar' || activeTab === 'wardrobe' || activeTab === 'journal')}>
               <button
                 type="button"
                 className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer text-left"
@@ -424,65 +440,84 @@ export function Sidebar({
                 <LayoutGrid className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t('navApps')}</span>
               </button>
-              {hasPro('apps') || proAvailable ? (
-                <button
-                  type="button"
-                  aria-label="Sottomenu App"
-                  onClick={() => setHomeMenuOpen(v => !v)}
-                  className="p-0.5 text-zinc-400 hover:text-zinc-800 cursor-pointer shrink-0"
-                >
-                  <ChevronDown className={`h-4 w-4 transition-transform ${homeMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-              ) : (
-                <ProBadge />
-              )}
+              <button
+                type="button"
+                aria-label="Sottomenu App"
+                onClick={() => setHomeMenuOpen(v => !v)}
+                className="p-0.5 text-zinc-400 hover:text-zinc-800 cursor-pointer shrink-0"
+              >
+                <ChevronDown className={`h-4 w-4 transition-transform ${homeMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
             </div>
-            {(hasPro('apps') || proAvailable) && homeMenuOpen && (
+            {homeMenuOpen && (
               <div className="mt-0.5 space-y-0.5 max-h-64 overflow-y-auto pr-0.5 pb-0.5">
-                <button type="button" className={subItemCls} onClick={() => { setActiveTab('dashboard'); setSidebarOpen(false); }}>
-                  <LayoutDashboard className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navDashboard')}
-                </button>
-                <button type="button" className={subItemCls} onClick={() => { setActiveTab('health'); setSidebarOpen(false); }}>
-                  <HeartPulse className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navHealth')}
-                </button>
-                <button
-                  type="button"
-                  className={subItemCls}
-                  onClick={() => {
-                    onOpenWebApp?.({ id: 'allenamento-pro', name: L('Allenamento Pro', 'Workout Pro'), target_url: '/apps/allenamento-pro/' });
-                    setSidebarOpen(false);
-                  }}
-                >
-                  <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Allenamento Pro', 'Workout Pro')}
-                </button>
-                <button
-                  type="button"
-                  className={subItemCls}
-                  onClick={() => {
-                    onOpenWebApp?.({ id: 'builtin-worldfin', name: 'WorldFin', target_url: '/worldfin/' });
-                    setSidebarOpen(false);
-                  }}
-                >
-                  <LineChart className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> WorldFin
-                </button>
-                {housePrograms.map(p => {
-                  const Icon = p.target_tab === 'pantry' ? Package : /luci|light/i.test(p.name) ? Lightbulb : /allarm|alarm/i.test(p.name) ? Bell : AppWindow;
-                  return (
+                {(() => {
+                  const coreSubItems: Array<{ id: AppTab; label: string; Icon: typeof Calendar }> = [
+                    { id: 'calendar', label: t('navCalendar'), Icon: Calendar },
+                    { id: 'journal', label: t('navJournal'), Icon: BookOpen },
+                    { id: 'wardrobe', label: t('navWardrobe'), Icon: Shirt },
+                  ];
+                  const priority = adaptiveManifest?.module_priority || [];
+                  const orderedCore = [...coreSubItems].sort((a, b) => {
+                    const ia = priority.indexOf(a.id);
+                    const ib = priority.indexOf(b.id);
+                    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+                  });
+                  return orderedCore.map(({ id, label, Icon }) => (
                     <button
-                      key={p.id}
+                      key={id}
                       type="button"
-                      title={p.name}
                       className={subItemCls}
-                      onClick={() => openHouseProgram(p)}
+                      onClick={() => { setActiveTab(id); setSidebarOpen(false); }}
                     >
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                      <span className="truncate">{p.name}</span>
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {label}
                     </button>
-                  );
-                })}
-                <button type="button" className={subItemCls} onClick={() => { setActiveTab('programs'); setSidebarOpen(false); }}>
-                  <AppWindow className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t(NAV_ROUTES.programs.titleKey)}
-                </button>
+                  ));
+                })()}
+                {(hasPro('integrations') || proAvailable) && (
+                  <button type="button" className={subItemCls} onClick={() => { setActiveTab('health'); setSidebarOpen(false); }}>
+                    <HeartPulse className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navHealth')}
+                  </button>
+                )}
+                {(hasPro('apps') || proAvailable) && (
+                  <>
+                    <button
+                      type="button"
+                      className={subItemCls}
+                      onClick={() => {
+                        onOpenWebApp?.({ id: 'allenamento-pro', name: L('Allenamento Pro', 'Workout Pro'), target_url: '/apps/allenamento-pro/' });
+                        setSidebarOpen(false);
+                      }}
+                    >
+                      <Dumbbell className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {L('Allenamento Pro', 'Workout Pro')}
+                    </button>
+                    <button
+                      type="button"
+                      className={subItemCls}
+                      onClick={() => {
+                        onOpenWebApp?.({ id: 'builtin-worldfin', name: 'WorldFin', target_url: '/worldfin/' });
+                        setSidebarOpen(false);
+                      }}
+                    >
+                      <LineChart className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> WorldFin
+                    </button>
+                    {housePrograms.map(p => {
+                      const Icon = p.target_tab === 'pantry' ? Package : /luci|light/i.test(p.name) ? Lightbulb : /allarm|alarm/i.test(p.name) ? Bell : AppWindow;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          title={p.name}
+                          className={subItemCls}
+                          onClick={() => openHouseProgram(p)}
+                        >
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                          <span className="truncate">{p.name}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
               </div>
             )}
           </div>

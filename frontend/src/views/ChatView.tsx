@@ -7,7 +7,7 @@ import rehypeKatex from 'rehype-katex';
 import type { AgentMeta, BackgroundTaskItem, ChatAttachmentItem, ExtensionClipItem, GlobalSettings, Message, ModelItem, PlanStepItem, ServerStatus, SlashCommandSpec, ToolEvent, VoiceStyleConfig } from '../types';
 import type { ClientHardwareInfo } from '../lib/webllm';
 import type { ChatRouteDecision } from '../lib/chatRouting';
-import { getPersonaColorTheme } from '../lib/personaColors';
+import { getPersonaColorTheme, isValidAvatarUrl } from '../lib/personaColors';
 import { GeminiSparkle } from '../components/GeminiSparkle';
 import { ToolTraceList } from '../components/ToolTraceList';
 import { MessageBubble } from '../components/MessageBubble';
@@ -412,9 +412,9 @@ export function ChatView(props: ChatViewProps) {
 
         {isStreaming && (
           <div className="max-w-3xl mx-auto w-full flex items-start gap-3 sm:gap-4 text-[15px] text-zinc-900">
-            <div className={`pt-1 hidden sm:flex shrink-0 items-center justify-center ${streamAgentTheme ? `h-8 w-8 rounded-full overflow-hidden ${streamAgentTheme.avatar}` : ''}`}>
+            <div className={`hidden sm:flex shrink-0 items-center justify-center ${streamAgentTheme ? `mt-1 h-8 w-8 rounded-full overflow-hidden ${streamAgentTheme.avatar}` : 'pt-1'}`}>
               {streamAgent ? (
-                streamAgent.avatar_url ? (
+                isValidAvatarUrl(streamAgent.avatar_url) ? (
                   <img src={streamAgent.avatar_url} alt={streamAgent.label} className="h-full w-full object-cover" />
                 ) : (
                   <Bot className="h-4 w-4" />
@@ -429,7 +429,7 @@ export function ChatView(props: ChatViewProps) {
                 return (
                   <div className="mb-2 flex items-center gap-1.5 flex-wrap">
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${stTheme.badge}`}>
-                      {streamingAgentMeta.avatar_url ? (
+                      {isValidAvatarUrl(streamingAgentMeta.avatar_url) ? (
                         <img src={streamingAgentMeta.avatar_url} alt={streamingAgentMeta.label} className="h-4 w-4 rounded-full object-cover shrink-0" />
                       ) : (
                         <span className={`h-1.5 w-1.5 rounded-full ${stTheme.swatch}`} />

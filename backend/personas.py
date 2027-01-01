@@ -800,3 +800,61 @@ def fallback_improve_prompt(
         "3. Rispondi in italiano chiaro, strutturato e orientato alla pratica."
     )
     return "\n\n".join(parts).strip()
+
+
+def adapt_persona_prompt_for_profile(
+    base_prompt: str,
+    adaptive_profile: Optional[Dict[str, Any]],
+    *,
+    lang: str = "en",
+) -> str:
+    """Pure helper returning `base_prompt` enriched with the user's adaptive profile context.
+
+    Does NOT mutate `PERSONAS` or tool whitelists.
+    """
+    clean_base = (base_prompt or "").strip()
+    if not adaptive_profile or not isinstance(adaptive_profile, dict):
+        return clean_base
+
+    archetype = str(adaptive_profile.get("archetype") or "balanced").strip()
+    local_only = bool(adaptive_profile.get("local_only"))
+    roles = [r for r in (adaptive_profile.get("roles") or []) if isinstance(r, dict)]
+    goals = [str(g).strip() for g in (adaptive_profile.get("goals") or []) if str(g).strip()]
+    prefs = adaptive_profile.get("preferences") if isinstance(adaptive_profile.get("preferences"), dict) else {}
+    tone = str(prefs.get("briefing_tone") or "").strip()
+
+    role_parts = []
+    for r in roles[:5]:
+        lbl = str(r.get("label") or "").strip()
+        if not lbl:
+            continue
+        target = r.get("cadence_target_per_week")
+        if target:
+            role_parts.append(f"{lbl} ({target}x/wk)")
+        else:
+            role_parts.append(lbl)
+
+    is_it = (lang or "en").strip().lower().startswith("it")
+    if is_it:
+        lines = [f"[CONTESTO PROFILO ADATTIVO UTENTE: {archetype.upper()}]"]
+        if role_parts:
+            lines.append(f"Ruoli e attivita' attive: {', '.join(role_parts)}")
+        if goals:
+            lines.append(f"Obiettivi: {'; '.join(goals[:4])}")
+        if tone:
+            lines.append(f"Tono preferito: {tone}")
+        if local_only:
+            lines.append("Vincolo privacy: profilo solo-locale attivo (nessun dato verso API esterne).")
+    else:
+        lines = [f"[ADAPTIVE USER PROFILE CONTEXT: {archetype.upper()}]"]
+        if role_parts:
+            lines.append(f"Active roles & cadence: {', '.join(role_parts)}")
+        if goals:
+            lines.append(f"Goals: {'; '.join(goals[:4])}")
+        if tone:
+            lines.append(f"Preferred tone: {tone}")
+        if local_only:
+            lines.append("Privacy constraint: local-only mode active (keep all personal data local).")
+
+    context_block = "\n".join(lines)
+    return f"{clean_base}\n\n{context_block}" if clean_base else context_block

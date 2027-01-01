@@ -431,10 +431,25 @@ def apply_windows_titlebar_theme(bg_hex: str, text_hex: str = "", is_dark: bool 
 
 
 class DesktopJsApi:
-    """Bridge JS esposto come `window.pywebview.api` per sincronizzare la titlebar nativa."""
+    """Bridge JS esposto come `window.pywebview.api` per titlebar e notifiche native."""
+
+    def __init__(self, tray_ref: Optional[Dict[str, Any]] = None):
+        self._tray_ref = tray_ref if tray_ref is not None else {}
 
     def set_titlebar_theme(self, bg_hex: str, text_hex: str = "", is_dark: bool = False) -> bool:
         return apply_windows_titlebar_theme(bg_hex, text_hex, bool(is_dark))
+
+    def notify(self, title: str, body: str) -> bool:
+        """Render a native Windows tray balloon/toast notification safely."""
+        try:
+            icon = self._tray_ref.get("icon") if isinstance(self._tray_ref, dict) else None
+            if icon is None or not hasattr(icon, "notify"):
+                return False
+            icon.notify(str(body or "")[:500], str(title or APP_NAME)[:120])
+            return True
+        except Exception as exc:
+            logger.debug("Desktop tray notify fallback failed: %s", exc)
+            return False
 
 
 def _acquire_single_instance_mutex() -> Optional[int]:
@@ -700,7 +715,8 @@ def run_desktop_app() -> int:
         hide_window()
         return False
 
-    js_api = DesktopJsApi()
+    tray_ref: Dict[str, Any] = {"icon": None}
+    js_api = DesktopJsApi(tray_ref)
     win = webview.create_window(
         APP_NAME,
         html=build_splash_html("Connessione al motore locale OmniLocal AI..."),
@@ -770,8 +786,7 @@ def run_desktop_app() -> int:
         except Exception as exc:
             logger.error("Errore caricamento URL in WebView2: %s", exc)
 
-    # System Tray Icon
-    tray_ref: Dict[str, Any] = {"icon": None}
+    # System Tray Icon (tray_ref initialized above for DesktopJsApi.notify)
 
     def _on_quit(icon, _item):
         quitting["flag"] = True

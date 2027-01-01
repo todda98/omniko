@@ -1,4 +1,20 @@
-import { AppWindow, Bot, Box, Boxes, FolderGit2, LayoutGrid, Lock, MessageSquare, Settings, Users, Wand2 } from 'lucide-react';
+import {
+  AppWindow,
+  BookOpen,
+  Bot,
+  Box,
+  Boxes,
+  Calendar,
+  FolderGit2,
+  LayoutGrid,
+  Lock,
+  MessageSquare,
+  Settings,
+  Shirt,
+  UserCog,
+  Users,
+  Wand2,
+} from 'lucide-react';
 import type { AppTab } from '../types';
 import { useI18n } from '../lib/i18n';
 import { BOTTOM_NAV_ENTRIES, isBottomNavActive, type NavIconKey } from '../lib/navigation';
@@ -15,6 +31,10 @@ const ICON_BY_KEY: Record<NavIconKey, typeof MessageSquare> = {
   pantry: Boxes,
   dashboard: Boxes,
   programs: AppWindow,
+  calendar: Calendar,
+  wardrobe: Shirt,
+  journal: BookOpen,
+  profile: UserCog,
   settings: Settings,
 };
 
@@ -46,7 +66,7 @@ export function BottomNav({
         {BOTTOM_NAV_ENTRIES.map(({ id, labelKey, iconKey }) => {
           const Icon = ICON_BY_KEY[iconKey];
           const active = isBottomNavActive(id, activeTab);
-          const isProLocked = !proAvailable && id !== 'chat';
+          const isProLocked = !proAvailable && id !== 'chat' && id !== 'apps';
           const hasBadge =
             !isProLocked &&
             ((id === 'agents' && agentUnreadCount > 0) ||

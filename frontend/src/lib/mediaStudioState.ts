@@ -1,4 +1,11 @@
-import type { MediaJobStatus } from '../types';
+import type { GalleryItem, MediaJobStatus } from '../types';
+
+export function getQuickGalleryItems(gallery: readonly GalleryItem[], limit = 5): GalleryItem[] {
+  const cap = Math.max(1, Math.min(8, Math.floor(limit || 5)));
+  return [...gallery]
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .slice(0, cap);
+}
 
 export const ACTIVE_GPU_JOB_STATUSES = [
   'swapping_vram',

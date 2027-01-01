@@ -18,9 +18,11 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { HealthCheckinCard } from '../components/HealthCheckinCard';
+import type { AppTab } from '../types';
 
 interface Props {
   getApi: (path: string) => string;
+  onOpenTab?: (tab: AppTab) => void;
 }
 
 interface SleepTimelineItem {
@@ -157,17 +159,17 @@ function fmtSyncTime(iso: string | null | undefined, L: (it: string, en: string)
 function stageColor(stage: string): string {
   switch (stage) {
     case 'deep':
-      return '#312E81';
+      return '#6366F1';
     case 'rem':
-      return '#0EA5E9';
+      return '#38BDF8';
     case 'light':
     case 'sleeping':
-      return '#818CF8';
+      return '#A78BFA';
     case 'awake':
     case 'out_of_bed':
       return '#F59E0B';
     default:
-      return '#D4D4D8';
+      return '#94A3B8';
   }
 }
 
@@ -188,7 +190,8 @@ function stageLevelY(stage: string): number {
   }
 }
 
-export function HealthView({ getApi }: Props) {
+export function HealthView({ getApi, onOpenTab: _onOpenTab }: Props) {
+  void _onOpenTab;
   const { L, lang } = useI18n();
   const locale = lang === 'it' ? 'it-IT' : 'en-US';
   const [days, setDays] = useState<number>(30);
@@ -538,24 +541,30 @@ export function HealthView({ getApi }: Props) {
                   )}
                 </p>
                 <label className={`${BTN_DARK} inline-flex items-center gap-1.5 cursor-pointer`}>
-                  <span>{L('Carica export.xml / .zip', 'Upload export.xml / .zip')}</span>
+                  <span>{syncing ? L('Importazione...', 'Importing...') : L('Carica export.xml / .zip', 'Upload export.xml / .zip')}</span>
                   <input
                     type="file"
                     accept=".xml,.zip,.csv,.json"
                     className="hidden"
+                    disabled={syncing}
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      setSyncing(true);
+                      setError('');
+                      setNotice('');
                       const form = new FormData();
                       form.append('file', file);
                       try {
                         const r = await fetch(getApi('/api/integrations/health/import'), { method: 'POST', body: form });
-                        if (r.ok) {
-                          window.location.reload();
-                        }
-                      } catch {
-                        // ignore upload error silently
+                        const j = await r.json().catch(() => null);
+                        if (!r.ok) throw new Error(j?.detail || `HTTP ${r.status}`);
+                        setNotice(L(`Importazione completata (${j?.saved ?? j?.imported ?? 0} record).`, `Import complete (${j?.saved ?? j?.imported ?? 0} records).`));
+                        await load();
+                      } catch (err: any) {
+                        setError(String(err?.message || L('Errore importazione Apple Health', 'Apple Health import error')));
                       } finally {
+                        setSyncing(false);
                         e.target.value = '';
                       }
                     }}
@@ -699,9 +708,9 @@ export function HealthView({ getApi }: Props) {
             </div>
 
             {data.insights.daily_advice.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 {data.insights.daily_advice.map((tip, i) => (
-                  <div key={i} className="rounded-xl bg-[#F3F1EA]/70 border border-[#E7E3DA] px-3 py-2 text-xs text-zinc-700 leading-relaxed">
+                  <div key={i} className={`${SOFT_BOX} px-3.5 py-2.5 text-xs text-zinc-800 leading-relaxed`}>
                     {tip}
                   </div>
                 ))}
@@ -868,8 +877,8 @@ export function HealthView({ getApi }: Props) {
                     <div className="text-[11px] text-zinc-500">{fmtShortDate(activeSleep.recorded_at, locale)}</div>
                   </div>
                   <div className={`${SOFT_BOX} p-3`}>
-                    <div className="text-[10px] uppercase tracking-wider text-indigo-900 font-semibold flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-[#312E81]" /> {L('Profondo', 'Deep')}
+                    <div className="text-[10px] uppercase tracking-wider text-indigo-700 font-semibold flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-[#6366F1]" /> {L('Profondo', 'Deep')}
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 mt-0.5 tabular-nums">
                       {sleepHasStages ? fmtDuration(activeSleep.deep_min) : '—'}
@@ -880,7 +889,7 @@ export function HealthView({ getApi }: Props) {
                   </div>
                   <div className={`${SOFT_BOX} p-3`}>
                     <div className="text-[10px] uppercase tracking-wider text-sky-700 font-semibold flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-[#0EA5E9]" /> REM
+                      <span className="h-2 w-2 rounded-full bg-[#38BDF8]" /> REM
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 mt-0.5 tabular-nums">
                       {sleepHasStages ? fmtDuration(activeSleep.rem_min) : '—'}
@@ -890,8 +899,8 @@ export function HealthView({ getApi }: Props) {
                     </div>
                   </div>
                   <div className={`${SOFT_BOX} p-3`}>
-                    <div className="text-[10px] uppercase tracking-wider text-indigo-500 font-semibold flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-[#818CF8]" /> {L('Leggero', 'Light')}
+                    <div className="text-[10px] uppercase tracking-wider text-purple-700 font-semibold flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-[#A78BFA]" /> {L('Leggero', 'Light')}
                     </div>
                     <div className="text-sm font-semibold text-zinc-900 mt-0.5 tabular-nums">
                       {sleepHasStages ? fmtDuration(activeSleep.light_min) : '—'}
@@ -944,7 +953,7 @@ export function HealthView({ getApi }: Props) {
                     <div className="w-full overflow-x-auto">
                       <svg viewBox="0 0 600 100" className="w-full h-24 min-w-[340px]">
                         {[8, 32, 56, 80].map((y, idx) => (
-                          <line key={idx} x1="0" x2="600" y1={y + 8} y2={y + 8} stroke="#ECE9E2" strokeWidth="1" />
+                          <line key={idx} x1="0" x2="600" y1={y + 8} y2={y + 8} stroke="var(--ol-border)" strokeWidth="1" />
                         ))}
                         {(() => {
                           const tot = Math.max(
@@ -998,7 +1007,7 @@ export function HealthView({ getApi }: Props) {
                           <div
                             title={`${d.date}: ${d.steps.toLocaleString(locale)} ${L('passi', 'steps')}`}
                             className={`w-full max-w-[22px] rounded-t-md transition-all ${
-                              hit ? 'bg-emerald-600 group-hover:bg-emerald-500' : 'bg-zinc-800/80 group-hover:bg-zinc-900'
+                              hit ? 'bg-emerald-500 group-hover:bg-emerald-400' : 'bg-sky-500/65 group-hover:bg-sky-400'
                             }`}
                             style={{ height: `${pct}%` }}
                           />

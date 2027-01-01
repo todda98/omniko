@@ -41,7 +41,13 @@ _mesh_relay_mod = pro_bridge.optional_import("mesh_relay")
 mesh_worker = getattr(_mesh_relay_mod, "mesh_worker", None)
 
 from routers import backup, chat, models, openai_gateway, system, voice
+from features.briefing.router import router as briefing_router
+from features.calendar.router import router as calendar_router
+from features.journal.router import router as journal_router
+from features.profile.router import router as profile_router
 from features.stats.router import router as stats_router
+from features.wardrobe.router import router as wardrobe_router
+from hybrid_engine.router import router as hybrid_router
 
 _PRO_ROUTERS = [
     ("routers.media", "router", "Media"),
@@ -49,6 +55,7 @@ _PRO_ROUTERS = [
     ("routers.agent", "router", "Loop agente"),
     ("routers.mesh", "router", "Mesh"),
     ("routers.agents", "router", "Agenti"),
+    ("routers.messaging", "router", "Messaging"),
     ("routers.extensions", "router", "Estensioni"),
     ("routers.integrations", "router", "Integrazioni"),
     ("features.pantry.router", "router", "Personal OS"),
@@ -101,6 +108,12 @@ OPENAPI_TAGS = [
     {"name": "App", "description": "App Factory e stato sincronizzato delle micro-app."},
     {"name": "OpenAI Gateway", "description": "Endpoint OpenAI-compatibili: modelli, chat e immagini."},
     {"name": "Diagnostica", "description": "Diagnostica richieste del server."},
+    {"name": "profile", "description": "Adaptive user profile, multi-role identity & polymorphic UI manifest."},
+    {"name": "hybrid", "description": "Hybrid Decision Engine: deterministic pipelines, insights & explainability."},
+    {"name": "calendar", "description": "Local agenda, RFC-5545 .ics sync, occasions & gift-memory linker."},
+    {"name": "wardrobe", "description": "Smart Wardrobe inventory, photo tagging drafts & outfit matcher."},
+    {"name": "journal", "description": "Daily Journal & non-GPS indirect signal snapshots."},
+    {"name": "briefing", "description": "Morning Voice & Text Briefing, wake-check & local TTS playback."},
 ]
 
 
@@ -380,6 +393,12 @@ app.include_router(voice.router, tags=["Voce"])
 app.include_router(backup.router, tags=["Backup"])
 app.include_router(openai_gateway.router, tags=["OpenAI Gateway"])
 app.include_router(stats_router, tags=["Sistema"])
+app.include_router(profile_router)
+app.include_router(hybrid_router)
+app.include_router(calendar_router)
+app.include_router(wardrobe_router)
+app.include_router(journal_router)
+app.include_router(briefing_router)
 
 # --- Router Pro opzionali (caricati automaticamente da `omnilocal_pro/`) ------
 for _mod_name, _attr, _tag in _PRO_ROUTERS:

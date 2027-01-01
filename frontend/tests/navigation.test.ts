@@ -37,15 +37,23 @@ test('OL-14 & OL-15: mappa navigazione esaustiva e gerarchia identica desktop/mo
   assert.equal(getNavBackTarget('dashboard'), 'apps');
   assert.equal(getNavBackTarget('programs'), 'apps');
   assert.equal(getNavBackTarget('hub'), 'apps');
+  assert.equal(getNavBackTarget('calendar'), 'apps');
+  assert.equal(getNavBackTarget('wardrobe'), 'apps');
+  assert.equal(getNavBackTarget('journal'), 'apps');
+  assert.equal(getNavBackTarget('profile'), 'apps');
   assert.equal(getNavRoute('programs').titleKey, 'navPrograms');
   assert.equal(getNavRoute('dashboard').titleKey, 'navDashboard');
   assert.equal(getNavRoute('pantry').titleKey, 'navPantry');
+  assert.equal(getNavRoute('calendar').titleKey, 'navCalendar');
+  assert.equal(getNavRoute('wardrobe').titleKey, 'navWardrobe');
+  assert.equal(getNavRoute('journal').titleKey, 'navJournal');
+  assert.equal(getNavRoute('profile').titleKey, 'navProfile');
 });
 
 test('OL-14 & OL-15: selettore modelli contestuale solo su chat/studio (mai attivo su App/Dashboard/Dispensa/Programmi)', () => {
   assert.equal(canOpenModelPicker('chat'), true);
   assert.equal(canOpenModelPicker('media'), true);
-  for (const noPickerTab of ['apps', 'hub', 'projects', 'agents', 'dashboard', 'pantry', 'health', 'programs', 'settings'] as const) {
+  for (const noPickerTab of ['apps', 'hub', 'projects', 'agents', 'dashboard', 'pantry', 'health', 'programs', 'calendar', 'wardrobe', 'journal', 'profile', 'settings'] as const) {
     assert.equal(canOpenModelPicker(noPickerTab), false, `${noPickerTab} non deve aprire il selettore modelli`);
     assert.equal(hasNavAction(noPickerTab, 'model_picker'), false);
     assert.equal(hasNavAction(noPickerTab, 'image_model_picker'), false);
@@ -77,6 +85,10 @@ test('OL-14: resolveProgramNavigation distingue viste interne, webapp e target s
   assert.equal(webappInvalid.type, 'invalid');
 
   assert.equal(isAppTab('finance'), false);
+  assert.equal(isAppTab('calendar'), true);
+  assert.equal(isAppTab('wardrobe'), true);
+  assert.equal(isAppTab('journal'), true);
+  assert.equal(isAppTab('profile'), true);
   const safe = validateTabNavigation('unknown-page', 'programs');
   assert.equal(safe.ok, false);
   assert.equal(safe.tab, 'programs');

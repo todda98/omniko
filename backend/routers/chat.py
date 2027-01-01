@@ -6,7 +6,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1015,6 +1015,71 @@ _DEV_OR_TOOL_FOLLOWUP_RE = re.compile(
     re.IGNORECASE,
 )
 
+_AGENDA_QUERY_RE = re.compile(
+    r"\b(cosa\s+(?:devo|dovrei|ho\s+da)\s+fare|che\s+impegni|quali\s+impegni|impegni\s+(?:di\s+)?(?:oggi|domani|settimana)|"
+    r"cosa\s+ho\s+in\s+(?:agenda|calendario|programma)|agenda|calendario|appuntament[io]|"
+    r"what\s+do\s+i\s+have|what['’]?s\s+on\s+my\s+(?:calendar|schedule)|my\s+schedule)\b",
+    re.IGNORECASE,
+)
+
+_PERSONAL_OS_WRITE_RE = re.compile(
+    r"\b(?:(?:aggiung\w*|segn\w*|mett\w*|fiss\w*|crea\w*|inserisc\w*|pianific\w*|cancell\w*|elimin\w*|rimuov\w*)\b[^.!?\n]{0,60}\b(?:calendario|agenda|appuntamento|impegno|evento|diario|idea)\b|"
+    r"(?:add|schedule|put|delete|remove|save)\b[^.!?\n]{0,60}\b(?:calendar|schedule|event|journal|idea)\b)",
+    re.IGNORECASE,
+)
+
+_CALENDAR_JOURNAL_TOOL_NAMES = (
+    "calendar_list",
+    "calendar_create_event",
+    "calendar_delete_event",
+    "journal_summary",
+    "journal_add_note",
+)
+
+_IT_WEEKDAYS = ("Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica")
+
+
+def _build_personal_agenda_context(owner_id: str, now_dt: datetime) -> str:
+    """Legge il Calendario locale (oggi, domani e prossimi 14 giorni) e le ricorrenze imminenti."""
+    try:
+        from features.calendar import service as cal_service
+        today_d = now_dt.date()
+        tmr_d = today_d + timedelta(days=1)
+        end_d = today_d + timedelta(days=14)
+        ov = cal_service.get_overview(owner_id or "default", start=today_d.isoformat(), end=end_d.isoformat())
+        evs = list(ov.get("events") or [])
+        occs = [o for o in (ov.get("upcoming_occasions") or []) if int(o.get("days_until", 99)) <= 14]
+        lines: List[str] = [
+            f"[AGENDA CALENDARIO LOCALE — Oggi è {_IT_WEEKDAYS[today_d.weekday()]} {today_d.isoformat()}, "
+            f"Domani è {_IT_WEEKDAYS[tmr_d.weekday()]} {tmr_d.isoformat()}]"
+        ]
+        if not evs and not occs:
+            lines.append("- Nessun evento o impegno salvato nel Calendario locale per i prossimi 14 giorni.")
+            return "\n".join(lines)
+        for ev in evs[:25]:
+            st = str(ev.get("start_at") or "")
+            en = str(ev.get("end_at") or "")
+            day_iso = st[:10]
+            try:
+                d_obj = datetime.fromisoformat(day_iso).date()
+                wname = _IT_WEEKDAYS[d_obj.weekday()]
+                rel = " (OGGI)" if d_obj == today_d else " (DOMANI)" if d_obj == tmr_d else ""
+                day_lbl = f"{wname} {day_iso}{rel}"
+            except Exception:
+                day_lbl = day_iso
+            t_start = st[11:16] if len(st) >= 16 else ""
+            t_end = f"–{en[11:16]}" if len(en) >= 16 else ""
+            loc = f" @ {ev['location']}" if ev.get("location") else ""
+            cat = f" [{ev.get('category')}]" if ev.get("category") and ev.get("category") != "general" else ""
+            lines.append(f"- {day_lbl} {t_start}{t_end}: {ev.get('title')}{loc}{cat} (id={ev.get('id')})".strip())
+        for occ in occs[:8]:
+            du = occ.get("days_until")
+            when = "OGGI" if du == 0 else "DOMANI" if du == 1 else f"tra {du} giorni"
+            lines.append(f"- Ricorrenza ({occ.get('occasion_type')}): {occ.get('person_name')} il {occ.get('month_day')} ({when})")
+        return "\n".join(lines)
+    except Exception:
+        return ""
+
 
 def _resolve_turn_persona(
     raw_message: str,
@@ -1045,6 +1110,8 @@ def _resolve_turn_persona(
             or pc_agent.wants_computer_control(check_txt)
             or _APP_FACTORY_INTENT_RE.search(check_txt or "")
             or _DEV_OR_TOOL_FOLLOWUP_RE.search(check_txt or "")
+            or _AGENDA_QUERY_RE.search(check_txt or "")
+            or _PERSONAL_OS_WRITE_RE.search(check_txt or "")
             or pc_agent_intent.has_cad_or_fusion_intent(check_txt or "")
             or pc_agent_intent.has_colab_intent(check_txt or "")
         ):
@@ -1639,6 +1706,12 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
             and (not is_worker_role())
             and bool(allowed_pantry_tools)
         )
+        personal_os_write_intent = bool(_PERSONAL_OS_WRITE_RE.search(effective_prompt or raw_message or ""))
+        personal_os_only_tools = (
+            (not agent_enabled)
+            and personal_os_write_intent
+            and (not is_worker_role())
+        )
         explicit_agent_tag = bool(handoff_reason and str(handoff_reason).startswith("tag @"))
         is_maintainer = active_profile.get("id") in ("jarvis", "maintainer")
         profile_has_app_state_tools = bool(
@@ -1667,11 +1740,16 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
             )
             or has_domain_connectors
             or pantry_only_tools
+            or personal_os_only_tools
         )
         effective_tool_allowlist = profile_allowed_tools
         effective_allow_mcp = not local_only_active
         if pantry_only_tools and not has_domain_connectors:
             effective_tool_allowlist = allowed_pantry_tools
+            effective_allow_mcp = False
+            is_web_focus = False
+        elif personal_os_only_tools and not has_domain_connectors:
+            effective_tool_allowlist = list(_CALENDAR_JOURNAL_TOOL_NAMES)
             effective_allow_mcp = False
             is_web_focus = False
         elif (explicit_agent_tag or is_maintainer or app_state_intent or app_factory_intent or profile_has_app_state_tools) and not (slash_meta and slash_meta.get("command") == "research"):
@@ -1932,7 +2010,9 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
         if direct_skill_block:
             enriched_user_message = f"{direct_skill_block}\n\n{enriched_user_message}"
 
-        # Blocco dinamico <runtime_context> in coda al messaggio utente (mantiene il system prompt KV-cacheable)
+        # Blocco dinamico <runtime_context> + Agenda Calendario Locale
+        is_agenda_query = bool(_AGENDA_QUERY_RE.search(effective_prompt or req.message or ""))
+        personal_agenda_block = _build_personal_agenda_context(active_owner_id, now_dt)
         active_goal = database.get_session_goal(conv_id)
         runtime_ctx = llm_runtime.build_runtime_context_block(
             now_dt=now_dt,
@@ -1942,9 +2022,18 @@ async def api_chat_stream(conv_id: str, req: ChatMessageRequest, request: Reques
             sandbox_mode=sandbox_mode,
             active_goal=active_goal,
         )
+        if personal_agenda_block:
+            enriched_user_message = f"{personal_agenda_block}\n\n{enriched_user_message}"
+        if is_agenda_query:
+            enriched_user_message += (
+                "\n\n[ISTRUZIONE DI CONCISIONE AGENDA]: L'utente sta chiedendo i suoi impegni / cosa deve fare. "
+                "Rispondi in modo BREVE, DIRETTO e NATURALE (2-5 righe) elencando SOLO gli impegni reali presenti in "
+                "`[AGENDA CALENDARIO LOCALE]` per il giorno richiesto (se non ce ne sono, dillo in 1 frase). "
+                "NON scrivere pappardelle e NON aggiungere vecchi argomenti medici, trading, sonno o backlog non presenti in calendario."
+            )
         enriched_user_message = f"{enriched_user_message}\n\n{runtime_ctx}"
 
-        if memory_block:
+        if memory_block and not is_agenda_query:
             # La memoria dinamica viaggia nel messaggio utente (in coda), non nel
             # system prompt: il prefisso stabile resta cacheabile tra i turni.
             identity_guard = ""

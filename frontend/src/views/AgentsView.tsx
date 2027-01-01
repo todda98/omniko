@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ProactiveTriggersPanel } from '../components/ProactiveTriggersPanel';
+import { ScheduledJobsPanel } from '../components/ScheduledJobsPanel';
+import { MessagingChannelsPanel } from '../components/MessagingChannelsPanel';
 import {
   Bot,
   Brain,
@@ -231,6 +233,7 @@ export function AgentsView({
     runningId,
     error,
     setError,
+    fetchAgents,
     saveAgent,
     toggleEnabled,
     deleteAgent,
@@ -1305,6 +1308,16 @@ export function AgentsView({
               })}
             </div>
           )}
+        </div>
+
+        {/* Scheduled Jobs (16 Hermes Blueprints) */}
+        <div className="mt-8">
+          <ScheduledJobsPanel getApi={getApi} onActivated={() => void fetchAgents()} />
+        </div>
+
+        {/* Messaging Gateway (Telegram, Discord, WhatsApp, Home Assistant, Webhook) */}
+        <div className="mt-8">
+          <MessagingChannelsPanel getApi={getApi} />
         </div>
 
         {/* Proactive Agents: Geofences & Trigger -> Agent Rules (opt-in) */}

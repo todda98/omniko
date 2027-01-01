@@ -22,6 +22,10 @@ export type NavTitleKey =
   | 'navHealth'
   | 'navDashboard'
   | 'navPrograms'
+  | 'navCalendar'
+  | 'navWardrobe'
+  | 'navJournal'
+  | 'navProfile'
   | 'navSettings';
 
 export type NavIconKey =
@@ -36,6 +40,10 @@ export type NavIconKey =
   | 'pantry'
   | 'dashboard'
   | 'programs'
+  | 'calendar'
+  | 'wardrobe'
+  | 'journal'
+  | 'profile'
   | 'settings';
 
 export type NavActionId =
@@ -73,6 +81,10 @@ export const APP_TABS: readonly AppTab[] = [
   'pantry',
   'health',
   'programs',
+  'calendar',
+  'wardrobe',
+  'journal',
+  'profile',
   'settings',
 ] as const;
 
@@ -81,7 +93,6 @@ export const PRIMARY_NAV_ORDER: readonly AppTab[] = [
   'media',
   'projects',
   'agents',
-  'team',
   'apps',
 ] as const;
 
@@ -220,6 +231,50 @@ export const NAV_ROUTES: Record<AppTab, NavRouteMeta> = {
     titleKey: 'navPrograms',
     parent: 'apps',
     iconKey: 'programs',
+    supportsModelPicker: false,
+    bottomNavId: 'apps',
+    sidebarGroup: 'apps',
+    actions: ['theme_toggle', 'settings_link'],
+  },
+  calendar: {
+    id: 'calendar',
+    kind: 'internal',
+    titleKey: 'navCalendar',
+    parent: 'apps',
+    iconKey: 'calendar',
+    supportsModelPicker: false,
+    bottomNavId: 'apps',
+    sidebarGroup: 'apps',
+    actions: ['theme_toggle', 'settings_link'],
+  },
+  wardrobe: {
+    id: 'wardrobe',
+    kind: 'internal',
+    titleKey: 'navWardrobe',
+    parent: 'apps',
+    iconKey: 'wardrobe',
+    supportsModelPicker: false,
+    bottomNavId: 'apps',
+    sidebarGroup: 'apps',
+    actions: ['theme_toggle', 'settings_link'],
+  },
+  journal: {
+    id: 'journal',
+    kind: 'internal',
+    titleKey: 'navJournal',
+    parent: 'apps',
+    iconKey: 'journal',
+    supportsModelPicker: false,
+    bottomNavId: 'apps',
+    sidebarGroup: 'apps',
+    actions: ['theme_toggle', 'settings_link'],
+  },
+  profile: {
+    id: 'profile',
+    kind: 'internal',
+    titleKey: 'navProfile',
+    parent: 'apps',
+    iconKey: 'profile',
     supportsModelPicker: false,
     bottomNavId: 'apps',
     sidebarGroup: 'apps',

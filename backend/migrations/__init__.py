@@ -25,6 +25,7 @@ MIGRATION_MODULES: dict[str, list[str]] = {
     "004_app_states": ["apps"],
     "005_personal_training": ["training"],
     "006_app_state_revision": ["apps"],
+    "007_adaptive_personal_os": ["profile", "calendar", "wardrobe", "journal", "briefing", "hybrid"],
 }
 
 _STATUS_LOCK = threading.Lock()
