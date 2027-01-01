@@ -4,7 +4,7 @@ import { isNativeApp } from '../lib/apkUpdate';
 import { useI18n } from '../lib/i18n';
 
 const CURRENT_VERSION = '3.0.0';
-const RELEASES_API = 'https://api.github.com/repos/todda98/omnilocal-ai/releases?per_page=1';
+const RELEASES_API = 'https://api.github.com/repos/todda98/omniko/releases?per_page=1';
 const DISMISS_KEY = 'omnilocal_release_dismissed_tag';
 
 interface ReleaseInfo {

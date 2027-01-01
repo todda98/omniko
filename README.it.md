@@ -6,14 +6,14 @@ Assistente personale 100% locale e self-hosted per Windows, Linux, web e Android
 - **Open-Source Core** (questa repo, [AGPL-3.0](LICENSE)): chat locale, selezione modelli locali (llama.cpp / GGUF / Strata / Ollama / LM Studio / vLLM) e provider API esterni, streaming SSE, voce (STT/TTS/Omni), gateway OpenAI-compatible (`/v1/chat/completions`), Smart Setup Wizard, temi atmosferici (**Cosmos**, **Linear Aurora**, Dark Forest, Dark Ocean, Light Forest), impostazioni Simple/Advanced e backup.
 - **Omniko Pro** (moduli privati opzionali in `omnilocal_pro/`, [Commercial License](LICENSE-COMMERCIAL.md)): Media Studio (immagini/video/3D), agenti di dominio e agenti proattivi locali, Account Locali & Team, Progetti multi-dispositivo, App Factory & micro-app interne (`programs/`), memoria semantica v2 / RAG, integrazioni esterne (Email, Google, Health Connect + Apple Health XML, MCP, Device Bridge, Mesh).
 
-[![CI](https://github.com/todda98/omnilocal-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/todda98/omnilocal-ai/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/todda98/omnilocal-ai)](https://github.com/todda98/omnilocal-ai/releases)
+[![CI](https://github.com/todda98/omniko/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/todda98/omniko/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/todda98/omniko)](https://github.com/todda98/omniko/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![Commercial License](https://img.shields.io/badge/license-Commercial%20%2F%20Pro-amber.svg)](LICENSE-COMMERCIAL.md)
 
 ## Download rapido (Beta v3.0 standalone)
 
-Scarica direttamente da **[omniko.space](https://omniko.space)** o dalla pagina [Releases](https://github.com/todda98/omnilocal-ai/releases/latest) — **senza clonare la repo e senza Python richiesto**:
+Scarica direttamente da **[omniko.space](https://omniko.space)** o dalla pagina [Releases](https://github.com/todda98/omniko/releases/latest) — **senza clonare la repo e senza Python richiesto**:
 
 - **Windows (x64)**: [Installer diretto (.exe)](https://omniko.space/download/windows) (`Omniko-Pro-Setup-3.0.0.exe`).
 - **Linux (x64, CI beta)**: `Omniko-Pro-Linux-3.0.0.tar.gz` — estrai e lancia `./start-omnilocal-pro.sh`.
@@ -48,7 +48,7 @@ Demo registrate su un'installazione pulita con dati di esempio (provider compati
 
 ## Avvio rapido (Open-Source Core)
 
-- **Windows**: scarica l'ultima [release](https://github.com/todda98/omnilocal-ai/releases), verifica `SHA256SUMS` e installa con `powershell -ExecutionPolicy Bypass -File .\install.ps1`; guida completa in [INSTALL_WINDOWS](docs/INSTALL_WINDOWS.md).
+- **Windows**: scarica l'ultima [release](https://github.com/todda98/omniko/releases), verifica `SHA256SUMS` e installa con `powershell -ExecutionPolicy Bypass -File .\install.ps1`; guida completa in [INSTALL_WINDOWS](docs/INSTALL_WINDOWS.md).
 - **Linux / Docker**: `install.sh` (anche `--docker`) oppure `echo "OMNILOCAL_API_TOKEN=..." > .env` e `docker compose up -d --build`; dettagli in [DOCKER](docs/DOCKER.md).
 - **Android**: PWA via HTTPS/Tailscale oppure APK Capacitor; vedi [ANDROID_BUILD](docs/ANDROID_BUILD.md).
 - **Da sorgente**: `pip install --require-hashes -r backend/requirements.lock`, `npm ci && npm run build` in `frontend/`, poi `backend/run_server.py --host 127.0.0.1 --port 8000` (per aggiornare le dipendenze vedi [CONTRIBUTING](CONTRIBUTING.md)).

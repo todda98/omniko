@@ -101,7 +101,7 @@ const FAST_POLL_PATH_RE =
 
 /** Endpoint lunghi (streaming SSE, modelli, media, backup, sync) che NON devono ricevere timeout brevi. */
 const LONG_RUNNING_PATH_RE =
-  /\/api\/(conversations\/[^/]+\/chat|media\/generate|media\/enhance|models\/(load|download)|engines\/|voice\/(tts|stt|qwen3|omni)|backup\/|memories\/reindex|integrations\/.*sync|programs\/.*run|training\/)/i;
+  /\/api\/(conversations\/[^/]+\/chat|media\/generate|media\/enhance|models\/(load|download)|engines\/|voice\/(tts|stt|qwen3|omni)|backup\/|memories\/reindex|integrations\/.*sync|programs\/.*run|training\/|pantry\/import\/)/i;
 
 const _inFlightPollControllers = new Map<string, AbortController>();
 

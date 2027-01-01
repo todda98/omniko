@@ -1038,7 +1038,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               </div>
               {L('it', 'en') === 'en' ? (
                 <ol className="list-decimal pl-4 space-y-1">
-                  <li>Open <code className="font-mono">console.cloud.google.com</code> → create a project (e.g. <em>OmniLocal</em>).</li>
+                  <li>Open <code className="font-mono">console.cloud.google.com</code> → create a project (e.g. <em>Omniko</em>).</li>
                   <li>Under <strong>APIs &amp; Services → Library</strong>, enable <strong>Gmail API</strong> and <strong>Google Calendar API</strong>.</li>
                   <li>Under <strong>OAuth consent screen / Audience</strong>, choose <em>External</em> and add your Gmail under <strong>Test users</strong>.</li>
                   <li>Under <strong>Credentials → Create Credentials → OAuth client ID</strong>, select <strong>Desktop app</strong>: <em>you do not need to enter any redirect URI!</em></li>
@@ -1046,7 +1046,7 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
                 </ol>
               ) : (
                 <ol className="list-decimal pl-4 space-y-1">
-                  <li>Apri <code className="font-mono">console.cloud.google.com</code> → crea un progetto (es. <em>OmniLocal</em>).</li>
+                  <li>Apri <code className="font-mono">console.cloud.google.com</code> → crea un progetto (es. <em>Omniko</em>).</li>
                   <li>In <strong>API e servizi → Libreria</strong> attiva <strong>Gmail API</strong> e <strong>Google Calendar API</strong>.</li>
                   <li>In <strong>Schermata consenso OAuth / Pubblico</strong> scegli <em>Esterno</em> e aggiungi la tua Gmail in <strong>Utenti di test</strong>.</li>
                   <li>In <strong>Credenziali → Crea credenziali → ID client OAuth</strong> scegli <strong>App desktop (Applicazione desktop)</strong>: <em>non devi inserire nessun URI di reindirizzamento!</em></li>
@@ -1448,12 +1448,12 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               steps={
                 L('it', 'en') === 'en'
                   ? [
-                      'Android (automatic with APK): link your fitness app (Samsung Health, Google Fit, Garmin, Fitbit, Strava) to Android Health Connect, grant permissions in the OmniLocal APK, and enable auto-sync below.',
+                      'Android (automatic with APK): link your fitness app (Samsung Health, Google Fit, Garmin, Fitbit, Strava) to Android Health Connect, grant permissions in the Omniko APK, and enable auto-sync below.',
                       'iPhone / any platform (file export): export a ZIP/CSV/JSON from your health app and upload it in box 1.',
                       'Services with cloud APIs (Strava, Fitbit, Oura, Garmin): connect them as connectors in the "MCP Servers & Apps" tab.',
                     ]
                   : [
-                      'Android (automatico con APK): collega la tua app fitness (Samsung Health, Google Fit, Garmin, Fitbit, Strava) ad Android Health Connect, concedi i permessi nell’APK OmniLocal e attiva l’auto-sync qui sotto.',
+                      'Android (automatico con APK): collega la tua app fitness (Samsung Health, Google Fit, Garmin, Fitbit, Strava) ad Android Health Connect, concedi i permessi nell’APK Omniko e attiva l’auto-sync qui sotto.',
                       'iPhone / qualsiasi piattaforma (export file): esporta lo ZIP/CSV/JSON dall’app salute e caricalo nel box 1.',
                       'Servizi con API cloud (Strava, Fitbit, Oura, Garmin): collegali come connettori nella tab "Server MCP & App".',
                     ]
@@ -1636,8 +1636,8 @@ export function ConnectionsSection({ getApi }: { getApi: ApiUrlResolver }) {
               <HelpPopover
                 title={L('Come usare Server MCP e MCP Apps', 'How to use MCP Servers and MCP Apps')}
                 summary={L(
-                  'MCP (Model Context Protocol) collega qualsiasi servizio esterno (Home Assistant, Notion, GitHub, Filesystem, Calendar, Database) agli agenti di OmniLocal.',
-                  'MCP (Model Context Protocol) connects any external service (Home Assistant, Notion, GitHub, Filesystem, Calendar, Databases) to OmniLocal agents.'
+                  'MCP (Model Context Protocol) collega qualsiasi servizio esterno (Home Assistant, Notion, GitHub, Filesystem, Calendar, Database) agli agenti di Omniko.',
+                  'MCP (Model Context Protocol) connects any external service (Home Assistant, Notion, GitHub, Filesystem, Calendar, Databases) to Omniko agents.'
                 )}
                 steps={
                   L('it', 'en') === 'en'

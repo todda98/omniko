@@ -279,7 +279,7 @@ export function CordLoopBanner({ getApi, isStreaming, hasLoopInChat }: CordLoopB
                   <button
                     type="button"
                     disabled={sendingReply}
-                    onClick={() => sendReply('VERIFIED_DONE\nVerifica approvata dal pannello OmniLocal.')}
+                    onClick={() => sendReply('VERIFIED_DONE\nVerifica approvata dal pannello Omniko.')}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-medium hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                   >
                     <CheckCircle2 className="h-3 w-3" />

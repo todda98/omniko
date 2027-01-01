@@ -636,7 +636,7 @@ export function AgentsView({
     setTestingVoice(true);
     setImproveNotice('Sintesi voce in corso (al 1° utilizzo carica il modello Qwen3-TTS sulla GPU)...');
     try {
-      const sampleName = (personaForm.label || editingPersona?.id || 'OmniLocal').replace(/^[^\wÀ-ÿ]+\s*/, '').trim() || 'OmniLocal';
+      const sampleName = (personaForm.label || editingPersona?.id || 'Omniko').replace(/^[^\wÀ-ÿ]+\s*/, '').trim() || 'Omniko';
       const spokenText =
         testSampleText.trim() ||
         `Ciao, sono ${sampleName}. Questa è una prova della mia voce.`;
@@ -907,8 +907,8 @@ export function AgentsView({
                 const theme = getPersonaColorTheme(p.color);
                 const enPersona: Record<string, { label: string; desc: string }> = {
                   salute: { label: '🩺 Health', desc: 'Lab results, medical reports, Health Connect / fitness metrics and symptoms (100% local)' },
-                  jarvis: { label: '⚡ Jarvis', desc: 'Full-permission master engineer: builds & maintains OmniLocal, internal apps (App Factory), PC control and agent coordination' },
-                  maintainer: { label: '🛠️ OmniLocal Maintainer', desc: 'Alias of Jarvis for maintaining internal apps (App Factory)' },
+                  jarvis: { label: '⚡ Jarvis', desc: 'Full-permission master engineer: builds & maintains Omniko, internal apps (App Factory), PC control and agent coordination' },
+                  maintainer: { label: '🛠️ Omniko Maintainer', desc: 'Alias of Jarvis for maintaining internal apps (App Factory)' },
                   coach: { label: '🏋️ Personal Trainer', desc: 'Workouts, training loads, fitness metrics, recovery and physical goals' },
                   casa: { label: '🏠 Home', desc: 'Smart home automation, devices, rooms and home routines' },
                   mail: { label: '✉️ Mail & Calendar', desc: 'Gmail/IMAP, Google Calendar, deadlines and email drafts (with send approval)' },
@@ -1731,7 +1731,7 @@ export function AgentsView({
                     'Agente CLI: lancia un agente da riga di comando installato sul PC (es. agy, codex, claude, gemini, aider, noca). Prima installa la CLI nel terminale ed effettua il login una volta sola, poi premi "Verifica se installato".',
                   ]}
                   example={'# Esempio Antigravity CLI:\nagy -p {prompt}\n# Con permessi di modifica file nel progetto:\nagy -p --mode accept-edits {prompt}'}
-                  note="Quando parli con questo agente in chat (@nome), OmniLocal esegue automaticamente il motore scelto qui."
+                  note="Quando parli con questo agente in chat (@nome), Omniko esegue automaticamente il motore scelto qui."
                 />
               </div>
 

@@ -100,6 +100,7 @@ export function PantryView({ getApi }: Props) {
   const [scanning, setScanning] = useState(false);
   const [micRecording, setMicRecording] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const micRecRef = useRef<{ stop: () => void } | null>(null);
 
   const load = useCallback(async () => {
@@ -268,7 +269,8 @@ export function PantryView({ getApi }: Props) {
         setScanning(true);
         try {
           const buf = await blob.arrayBuffer();
-          const res = await fetch(getApi(`/api/voice/stt?language=it&mime=${encodeURIComponent(blob.type)}`), {
+          const sttLang = lang === 'en' ? 'en' : 'it';
+          const res = await fetch(getApi(`/api/voice/stt?language=${sttLang}&mime=${encodeURIComponent(blob.type)}`), {
             method: 'POST',
             headers: { 'Content-Type': blob.type || 'audio/webm' },
             body: buf,
@@ -372,9 +374,27 @@ export function PantryView({ getApi }: Props) {
                 void handlePhotoChosen(f);
               }}
             />
-            <button type="button" className={BTN_DARK} onClick={() => photoInputRef.current?.click()} disabled={scanning || busy} title={L('Carica una foto di dispensa, frigo o scontrino', 'Upload a photo of your pantry, fridge, or receipt')}>
-              {scanning && draftSource === 'photo' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} {L('Foto', 'Photo')}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={e => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                void handlePhotoChosen(f);
+              }}
+            />
+            <button type="button" className={BTN_DARK} onClick={() => cameraInputRef.current?.click()} disabled={scanning || busy} title={L('Apri la fotocamera e scatta direttamente uno scontrino o dispensa (fino a 100 pz)', 'Open camera and take a photo of a receipt or pantry (up to 100 items)')}>
+              {scanning && draftSource === 'photo' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />} {L('Scatta', 'Camera')}
             </button>
+            <button type="button" className={BTN_SOFT} onClick={() => photoInputRef.current?.click()} disabled={scanning || busy} title={L('Scegli una foto già salvata di dispensa, frigo o scontrino (fino a 100 pz)', 'Upload a saved photo of your pantry, fridge, or receipt (up to 100 items)')}>
+              {L('Galleria', 'Upload')}
+            </button>
+            <span className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#F3F1EA] text-zinc-600 border border-[#E7E3DA]">
+              {L('Carica fino a 100 pz', 'Up to 100 items')}
+            </span>
             <button
               type="button"
               className={micRecording ? `${BTN} bg-red-600 text-white hover:bg-red-700` : BTN_DARK}
@@ -411,6 +431,9 @@ export function PantryView({ getApi }: Props) {
               <div>
                 <h3 className="font-semibold text-zinc-900">
                   {draftSource === 'photo' ? L('Prodotti trovati nella foto', 'Products found in photo') : L('Articoli dal comando vocale', 'Items from voice command')}
+                  <span className="ml-2 text-xs font-normal text-zinc-500">
+                    ({drafts.length} / 100)
+                  </span>
                 </h3>
                 <p className="text-xs text-zinc-500">
                   {L('Controlla e correggi le bozze, poi conferma: la dispensa viene aggiornata solo dopo la conferma.', 'Review and edit the drafts, then confirm: the pantry is only updated after confirmation.')}
