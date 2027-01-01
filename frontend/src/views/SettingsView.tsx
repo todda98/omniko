@@ -1034,7 +1034,7 @@ export function SettingsView(props: SettingsViewProps) {
                   type="button"
                   onClick={() => setSettingsQuery('')}
                   className="text-zinc-400 hover:text-zinc-700 cursor-pointer shrink-0"
-                  aria-label="Svuota ricerca"
+                  aria-label={L('Svuota ricerca', 'Clear search')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1043,7 +1043,9 @@ export function SettingsView(props: SettingsViewProps) {
             {settingsQuery.trim() && (
               <div className="absolute z-30 left-0 right-0 mt-1.5 rounded-xl border border-[#ECE9E2] bg-white shadow-xl overflow-hidden max-h-72 overflow-y-auto">
                 {matchedSections.length === 0 ? (
-                  <div className="px-3 py-2.5 text-xs text-zinc-500">Nessun risultato per &quot;{settingsQuery}&quot;</div>
+                  <div className="px-3 py-2.5 text-xs text-zinc-500">
+                    {L(`Nessun risultato per "${settingsQuery}"`, `No results for "${settingsQuery}"`)}
+                  </div>
                 ) : (
                   matchedSections.map(sec => (
                     <button
@@ -1061,7 +1063,7 @@ export function SettingsView(props: SettingsViewProps) {
           </div>
         </div>
 
-        <nav aria-label="Sottomenu impostazioni" className="space-y-4 pb-6">
+        <nav aria-label={L('Sottomenu impostazioni', 'Settings submenu')} className="space-y-4 pb-6">
           {groupedSubmenus.map(grp => (
             <div key={grp.group} className="space-y-0.5">
               <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-zinc-500">
@@ -1139,7 +1141,7 @@ export function SettingsView(props: SettingsViewProps) {
             {settingsQuery.trim() && (
               <div className="rounded-xl border border-[#ECE9E2] bg-white shadow-lg overflow-hidden">
                 {matchedSections.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-zinc-500">Nessun risultato</div>
+                  <div className="px-3 py-2 text-xs text-zinc-500">{L('Nessun risultato', 'No results')}</div>
                 ) : (
                   matchedSections.map(sec => (
                     <button
@@ -1509,10 +1511,10 @@ export function SettingsView(props: SettingsViewProps) {
                 type="button"
                 onClick={onFetchModels}
                 className="px-2.5 py-1.5 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-700 text-xs font-medium flex items-center gap-1.5 transition-colors"
-                title="Aggiorna telemetria hardware"
+                title={L('Aggiorna telemetria hardware', 'Refresh hardware telemetry')}
               >
                 <RefreshCw className="h-3 w-3" />
-                <span>Aggiorna</span>
+                <span>{L('Aggiorna', 'Refresh')}</span>
               </button>
               {deviceTarget !== 'device' && activeModelInfo?.status === 'ready' && (
                 <button
@@ -1522,9 +1524,9 @@ export function SettingsView(props: SettingsViewProps) {
                     onFetchModels();
                   }}
                   className="px-2.5 py-1.5 rounded-lg bg-red-50/80 hover:bg-red-50/80 border border-red-500/30 text-red-700 text-xs font-medium transition-colors"
-                  title="Scarica il modello dalla VRAM per liberare tutta la memoria"
+                  title={L('Scarica il modello dalla VRAM per liberare tutta la memoria', 'Unload the model from VRAM to free memory')}
                 >
-                  Libera VRAM
+                  {L('Libera VRAM', 'Free VRAM')}
                 </button>
               )}
             </div>
@@ -1533,7 +1535,7 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="grid grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1.5">
               <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-zinc-600">
-                <span className="shrink-0">{deviceTarget === 'device' ? 'RAM Dispositivo' : 'VRAM Allocata'}</span>
+                <span className="shrink-0">{deviceTarget === 'device' ? L('RAM Dispositivo', 'Device RAM') : L('VRAM Allocata', 'VRAM Allocated')}</span>
                 <span className="font-mono font-semibold text-blue-700 whitespace-nowrap">
                   {deviceTarget === 'device'
                     ? `${phoneRam.totalUsedGb} / ${phoneRam.totalRamGb} GB`
@@ -1554,52 +1556,61 @@ export function SettingsView(props: SettingsViewProps) {
               </div>
               <span className="text-[10px] text-zinc-600 block text-right font-mono">
                 {deviceTarget === 'device'
-                  ? `Modello: ~${phoneRam.modelGb} GB (${phoneRam.pct}%)`
-                  : `${Math.round(((gpuTelemetry?.vram_used_mb || 0) / (status?.gpu?.memory_total_mb || 32768)) * 100)}% Utilizzato`}
+                  ? L(`Modello: ~${phoneRam.modelGb} GB (${phoneRam.pct}%)`, `Model: ~${phoneRam.modelGb} GB (${phoneRam.pct}%)`)
+                  : L(
+                      `${Math.round(((gpuTelemetry?.vram_used_mb || 0) / (status?.gpu?.memory_total_mb || 32768)) * 100)}% Utilizzato`,
+                      `${Math.round(((gpuTelemetry?.vram_used_mb || 0) / (status?.gpu?.memory_total_mb || 32768)) * 100)}% Used`,
+                    )}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1">
               <span className="text-[11px] text-zinc-600 block">
-                {deviceTarget === 'device' ? 'Temperatura Dispositivo' : 'Temperatura GPU'}
+                {deviceTarget === 'device' ? L('Temperatura Dispositivo', 'Device Temperature') : L('Temperatura GPU', 'GPU Temperature')}
               </span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-lg font-bold text-zinc-900 font-mono">
                   {deviceTarget === 'device' ? '33°C' : `${gpuTelemetry?.temperature_c || 29}°C`}
                 </span>
-                <span className="text-[10px] text-emerald-700 font-medium">Ottimale</span>
+                <span className="text-[10px] text-emerald-700 font-medium">{L('Ottimale', 'Optimal')}</span>
               </div>
               <span className="text-[10px] text-zinc-600 block">
-                {deviceTarget === 'device' ? 'Operativo' : 'Raffreddamento attivo'}
+                {deviceTarget === 'device' ? L('Operativo', 'Operational') : L('Raffreddamento attivo', 'Active cooling')}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1">
               <span className="text-[11px] text-zinc-600 block">
-                {deviceTarget === 'device' ? 'Assorbimento Batteria' : 'Assorbimento TDP'}
+                {deviceTarget === 'device' ? L('Assorbimento Batteria', 'Battery Draw') : L('Assorbimento TDP', 'Power Draw (TDP)')}
               </span>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-lg font-bold text-zinc-900 font-mono">
                   {deviceTarget === 'device' ? '~3.5W' : `${gpuTelemetry?.power_w || 25}W`}
                 </span>
                 <span className="text-[10px] text-zinc-600 font-mono">
-                  {deviceTarget === 'device' ? '/ Batteria' : '/ 250W'}
+                  {deviceTarget === 'device' ? L('/ Batteria', '/ Battery') : '/ 250W'}
                 </span>
               </div>
               <span className="text-[10px] text-emerald-700 block">
-                {deviceTarget === 'device' ? 'Basso consumo' : 'Efficienza massima'}
+                {deviceTarget === 'device' ? L('Basso consumo', 'Low power') : L('Efficienza massima', 'Max efficiency')}
               </span>
             </div>
 
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05] space-y-1">
               <span className="text-[11px] text-zinc-600 block">
-                {deviceTarget === 'device' ? 'Modello in RAM' : 'Modello in VRAM'}
+                {deviceTarget === 'device' ? L('Modello in RAM', 'Model in RAM') : L('Modello in VRAM', 'Model in VRAM')}
               </span>
               <span
                 className="text-xs font-semibold text-zinc-800 block truncate"
-                title={deviceTarget === 'device' ? selectedModel || 'Modello On-Device' : activeModelInfo?.current_model || 'Nessun modello in VRAM'}
+                title={
+                  deviceTarget === 'device'
+                    ? selectedModel || L('Modello On-Device', 'On-Device Model')
+                    : activeModelInfo?.current_model || L('Nessun modello in VRAM', 'No model in VRAM')
+                }
               >
-                {deviceTarget === 'device' ? selectedModel || 'Modello On-Device' : activeModelInfo?.current_model || 'Nessun modello in VRAM'}
+                {deviceTarget === 'device'
+                  ? selectedModel || L('Modello On-Device', 'On-Device Model')
+                  : activeModelInfo?.current_model || L('Nessun modello in VRAM', 'No model in VRAM')}
               </span>
               <span
                 className={`text-[10px] font-medium flex items-center gap-1 ${
@@ -1611,7 +1622,9 @@ export function SettingsView(props: SettingsViewProps) {
                     deviceTarget === 'device' || activeModelInfo?.status === 'ready' ? 'bg-emerald-600' : 'bg-amber-600'
                   }`}
                 />
-                {deviceTarget === 'device' ? '100% In-Memory' : activeModelInfo?.status_message || 'Inattivo (GPU a riposo)'}
+                {deviceTarget === 'device'
+                  ? '100% In-Memory'
+                  : activeModelInfo?.status_message || L('Inattivo (GPU a riposo)', 'Idle (GPU standby)')}
               </span>
             </div>
           </div>
@@ -1620,7 +1633,7 @@ export function SettingsView(props: SettingsViewProps) {
         <div id="sec-ibrido" className="space-y-2 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
           <label className="text-xs font-semibold text-zinc-700 flex items-center gap-1.5">
             <Smartphone className="h-4 w-4 text-blue-700" />
-            Target Architettura Ibrida (Edge vs Server):
+            {L('Target Architettura Ibrida (Edge vs Server):', 'Hybrid Architecture Target (Edge vs Server):')}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div
@@ -1634,9 +1647,11 @@ export function SettingsView(props: SettingsViewProps) {
             >
               <div className="flex items-center gap-2 mb-1">
                 <Server className="h-4 w-4 text-blue-700" />
-                <span className="text-xs font-semibold">🖥️ Server GPU</span>
+                <span className="text-xs font-semibold">🖥️ {L('Server GPU', 'GPU Server')}</span>
               </div>
-              <span className="text-[11px] text-zinc-600">{serverGpuName} ({serverGpuVram}) per modelli pesanti</span>
+              <span className="text-[11px] text-zinc-600">
+                {serverGpuName} ({serverGpuVram}) {L('per modelli pesanti', 'for large models')}
+              </span>
             </div>
 
             <div
@@ -1650,9 +1665,11 @@ export function SettingsView(props: SettingsViewProps) {
             >
               <div className="flex items-center gap-2 mb-1">
                 <Smartphone className="h-4 w-4 text-emerald-700" />
-                <span className="text-xs font-semibold">📱 {clientDevice.short} Locale</span>
+                <span className="text-xs font-semibold">📱 {clientDevice.short} {L('Locale', 'Local')}</span>
               </div>
-              <span className="text-[11px] text-zinc-600">100% Offline in RAM (Gemma 4B, Qwen 3B, SDXS compatti)</span>
+              <span className="text-[11px] text-zinc-600">
+                {L('100% Offline in RAM (Gemma 4B, Qwen 3B, SDXS compatti)', '100% Offline in RAM (compact Gemma, Qwen, SDXS)')}
+              </span>
             </div>
 
             <div
@@ -1840,10 +1857,13 @@ export function SettingsView(props: SettingsViewProps) {
             <div>
               <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
                 <Zap className="h-4 w-4 text-blue-700" />
-                Catalogo Modelli & Switch Istantaneo su {serverGpuName}
+                {L(`Catalogo Modelli & Switch Istantaneo su ${serverGpuName}`, `Model Catalog & Instant Switch on ${serverGpuName}`)}
               </h3>
               <p className="text-xs text-zinc-600 mt-0.5">
-                Tocca &quot;Carica su GPU&quot; per trasferire qualsiasi modello nella memoria della GPU ({serverGpuName}) in tempo reale.
+                {L(
+                  `Tocca "Carica su GPU" per trasferire qualsiasi modello nella memoria della GPU (${serverGpuName}) in tempo reale.`,
+                  `Click "Load on GPU" to transfer any model into ${serverGpuName} memory in real time.`,
+                )}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -1853,11 +1873,11 @@ export function SettingsView(props: SettingsViewProps) {
                   onClick={onOpenModelHub}
                   className="text-xs text-emerald-700 font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-full cursor-pointer"
                 >
-                  Hub Modelli →
+                  {L('Hub Modelli →', 'Model Hub →')}
                 </button>
               )}
               <span className="text-xs text-blue-700 font-medium bg-blue-50/80 border border-blue-600/30 px-2.5 py-1 rounded-full">
-                {models.length} Modelli Disponibili
+                {L(`${models.length} Modelli Disponibili`, `${models.length} Available Models`)}
               </span>
             </div>
           </div>
@@ -1882,8 +1902,8 @@ export function SettingsView(props: SettingsViewProps) {
             <div className="p-4 rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] text-center space-y-3">
               <div className="text-zinc-600 text-xs">
                 {serverOnline
-                  ? 'Nessun modello LLM trovato o scansione in corso...'
-                  : 'Server PC non connesso. Connettiti via Tailscale o usa i modelli locali del dispositivo:'}
+                  ? L('Nessun modello LLM trovato o scansione in corso...', 'No LLM models found or scan in progress...')
+                  : L('Server PC non connesso. Connettiti via Tailscale o usa i modelli locali del dispositivo:', 'PC server not connected. Connect via Tailscale or use on-device models:')}
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
@@ -1891,7 +1911,7 @@ export function SettingsView(props: SettingsViewProps) {
                   onClick={() => onAutoDetectServer()}
                   className="px-3 py-1.5 rounded-xl bg-[#2563EB]/30 hover:bg-[#2563EB]/50 border border-blue-600/40 text-blue-700 text-xs font-semibold cursor-pointer"
                 >
-                  ⚡ Rileva Server GPU
+                  ⚡ {L('Rileva Server GPU', 'Detect GPU Server')}
                 </button>
                 <button
                   type="button"
@@ -1901,7 +1921,7 @@ export function SettingsView(props: SettingsViewProps) {
                   }}
                   className="px-3 py-1.5 rounded-xl bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-700 text-xs font-semibold cursor-pointer"
                 >
-                  📱 Usa {clientDevice.short} Locale (Gemma 4B)
+                  📱 {L(`Usa ${clientDevice.short} Locale (Gemma 4B)`, `Use ${clientDevice.short} Local (Gemma 4B)`)}
                 </button>
               </div>
             </div>
@@ -1931,23 +1951,23 @@ export function SettingsView(props: SettingsViewProps) {
                             <span className="text-xs font-bold text-zinc-900">{m.name.split('(')[0]}</span>
                             {isDefault && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 font-medium">
-                                ⭐ Predefinito
+                                ⭐ {L('Predefinito', 'Default')}
                               </span>
                             )}
                           </div>
                           <span className="text-[11px] text-zinc-600 block mt-0.5">
                             {isFlagship
-                              ? 'Ammiraglio: Multimodale Vision, Chat, Codice & Ragionamento'
+                              ? L('Ammiraglio: Multimodale Vision, Chat, Codice & Ragionamento', 'Flagship: Multimodal Vision, Chat, Code & Reasoning')
                               : m.type === 'llm_mobile'
-                                ? `Ottimizzato per inferenza on-device (${clientDevice.type})`
-                                : 'Modello locale GGUF scansionato sul disco'}
+                                ? L(`Ottimizzato per inferenza on-device (${clientDevice.type})`, `Optimized for on-device inference (${clientDevice.type})`)
+                                : L('Modello locale GGUF scansionato sul disco', 'Local GGUF model scanned on disk')}
                           </span>
                         </div>
 
                         {isActive ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 flex items-center gap-1 shrink-0">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                            ATTIVO SU GPU
+                            {L('ATTIVO SU GPU', 'ACTIVE ON GPU')}
                           </span>
                         ) : (
                           <span className="text-[10px] text-zinc-600 font-mono shrink-0">~{Math.round(m.vram_mb / 1024)} GB VRAM</span>
@@ -1967,7 +1987,7 @@ export function SettingsView(props: SettingsViewProps) {
                       {isActive ? (
                         <div className="flex-1 text-center py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-xs font-semibold flex items-center justify-center gap-1.5">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>In Esecuzione su GPU</span>
+                          <span>{L('In Esecuzione su GPU', 'Running on GPU')}</span>
                         </div>
                       ) : (
                         <button
@@ -1979,12 +1999,12 @@ export function SettingsView(props: SettingsViewProps) {
                           {isCurrentlyLoadingThis ? (
                             <>
                               <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                              <span>Caricamento VRAM...</span>
+                              <span>{L('Caricamento VRAM...', 'Loading VRAM...')}</span>
                             </>
                           ) : (
                             <>
                               <Zap className="h-3.5 w-3.5" />
-                              <span>Carica su GPU</span>
+                              <span>{L('Carica su GPU', 'Load on GPU')}</span>
                             </>
                           )}
                         </button>
@@ -2001,7 +2021,7 @@ export function SettingsView(props: SettingsViewProps) {
                             ? 'bg-amber-500/15 border-amber-500/40 text-amber-700'
                             : 'bg-[#F3F1EA] hover:bg-[#F3F1EA] border-[#ECE9E2] text-zinc-700'
                         }`}
-                        title="Imposta come modello predefinito per tutte le nuove chat"
+                        title={L('Imposta come modello predefinito per tutte le nuove chat', 'Set as default model for all new chats')}
                       >
                         ⭐
                       </button>
@@ -2016,9 +2036,9 @@ export function SettingsView(props: SettingsViewProps) {
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-zinc-700 flex items-center gap-2">
                 <ImageIcon className="h-3.5 w-3.5 text-blue-700" />
-                Modello Immagini & Diffusione Predefinito (Studio Media):
+                {L('Modello Immagini & Diffusione Predefinito (Studio Media):', 'Default Image & Diffusion Model (Media Studio):')}
               </label>
-              <span className="text-[10px] text-blue-700">{imageModels.length} disponibili</span>
+              <span className="text-[10px] text-blue-700">{L(`${imageModels.length} disponibili`, `${imageModels.length} available`)}</span>
             </div>
             <select
               value={settings.default_image_model || selectedImageModel}
@@ -2036,7 +2056,7 @@ export function SettingsView(props: SettingsViewProps) {
             >
               {imageModels.map(m => (
                 <option key={m.id} value={m.id}>
-                  {m.name} ({m.badge}) {m.id === (settings.default_image_model || selectedImageModel) ? '⭐ (Predefinito)' : ''}
+                  {m.name} ({m.badge}) {m.id === (settings.default_image_model || selectedImageModel) ? L('⭐ (Predefinito)', '⭐ (Default)') : ''}
                 </option>
               ))}
             </select>
@@ -2051,15 +2071,18 @@ export function SettingsView(props: SettingsViewProps) {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-zinc-900 flex items-center gap-2">
-                  Modelli sul {clientDevice.name} ({clientDevice.type})
+                  {L(`Modelli sul ${clientDevice.name} (${clientDevice.type})`, `Models on ${clientDevice.name} (${clientDevice.type})`)}
                 </h3>
                 <p className="text-xs text-zinc-600 mt-0.5">
-                  Esecuzione 100% offline in memoria locale per Gemma 4B e modelli GGUF memorizzati sul dispositivo.
+                  {L(
+                    'Esecuzione 100% offline in memoria locale per Gemma 4B e modelli GGUF memorizzati sul dispositivo.',
+                    '100% offline execution in local memory for Gemma and GGUF models stored on this device.',
+                  )}
                 </p>
               </div>
             </div>
             <span className="text-xs text-emerald-700 font-medium bg-emerald-50/80 border border-emerald-500/30 px-2.5 py-1 rounded-full">
-              {deviceModels.length} Modelli sul Dispositivo
+              {L(`${deviceModels.length} Modelli sul Dispositivo`, `${deviceModels.length} On-Device Models`)}
             </span>
           </div>
 
@@ -2080,15 +2103,18 @@ export function SettingsView(props: SettingsViewProps) {
               </div>
               <div>
                 <span className="text-xs font-bold text-emerald-700 block">
-                  📂 Seleziona file Modello (.gguf / .bin) dal Dispositivo
+                  📂 {L('Seleziona file Modello (.gguf / .bin) dal Dispositivo', 'Select Model File (.gguf / .bin) from Device')}
                 </span>
                 <span className="text-[11px] text-zinc-600 block mt-0.5">
-                  Tocca per sfogliare la cartella Download o l&apos;archivio interno del tuo dispositivo.
+                  {L(
+                    "Tocca per sfogliare la cartella Download o l'archivio interno del tuo dispositivo.",
+                    'Tap to browse your Downloads folder or internal device storage.',
+                  )}
                 </span>
               </div>
             </div>
             <span className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0">
-              Sfoglia File
+              {L('Sfoglia File', 'Browse Files')}
             </span>
           </div>
 
@@ -2160,7 +2186,7 @@ export function SettingsView(props: SettingsViewProps) {
                         isSelected ? 'bg-emerald-500/20 text-emerald-700 border border-emerald-500/40' : 'bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800'
                       }`}
                     >
-                      {isSelected ? '✓ Modello Attivo' : `Attiva su ${clientDevice.short}`}
+                      {isSelected ? L('✓ Modello Attivo', '✓ Active Model') : L(`Attiva su ${clientDevice.short}`, `Enable on ${clientDevice.short}`)}
                     </button>
                   </div>
                 </div>
@@ -2744,35 +2770,35 @@ export function SettingsView(props: SettingsViewProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#ECE9E2]">
             <label className="space-y-1">
-              <span className="text-xs font-semibold text-zinc-800">Modello Ausiliario (opzionale)</span>
+              <span className="text-xs font-semibold text-zinc-800">{L('Modello Ausiliario (opzionale)', 'Auxiliary Model (optional)')}</span>
               <input
                 type="text"
                 value={settings.auxiliary_model ?? ''}
                 onChange={e => setSettings({ ...settings, auxiliary_model: e.target.value })}
-                placeholder="Vuoto = usa modello principale (es. qwen3-4b)"
+                placeholder={L('Vuoto = usa modello principale (es. qwen3-4b)', 'Blank = use main model (e.g. qwen3-4b)')}
                 className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800"
               />
-              <span className="block text-[10.5px] text-zinc-500">Usato per compattazione, titoli ed estrazione memoria.</span>
+              <span className="block text-[10.5px] text-zinc-500">{L('Usato per compattazione, titoli ed estrazione memoria.', 'Used for compaction, titles, and memory extraction.')}</span>
             </label>
             <label className="space-y-1">
-              <span className="text-xs font-semibold text-zinc-800">Politica Sandbox Sessione</span>
+              <span className="text-xs font-semibold text-zinc-800">{L('Politica Sandbox Sessione', 'Session Sandbox Policy')}</span>
               <select
                 value={settings.sandbox_mode || 'workspace-write'}
                 onChange={e => setSettings({ ...settings, sandbox_mode: e.target.value as 'read-only' | 'workspace-write' | 'full-access' })}
                 className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800"
               >
-                <option value="read-only">Read-only (solo lettura file)</option>
-                <option value="workspace-write">Workspace-write (consigliato)</option>
-                <option value="full-access">Full-access (accesso completo host)</option>
+                <option value="read-only">{L('Read-only (solo lettura file)', 'Read-only (files read-only)')}</option>
+                <option value="workspace-write">{L('Workspace-write (consigliato)', 'Workspace-write (recommended)')}</option>
+                <option value="full-access">{L('Full-access (accesso completo host)', 'Full-access (full host access)')}</option>
               </select>
-              <span className="block text-[10.5px] text-zinc-500">Controlla i permessi di scrittura file dell&apos;agente nella sessione.</span>
+              <span className="block text-[10.5px] text-zinc-500">{L("Controlla i permessi di scrittura file dell'agente nella sessione.", "Controls the agent's file write permissions in this session.")}</span>
             </label>
           </div>
 
           <div className="space-y-1.5 pt-2 border-t border-[#ECE9E2]">
             <label className="text-xs font-medium text-zinc-700 flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-blue-700" />
-              Processo di Pensiero (Thinking Effort)
+              {L('Processo di Pensiero (Thinking Effort)', 'Thinking Effort')}
             </label>
             <div className="grid grid-cols-4 gap-2">
               {(['off', 'low', 'medium', 'high'] as const).map(effort => (
@@ -2786,10 +2812,10 @@ export function SettingsView(props: SettingsViewProps) {
                       : 'bg-white border-[#ECE9E2] text-zinc-600 hover:text-zinc-800'
                   }`}
                 >
-                  {effort === 'off' && 'Spento'}
-                  {effort === 'low' && 'Basso'}
-                  {effort === 'medium' && 'Medio'}
-                  {effort === 'high' && 'Profondo'}
+                  {effort === 'off' && L('Spento', 'Off')}
+                  {effort === 'low' && L('Basso', 'Low')}
+                  {effort === 'medium' && L('Medio', 'Medium')}
+                  {effort === 'high' && L('Profondo', 'High')}
                 </button>
               ))}
             </div>
@@ -2797,7 +2823,7 @@ export function SettingsView(props: SettingsViewProps) {
 
           <div className="space-y-1.5 pt-2 border-t border-[#ECE9E2]">
             <label className="text-xs font-semibold text-zinc-800 flex items-center justify-between">
-              <span>Finestra di Contesto (Context Window)</span>
+              <span>{L('Finestra di Contesto (Context Window)', 'Context Window')}</span>
               <span className="font-mono text-blue-700">{Math.round((settings.context_window || 51200) / 1024)}K token</span>
             </label>
             <select
@@ -2807,7 +2833,7 @@ export function SettingsView(props: SettingsViewProps) {
             >
               <option value={16384}>16.384 token (~16K)</option>
               <option value={32768}>32.768 token (~32K)</option>
-              <option value={51200}>51.200 token (~50K • Consigliato)</option>
+              <option value={51200}>{L('51.200 token (~50K • Consigliato)', '51,200 tokens (~50K • Recommended)')}</option>
               <option value={65536}>65.536 token (~64K)</option>
               <option value={98304}>98.304 token (~96K)</option>
               <option value={131072}>131.072 token (~128K)</option>
@@ -2818,9 +2844,9 @@ export function SettingsView(props: SettingsViewProps) {
             <div className="space-y-0.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
                 <Globe className="h-4 w-4 text-blue-700" />
-                Ricerca Web in tempo reale
+                {L('Ricerca Web in tempo reale', 'Live Web Search')}
               </div>
-              <p className="text-[11px] text-zinc-600">Cerca informazioni web recenti prima di rispondere.</p>
+              <p className="text-[11px] text-zinc-600">{L('Cerca informazioni web recenti prima di rispondere.', 'Searches recent web information before answering.')}</p>
             </div>
             <button
               type="button"
@@ -2843,18 +2869,22 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="flex items-center justify-between border-b border-[#ECE9E2] pb-2">
             <div className="flex items-center gap-2">
               <Cpu className="h-4 w-4 text-emerald-700" />
-              <span className="text-xs font-semibold text-zinc-800">Motore Inferenza Locale (llama.cpp)</span>
+              <span className="text-xs font-semibold text-zinc-800">{L('Motore Inferenza Locale (llama.cpp)', 'Local Inference Engine (llama.cpp)')}</span>
             </div>
             <span
               className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                 status?.llama_engine?.installed ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-700 border border-amber-500/30'
               }`}
             >
-              {status?.llama_engine?.installed ? 'Installato' : 'Da scaricare'}
+              {status?.llama_engine?.installed ? L('Installato', 'Installed') : L('Da scaricare', 'Not installed')}
             </span>
           </div>
           <p className="text-[11px] text-zinc-600">
-            {status?.llama_engine?.message || 'Al primo avvio di un modello LLM, Omniko scarica automaticamente i binari ufficiali llama-server nella cartella ./bin/.'}
+            {status?.llama_engine?.message ||
+              L(
+                'Al primo avvio di un modello LLM, Omniko scarica automaticamente i binari ufficiali llama-server nella cartella ./bin/.',
+                'On first launch of an LLM model, Omniko automatically downloads the official llama-server binaries into ./bin/.',
+              )}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -2874,7 +2904,7 @@ export function SettingsView(props: SettingsViewProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              <span>{status?.llama_engine?.installed ? 'Aggiorna llama.cpp' : 'Scarica llama.cpp ora'}</span>
+              <span>{status?.llama_engine?.installed ? L('Aggiorna llama.cpp', 'Update llama.cpp') : L('Scarica llama.cpp ora', 'Download llama.cpp now')}</span>
             </button>
             {status?.llama_engine?.status === 'downloading' && (
               <span className="text-[11px] text-amber-700 font-mono">{status.llama_engine.progress_pct}%</span>
@@ -2976,9 +3006,9 @@ export function SettingsView(props: SettingsViewProps) {
           {ggufCatalog.length > 0 && (
             <div className="pt-2 border-t border-[#ECE9E2] space-y-2">
               <div className="flex items-center justify-between text-[11px] text-zinc-700 font-medium">
-                <span>Modelli Chat GGUF (Download automatico):</span>
+                <span>{L('Modelli Chat GGUF (Download automatico):', 'Chat GGUF Models (Auto download):')}</span>
                 <button type="button" onClick={onFetchGgufCatalog} className="text-[10px] text-emerald-700 hover:underline">
-                  Aggiorna
+                  {L('Aggiorna', 'Refresh')}
                 </button>
               </div>
               {ggufDownload?.status === 'downloading' && (
@@ -3137,147 +3167,158 @@ export function SettingsView(props: SettingsViewProps) {
           {/* LINGUA & VOCE AI MULTILINGUA */}
           <div id="sec-voce" className="space-y-3 p-4 rounded-3xl bg-white border border-[#ECE9E2] shadow-[0_1px_2px_rgba(16,16,16,0.04)] scroll-mt-6">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
-                <Volume2 className="h-4 w-4 text-blue-700" />
-                Lingua & Voce AI (Edge Neural / Qwen3-TTS GPU)
+                <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                  <Volume2 className="h-4 w-4 text-blue-700" />
+                  {L('Lingua & Voce (Edge Neural / Qwen3-TTS GPU / LuxTTS)', 'Language & Voice (Edge Neural / Qwen3-TTS GPU / LuxTTS)')}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setVoiceManagerOpen(true)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 cursor-pointer"
+                  >
+                    {L('Gestisci voci', 'Manage voices')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sampleMap: Record<string, string> = {
+                        it: 'Ciao! Questa è la nuova voce neurale naturale su Omniko.',
+                        en: 'Hello! This is the natural neural voice on Omniko.',
+                        es: '¡Hola! Esta es la voz neuronal natural en Omniko.',
+                        fr: 'Bonjour ! Voici la voix neuronale naturelle sur Omniko.',
+                        de: 'Hallo! Dies ist die natürliche neuronale Stimme auf Omniko.',
+                        pt: 'Olá! Esta é a voz neural natural no Omniko.',
+                        zh: '你好！这是 Omniko 上的自然神经语音。',
+                        ja: 'こんにちは！Omniko の自然な音声です。',
+                        ko: '안녕하세요! Omniko의 자연스러운 음성입니다.',
+                        ru: 'Привет! Это естественный нейронный голос в Omniko.',
+                      };
+                      const langCode = settings.voice_language || (lang === 'en' ? 'en' : 'it');
+                      onSpeakText('test-voice-preview', sampleMap[langCode] || sampleMap.en);
+                    }}
+                    className="text-[11px] px-2.5 py-1 rounded-lg bg-[#2563EB]/25 hover:bg-[#2563EB]/40 text-blue-700 cursor-pointer flex items-center gap-1"
+                  >
+                    <Volume2 className="h-3 w-3" />
+                    {L('Prova voce', 'Test voice')}
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setVoiceManagerOpen(true)}
-                  className="text-[11px] px-2.5 py-1 rounded-lg bg-[#F3F1EA] hover:bg-[#ECE9E2] text-zinc-800 cursor-pointer"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  value={settings.voice_language || (lang === 'en' ? 'en' : 'it')}
+                  onChange={e => {
+                    const nextLang = e.target.value;
+                    const matchingEdge = availableVoices.find(v => v.engine === 'edge' && v.lang === nextLang);
+                    const keepQwen3 = (settings.tts_voice || '').startsWith('qwen3:');
+                    const keepOmniQwen3 = (settings.omni_speaker || '').startsWith('qwen3:');
+                    const nextVoice = keepQwen3 ? settings.tts_voice : matchingEdge?.id || settings.tts_voice;
+                    const nextOmniSpk = keepOmniQwen3 ? settings.omni_speaker : matchingEdge?.id || settings.omni_speaker;
+                    onQuickToggleSetting({
+                      voice_language: nextLang,
+                      ...(nextVoice ? { tts_voice: nextVoice } : {}),
+                      ...(nextOmniSpk ? { omni_speaker: nextOmniSpk } : {}),
+                    });
+                  }}
+                  className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
                 >
-                  Gestisci voci
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                  const sampleMap: Record<string, string> = {
-                    it: 'Ciao! Questa è la nuova voce neurale naturale su Omniko.',
-                    en: 'Hello! This is the natural neural voice on Omniko.',
-                    es: '¡Hola! Esta es la voz neuronal natural en Omniko.',
-                    fr: 'Bonjour ! Voici la voix neuronale naturelle sur Omniko.',
-                    de: 'Hallo! Dies ist die natürliche neuronale Stimme auf Omniko.',
-                    pt: 'Olá! Esta é a voz neural natural no Omniko.',
-                    zh: '你好！这是 Omniko 上的自然神经语音。',
-                    ja: 'こんにちは！Omniko の自然な音声です。',
-                    ko: '안녕하세요! Omniko의 자연스러운 음성입니다.',
-                    ru: 'Привет! Это естественный нейронный голос в Omniko.',
-                  };
-                  const langCode = settings.voice_language || 'it';
-                  onSpeakText('test-voice-preview', sampleMap[langCode] || sampleMap.it);
-                }}
-                className="text-[11px] px-2.5 py-1 rounded-lg bg-[#2563EB]/25 hover:bg-[#2563EB]/40 text-blue-700 cursor-pointer flex items-center gap-1"
-              >
-                <Volume2 className="h-3 w-3" />
-                Prova voce
-              </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select
-                value={settings.voice_language || 'it'}
-                onChange={e => {
-                  const nextLang = e.target.value;
-                  const matchingEdge = availableVoices.find(v => v.engine === 'edge' && v.lang === nextLang);
-                  const keepQwen3 = (settings.tts_voice || '').startsWith('qwen3:');
-                  const keepOmniQwen3 = (settings.omni_speaker || '').startsWith('qwen3:');
-                  const nextVoice = keepQwen3 ? settings.tts_voice : matchingEdge?.id || settings.tts_voice;
-                  const nextOmniSpk = keepOmniQwen3 ? settings.omni_speaker : matchingEdge?.id || settings.omni_speaker;
-                  onQuickToggleSetting({
-                    voice_language: nextLang,
-                    ...(nextVoice ? { tts_voice: nextVoice } : {}),
-                    ...(nextOmniSpk ? { omni_speaker: nextOmniSpk } : {}),
-                  });
-                }}
-                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
-              >
-                {availableLanguages.map(l => (
-                  <option key={l.code} value={l.code}>
-                    {l.flag} {l.native} ({l.name})
-                  </option>
-                ))}
-              </select>
-              <select
-                value={settings.tts_voice || 'edge:it-IT-IsabellaNeural'}
-                onChange={e => {
-                  const vid = e.target.value;
-                  onQuickToggleSetting({ tts_voice: vid });
-                  fetch(getApi(`/api/voice/warmup?voice=${encodeURIComponent(vid)}`), { method: 'POST' }).catch(() => {});
-                }}
-                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
-              >
-                {availableVoices
-                  .filter(v => !v.lang || v.lang === 'all' || v.lang === (settings.voice_language || 'it'))
-                  .map(v => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}{v.engine === 'qwen3' ? (v.downloaded ? ' • Pronto' : ' • Scarica al 1° uso') : ''}
+                  {availableLanguages.map(l => (
+                    <option key={l.code} value={l.code}>
+                      {l.flag} {l.native} ({l.name})
                     </option>
                   ))}
-              </select>
+                </select>
+                <select
+                  value={settings.tts_voice || 'edge:it-IT-IsabellaNeural'}
+                  onChange={e => {
+                    const vid = e.target.value;
+                    onQuickToggleSetting({ tts_voice: vid });
+                    fetch(getApi(`/api/voice/warmup?voice=${encodeURIComponent(vid)}`), { method: 'POST' }).catch(() => {});
+                  }}
+                  className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
+                >
+                  {availableVoices
+                    .filter(v => !v.lang || v.lang === 'all' || v.lang === (settings.voice_language || (lang === 'en' ? 'en' : 'it')))
+                    .map(v => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                        {v.engine === 'qwen3' ? (v.downloaded ? L(' • Pronto', ' • Ready') : L(' • Scarica al 1° uso', ' • Downloads on 1st use')) : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                {L(
+                  'STT locale: Whisper offline • TTS locale GPU/CPU: Qwen3-TTS (1.7B), LuxTTS (<1 GB VRAM, EN), Piper ONNX • Fallback gratuito senza VRAM: Edge Neural TTS (richiede internet).',
+                  'Local STT: offline Whisper • Local GPU/CPU TTS: Qwen3-TTS (1.7B), LuxTTS (<1 GB VRAM, EN), Piper ONNX • Free 0-VRAM fallback: Edge Neural TTS (requires internet).',
+                )}
+              </p>
             </div>
-          </div>
 
-          {/* SMART ROUTER + PERSONA (Fase 5) */}
-          <div className="pt-3 border-t border-[#ECE9E2] space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
+            {/* SMART ROUTER + PERSONA (Fase 5) */}
+            <div className="pt-3 border-t border-[#ECE9E2] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                    <Zap className="h-4 w-4 text-emerald-700" />
+                    {L('Smart Router Automatico', 'Automatic Smart Router')}
+                  </div>
+                  <p className="text-[11px] text-zinc-600">
+                    {L(
+                      'Instrada ogni messaggio al modello locale più adatto (visione, codice, testi lunghi o conversazione veloce).',
+                      'Routes each message to the best local model (vision, code, long context, or fast chat).',
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onQuickToggleSetting({ smart_router: settings.smart_router === 'on' ? 'off' : 'on' })}
+                  className={`w-12 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
+                    settings.smart_router === 'on' ? 'bg-emerald-600' : 'bg-[#F3F1EA]'
+                  }`}
+                >
+                  <div className={`w-5 h-5 rounded-full bg-white transition-transform ${settings.smart_router === 'on' ? 'translate-x-6' : 'translate-x-0'}`} />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
-                  <Zap className="h-4 w-4 text-emerald-700" />
-                  Smart Router Automatico
+                  <Sparkles className="h-4 w-4 text-purple-700" />
+                  {L("Persona dell'Assistente", 'Assistant Persona')}
                 </div>
                 <p className="text-[11px] text-zinc-600">
-                  Instrada ogni messaggio al modello locale più adatto (visione, codice, testi lunghi o conversazione veloce).
+                  {L('Imposta il tono e il ruolo predefinito per tutte le chat.', 'Set the default tone and role for all chats.')}
                 </p>
+                <select
+                  value={settings.persona || 'default'}
+                  onChange={e => onQuickToggleSetting({ persona: e.target.value })}
+                  className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
+                >
+                  {(status?.personas && status.personas.length > 0
+                    ? status.personas
+                    : [
+                        { id: 'default', label: L('Predefinita', 'Default'), description: L('Assistente generale Omniko', 'General Omniko assistant'), local_only: false, tier: 'free' },
+                        { id: 'salute', label: L('🩺 Salute', '🩺 Health'), description: L('Referti medici, esami e sintomi (100% locale)', 'Medical reports, labs & symptoms (100% local)'), local_only: true, tier: 'free' },
+                        { id: 'coach', label: '🏋️ Personal Trainer', description: L('Allenamenti, carichi e recupero', 'Workouts, loads & recovery'), local_only: true, tier: 'free' },
+                        { id: 'casa', label: L('🏠 Casa', '🏠 Home'), description: L('Domotica, stanze e routine', 'Smart home, rooms & routines'), local_only: false, tier: 'paid' },
+                        { id: 'mail', label: L('📬 Mail & Agenda', '📬 Mail & Calendar'), description: L('Email e scadenze (solo locale)', 'Emails & deadlines (local only)'), local_only: true, tier: 'paid' },
+                        { id: 'assistente', label: L('Assistente personale', 'Personal assistant'), description: L("Pratico e orientato all'azione", 'Practical and action-oriented'), local_only: false, tier: 'free' },
+                        { id: 'programmatore', label: L('💻 Programmatore senior', '💻 Senior developer'), description: L('Codice completo e commentato', 'Complete, well-commented code'), local_only: false, tier: 'free' },
+                      ]
+                  ).map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}{p.description ? ` — ${p.description}` : ''}{p.local_only ? ' 🔒' : ''}
+                    </option>
+                  ))}
+                </select>
+                {status?.licensing && (
+                  <p className="text-[10px] text-zinc-500">
+                    {L('Licenza:', 'License:')} <span className="font-mono font-semibold text-emerald-700">{status.licensing.tier}</span>{' '}
+                    ({status.licensing.dev_unlock ? L('tutti i profili sbloccati in test', 'all profiles unlocked in dev') : L('modalità strict', 'strict mode')})
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => onQuickToggleSetting({ smart_router: settings.smart_router === 'on' ? 'off' : 'on' })}
-                className={`w-12 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
-                  settings.smart_router === 'on' ? 'bg-emerald-600' : 'bg-[#F3F1EA]'
-                }`}
-              >
-                <div className={`w-5 h-5 rounded-full bg-white transition-transform ${settings.smart_router === 'on' ? 'translate-x-6' : 'translate-x-0'}`} />
-              </button>
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
-                <Sparkles className="h-4 w-4 text-purple-700" />
-                Persona dell'Assistente
-              </div>
-              <p className="text-[11px] text-zinc-600">
-                Imposta il tono e il ruolo predefinito per tutte le chat.
-              </p>
-              <select
-                value={settings.persona || 'default'}
-                onChange={e => onQuickToggleSetting({ persona: e.target.value })}
-                className="w-full bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-2 text-xs text-zinc-800 focus:outline-none focus:border-purple-400"
-              >
-                {(status?.personas && status.personas.length > 0
-                  ? status.personas
-                  : [
-                      { id: 'default', label: 'Predefinita', description: 'Assistente generale Omniko', local_only: false, tier: 'free' },
-                      { id: 'salute', label: '🩺 Salute', description: 'Referti medici, esami e sintomi (100% locale)', local_only: true, tier: 'free' },
-                      { id: 'coach', label: '🏋️ Personal Trainer', description: 'Allenamenti, carichi e recupero', local_only: true, tier: 'free' },
-                      { id: 'casa', label: '🏠 Casa', description: 'Domotica, stanze e routine', local_only: false, tier: 'paid' },
-                      { id: 'mail', label: '📬 Mail & Agenda', description: 'Email e scadenze (solo locale)', local_only: true, tier: 'paid' },
-                      { id: 'assistente', label: 'Assistente personale', description: 'Pratico e orientato all\'azione', local_only: false, tier: 'free' },
-                      { id: 'programmatore', label: '💻 Programmatore senior', description: 'Codice completo e commentato', local_only: false, tier: 'free' },
-                    ]
-                ).map(p => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}{p.description ? ` — ${p.description}` : ''}{p.local_only ? ' 🔒' : ''}
-                  </option>
-                ))}
-              </select>
-              {status?.licensing && (
-                <p className="text-[10px] text-zinc-500">
-                  Licenza: <span className="font-mono font-semibold text-emerald-700">{status.licensing.tier}</span> ({status.licensing.dev_unlock ? 'tutti i profili sbloccati in test' : 'modalità strict'})
-                </p>
-              )}
-            </div>
-          </div>
             </div>
           )}
 
@@ -3290,10 +3331,13 @@ export function SettingsView(props: SettingsViewProps) {
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
                   <Layers className="h-4 w-4 text-blue-700" />
-                  Memoria Persistente Cross-Chat & Progetti
+                  {L('Memoria Persistente Cross-Chat & Progetti', 'Persistent Cross-Chat & Project Memory')}
                 </div>
                 <p className="text-[11px] text-zinc-600">
-                  Ricorda automaticamente fatti, identità, preferenze e decisioni tra tutte le chat e tutti i progetti.
+                  {L(
+                    'Ricorda automaticamente fatti, identità, preferenze e decisioni tra tutte le chat e tutti i progetti.',
+                    'Automatically remembers facts, identity, preferences, and decisions across all chats and projects.',
+                  )}
                 </p>
               </div>
               <button
@@ -3312,17 +3356,29 @@ export function SettingsView(props: SettingsViewProps) {
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800 flex-wrap">
                   <Sparkles className="h-3.5 w-3.5 text-[var(--ol-accent)]" />
-                  Motore Memoria v2 Ibrido (FTS5 + E5 + Supersede)
+                  {L('Motore Memoria v2 Ibrido (FTS5 + E5 + Supersede)', 'Hybrid Memory v2 Engine (FTS5 + E5 + Supersede)')}
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F3F1EA] text-[var(--ol-accent)] border border-[#ECE9E2] font-medium">
-                    Consigliato
+                    {L('Consigliato', 'Recommended')}
                   </span>
                   <HelpPopover
-                    title="Come funziona Memoria v2 e Auto-Compattazione"
-                    summary="La Memoria v2 combina ricerca testuale FTS5 e vettori semantici locali (100% su CPU, 0 MB VRAM) e sostituisce automaticamente i vecchi fatti quando li correggi."
+                    title={L('Come funziona Memoria v2 e Auto-Compattazione', 'How Memory v2 & Auto-Compaction work')}
+                    summary={L(
+                      'La Memoria v2 combina ricerca testuale FTS5 e vettori semantici locali (100% su CPU, 0 MB VRAM) e sostituisce automaticamente i vecchi fatti quando li correggi.',
+                      'Memory v2 combines FTS5 keyword search with local semantic vectors (100% CPU, 0 MB VRAM) and automatically replaces outdated facts when corrected.',
+                    )}
                     steps={[
-                      'Scrivi in chat "Ricordati che..." oppure tagga un agente (es. "@coach mi alleno 4 volte a settimana"): vedrai comparire una pillola sotto la risposta con Modifica / Annulla in 1 click.',
-                      'I ricordi sono organizzati per ambito (Globale, Progetto, Dominio agente) e richiamati solo quando pertinenti.',
-                      'Se una chat diventa molto lunga, Omniko compatta automaticamente i turni più vecchi mantenendo i file discussi e gli ultimi 10 messaggi.',
+                      L(
+                        'Scrivi in chat "Ricordati che..." oppure tagga un agente (es. "@coach mi alleno 4 volte a settimana"): vedrai comparire una pillola sotto la risposta con Modifica / Annulla in 1 click.',
+                        'Write "Remember that..." in chat or tag an agent (e.g. "@coach I train 4 times a week"): a pill appears below the reply with 1-click Edit / Undo.',
+                      ),
+                      L(
+                        'I ricordi sono organizzati per ambito (Globale, Progetto, Dominio agente) e richiamati solo quando pertinenti.',
+                        'Memories are scoped (Global, Project, Agent domain) and recalled only when relevant.',
+                      ),
+                      L(
+                        'Se una chat diventa molto lunga, Omniko compatta automaticamente i turni più vecchi mantenendo i file discussi e gli ultimi 10 messaggi.',
+                        'When a chat grows long, Omniko auto-compacts older turns while keeping referenced files and the latest 10 messages.',
+                      ),
                     ]}
                   />
                 </div>
@@ -3383,7 +3439,7 @@ export function SettingsView(props: SettingsViewProps) {
                       className="text-[11px] px-2 py-1 rounded-lg bg-red-50/80 hover:bg-red-50/80 text-red-700 cursor-pointer flex items-center gap-1"
                     >
                       <Trash2 className="h-3 w-3" />
-                      Svuota
+                      {L('Svuota', 'Clear')}
                     </button>
                   )}
                 </div>
@@ -3400,7 +3456,7 @@ export function SettingsView(props: SettingsViewProps) {
                       onAddMemory();
                     }
                   }}
-                  placeholder="Aggiungi un ricordo permanente (es. Mi chiamo Mario, usa porte alte...)"
+                  placeholder={L('Aggiungi un ricordo permanente (es. Mi chiamo Mario, usa porte alte...)', 'Add a permanent memory (e.g. My name is Alex, prefer concise answers...)')}
                   className="flex-1 bg-white border border-[#ECE9E2] rounded-lg px-2.5 py-1.5 text-xs text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-purple-400"
                 />
                 <button
@@ -3410,7 +3466,7 @@ export function SettingsView(props: SettingsViewProps) {
                   className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 disabled:opacity-40 text-xs font-medium text-white cursor-pointer flex items-center gap-1"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Salva
+                  {L('Salva', 'Save')}
                 </button>
               </div>
 
@@ -3421,7 +3477,7 @@ export function SettingsView(props: SettingsViewProps) {
                     type="text"
                     value={memoryFilter}
                     onChange={e => setMemoryFilter(e.target.value)}
-                    placeholder="Filtra ricordi..."
+                    placeholder={L('Filtra ricordi...', 'Filter memories...')}
                     className="w-full bg-white border border-[#ECE9E2] rounded-lg pl-8 pr-2.5 py-1 text-[11px] text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-purple-400"
                   />
                 </div>
@@ -3435,18 +3491,23 @@ export function SettingsView(props: SettingsViewProps) {
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue-600/10 text-blue-700 font-medium">{m.category}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EA] text-zinc-600">{m.project_name ? `Progetto: ${m.project_name}` : 'Globale'}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F3F1EA] text-zinc-600">
+                            {m.project_name ? `${L('Progetto:', 'Project:')} ${m.project_name}` : L('Globale', 'Global')}
+                          </span>
                         </div>
                         <p className="text-xs text-zinc-800 break-words">{m.content}</p>
                       </div>
-                      <button type="button" onClick={() => onDeleteMemory(m.id)} title="Elimina ricordo" className="p-1 text-zinc-500 hover:text-red-700 cursor-pointer shrink-0">
+                      <button type="button" onClick={() => onDeleteMemory(m.id)} title={L('Elimina ricordo', 'Delete memory')} className="p-1 text-zinc-500 hover:text-red-700 cursor-pointer shrink-0">
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
                 {memories.length === 0 && (
                   <p className="text-[11px] text-zinc-500 italic py-1">
-                    Nessun ricordo ancora salvato. Omniko memorizzerà automaticamente nomi, preferenze e decisioni dalle tue chat.
+                    {L(
+                      'Nessun ricordo ancora salvato. Omniko memorizzerà automaticamente nomi, preferenze e decisioni dalle tue chat.',
+                      'No memories saved yet. Omniko will automatically remember names, preferences, and decisions from your chats.',
+                    )}
                   </p>
                 )}
               </div>
@@ -3696,11 +3757,13 @@ export function SettingsView(props: SettingsViewProps) {
           <div className="space-y-0.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
               <DatabaseBackup className="h-4 w-4 text-blue-700" />
-              Backup & Ripristino Dati
+              {L('Backup & Ripristino Dati', 'Backup & Restore Data')}
             </div>
             <p className="text-[11px] text-zinc-600">
-              Esporta database e configurazione in un file .zip, o ripristina un backup precedente.
-              Il ripristino crea automaticamente un backup di sicurezza (.bak) del database attuale.
+              {L(
+                'Esporta database e configurazione in un file .zip, o ripristina un backup precedente. Il ripristino crea automaticamente un backup di sicurezza (.bak) del database attuale.',
+                'Export your database and configuration to a .zip file, or restore a previous backup. Restoring automatically creates a safety backup (.bak) of your current database.',
+              )}
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">

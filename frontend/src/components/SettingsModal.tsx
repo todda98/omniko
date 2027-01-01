@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { GlobalSettings, PersonaSpec } from '../types';
 import type { ChatTurnOverrides } from '../lib/settingsRegistry';
+import { useI18n } from '../lib/i18n';
 
 interface SettingsModalProps {
   settingsOpen: boolean;
@@ -48,6 +49,7 @@ export function SettingsModal({
   onResetChatOverrides,
   onOpenGlobalSettings,
 }: SettingsModalProps) {
+  const { L } = useI18n();
   const [draft, setDraft] = useState<Required<ChatTurnOverrides>>({
     reasoning_effort: chatSettings.reasoning_effort || 'medium',
     web_search: chatSettings.web_search === 'on' ? 'on' : 'off',
@@ -86,7 +88,7 @@ export function SettingsModal({
       onSaveChatOverrides(draft);
       setSettingsOpen(false);
     } catch (e: any) {
-      setErrorMsg(e?.message || 'Impossibile salvare le regolazioni della chat.');
+      setErrorMsg(e?.message || L('Impossibile salvare le regolazioni della chat.', 'Could not save chat settings.'));
     }
   };
 
@@ -95,7 +97,7 @@ export function SettingsModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/35 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Regolazioni di questa chat"
+      aria-label={L('Regolazioni di questa chat', 'Settings for this chat')}
     >
       <div className="w-full max-w-lg rounded-3xl border border-[#ECE9E2] bg-white p-5 sm:p-6 space-y-4 shadow-[0_8px_40px_rgba(16,16,16,0.12)] overflow-y-auto max-h-[88dvh]">
         <div className="flex items-center justify-between border-b border-[#ECE9E2] pb-3 gap-2">
@@ -103,21 +105,21 @@ export function SettingsModal({
             <div className="flex items-center gap-2">
               <Sliders className="h-4 w-4 text-emerald-700 shrink-0" />
               <h3 className="font-semibold text-base tracking-tight text-zinc-900 truncate">
-                Regolazioni chat
+                {L('Regolazioni chat', 'Chat settings')}
               </h3>
               <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 shrink-0">
-                Solo questa chat
+                {L('Solo questa chat', 'This chat only')}
               </span>
             </div>
             <p className="text-[11px] text-zinc-500 mt-0.5">
-              Le altre chat restano invariate e seguono le preferenze globali.
+              {L('Le altre chat restano invariate e seguono le preferenze globali.', 'Other chats stay unchanged and follow global defaults.')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setSettingsOpen(false)}
             className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center text-zinc-500 hover:text-zinc-900 rounded-full hover:bg-[#F3F1EA] cursor-pointer"
-            aria-label="Chiudi"
+            aria-label={L('Chiudi', 'Close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -134,7 +136,7 @@ export function SettingsModal({
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-zinc-900 flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-zinc-500" />
-            Livello di pensiero (Ragionamento)
+            {L('Livello di pensiero (Ragionamento)', 'Thinking level (Reasoning)')}
           </label>
           <div className="grid grid-cols-4 gap-2">
             {(['off', 'low', 'medium', 'high'] as const).map(effort => (
@@ -148,10 +150,10 @@ export function SettingsModal({
                     : 'bg-[#FBFAF7] border-[#ECE9E2] text-zinc-600 hover:text-zinc-900'
                 }`}
               >
-                {effort === 'off' && 'Spento'}
-                {effort === 'low' && 'Basso'}
-                {effort === 'medium' && 'Medio'}
-                {effort === 'high' && 'Alto'}
+                {effort === 'off' && L('Spento', 'Off')}
+                {effort === 'low' && L('Basso', 'Low')}
+                {effort === 'medium' && L('Medio', 'Medium')}
+                {effort === 'high' && L('Alto', 'High')}
               </button>
             ))}
           </div>
@@ -162,9 +164,11 @@ export function SettingsModal({
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-900">
               <Globe className="h-4 w-4 text-zinc-500 shrink-0" />
-              <span>Ricerca web in tempo reale</span>
+              <span>{L('Ricerca web in tempo reale', 'Live web search')}</span>
             </div>
-            <p className="text-[11px] text-zinc-500">Abilita Google News / Web per i prossimi messaggi di questa chat.</p>
+            <p className="text-[11px] text-zinc-500">
+              {L('Abilita Google News / Web per i prossimi messaggi di questa chat.', 'Enable web search for the next messages in this chat.')}
+            </p>
           </div>
           <button
             type="button"
@@ -172,7 +176,7 @@ export function SettingsModal({
             className={`min-w-[48px] h-7 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
               draft.web_search === 'on' ? 'bg-emerald-600' : 'bg-[#D8D5CC]'
             }`}
-            aria-label="Attiva ricerca web in questa chat"
+            aria-label={L('Attiva ricerca web in questa chat', 'Toggle web search in this chat')}
           >
             <span
               className={`block w-6 h-6 rounded-full bg-white shadow-xs transition-transform ${
@@ -187,7 +191,7 @@ export function SettingsModal({
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-900">
               <Bot className="h-4 w-4 text-zinc-500 shrink-0" />
-              <span>Agente PC (file e comandi)</span>
+              <span>{L('Agente PC (file e comandi)', 'PC Agent (files & commands)')}</span>
             </div>
             <button
               type="button"
@@ -195,7 +199,7 @@ export function SettingsModal({
               className={`min-w-[48px] h-7 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
                 draft.agent_mode === 'on' ? 'bg-emerald-600' : 'bg-[#D8D5CC]'
               }`}
-              aria-label="Attiva agente in questa chat"
+              aria-label={L('Attiva agente in questa chat', 'Toggle agent in this chat')}
             >
               <span
                 className={`block w-6 h-6 rounded-full bg-white shadow-xs transition-transform ${
@@ -208,7 +212,7 @@ export function SettingsModal({
           <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#ECE9E2]">
             <div className="flex items-center gap-2 text-xs font-medium text-zinc-900">
               <MousePointerClick className="h-4 w-4 text-zinc-500 shrink-0" />
-              <span>Controllo GUI (mouse / tastiera)</span>
+              <span>{L('Controllo GUI (mouse / tastiera)', 'GUI Control (mouse / keyboard)')}</span>
             </div>
             <button
               type="button"
@@ -216,7 +220,7 @@ export function SettingsModal({
               className={`min-w-[48px] h-7 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
                 draft.pc_control === 'on' ? 'bg-emerald-600' : 'bg-[#D8D5CC]'
               }`}
-              aria-label="Attiva controllo PC in questa chat"
+              aria-label={L('Attiva controllo PC in questa chat', 'Toggle PC control in this chat')}
             >
               <span
                 className={`block w-6 h-6 rounded-full bg-white shadow-xs transition-transform ${
@@ -227,7 +231,7 @@ export function SettingsModal({
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#ECE9E2]">
-            <span className="text-xs font-medium text-zinc-800">Livello accesso</span>
+            <span className="text-xs font-medium text-zinc-800">{L('Livello accesso', 'Access level')}</span>
             <div className="inline-flex rounded-full bg-white border border-[#ECE9E2] p-0.5 text-[11px]">
               {(['standard', 'full'] as const).map(lvl => (
                 <button
@@ -250,7 +254,7 @@ export function SettingsModal({
         {/* 4. PROFILO AGENTE PER QUESTA CHAT */}
         {personas.length > 0 && (
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-900">Profilo / Agente della chat</label>
+            <label className="text-xs font-medium text-zinc-900">{L('Profilo / Agente della chat', 'Chat Profile / Agent')}</label>
             <select
               value={draft.persona}
               onChange={e => setDraft({ ...draft, persona: e.target.value })}
@@ -266,16 +270,16 @@ export function SettingsModal({
         {/* SEZIONE TRASPARENTE: VALORI GLOBALI */}
         <div className="rounded-2xl border border-[#ECE9E2] bg-[#FBFAF7] p-3.5 space-y-2 text-xs">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-zinc-800">Valori globali (tutte le chat)</span>
+            <span className="font-semibold text-zinc-800">{L('Valori globali (tutte le chat)', 'Global defaults (all chats)')}</span>
             <span className="rounded-full bg-zinc-200/70 px-2 py-0.5 text-[10px] font-medium text-zinc-700">
-              Globale
+              {L('Globale', 'Global')}
             </span>
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-zinc-600">
-            <span className="truncate">Temperatura: <strong>{globalSettings.temperature}</strong></span>
-            <span className="truncate">Max token: <strong>{globalSettings.max_tokens}</strong></span>
-            <span className="truncate">Contesto: <strong>{Math.round((globalSettings.context_window || 51200) / 1024)}K</strong></span>
-            <span className="truncate">Modello: <strong>{(globalSettings.default_chat_model || 'Predefinito').split('.')[0]}</strong></span>
+            <span className="truncate">{L('Temperatura:', 'Temperature:')} <strong>{globalSettings.temperature}</strong></span>
+            <span className="truncate">{L('Max token:', 'Max tokens:')} <strong>{globalSettings.max_tokens}</strong></span>
+            <span className="truncate">{L('Contesto:', 'Context:')} <strong>{Math.round((globalSettings.context_window || 51200) / 1024)}K</strong></span>
+            <span className="truncate">{L('Modello:', 'Model:')} <strong>{(globalSettings.default_chat_model || L('Predefinito', 'Default')).split('.')[0]}</strong></span>
             <span className="col-span-2 truncate">Server: <code className="text-[10px]">{serverUrl || 'auto'}</code></span>
           </div>
           <button
@@ -286,7 +290,7 @@ export function SettingsModal({
             }}
             className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 hover:underline cursor-pointer pt-0.5"
           >
-            <Settings className="h-3.5 w-3.5" /> Modifica parametri globali nelle Impostazioni
+            <Settings className="h-3.5 w-3.5" /> {L('Modifica parametri globali nelle Impostazioni', 'Edit global parameters in Settings')}
           </button>
         </div>
 
@@ -300,7 +304,7 @@ export function SettingsModal({
             }}
             className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3 rounded-full text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] cursor-pointer"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Ripristina default
+            <RotateCcw className="h-3.5 w-3.5" /> {L('Ripristina default', 'Reset defaults')}
           </button>
           <div className="flex items-center gap-2 ml-auto">
             <button
@@ -308,14 +312,14 @@ export function SettingsModal({
               onClick={() => setSettingsOpen(false)}
               className="min-h-[44px] sm:min-h-[38px] px-4 rounded-full text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] transition-colors cursor-pointer"
             >
-              Annulla
+              {L('Annulla', 'Cancel')}
             </button>
             <button
               type="button"
               onClick={handleSave}
               className="min-h-[44px] sm:min-h-[38px] px-4 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-colors cursor-pointer"
             >
-              {isDirty ? 'Salva per questa chat' : 'Fatto'}
+              {isDirty ? L('Salva per questa chat', 'Save for this chat') : L('Fatto', 'Done')}
             </button>
           </div>
         </div>

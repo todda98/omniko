@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { ApiUrlResolver } from '../lib/api';
 import { registerPreviewAudio, stopPreviewAudio, unlockSharedAudioSync } from '../lib/ttsPlayer';
+import { useI18n } from '../lib/i18n';
 
 interface ManagedVoiceItem {
   id: string;
@@ -57,6 +58,7 @@ export function VoiceManagerModal({
   getApi: ApiUrlResolver;
   onVoicesUpdated?: () => void;
 }) {
+  const { L } = useI18n();
   const [voices, setVoices] = useState<ManagedVoiceItem[]>([]);
   const [qwenStatus, setQwenStatus] = useState<Qwen3VoiceStatus>({});
   const [luxStatus, setLuxStatus] = useState<LuxTTSStatus>({});
@@ -82,7 +84,7 @@ export function VoiceManagerModal({
       setLuxStatus(data.luxtts_status || {});
       setCloneSize(String(data.qwen3_clone_size || '1.7B').toUpperCase() === '0.6B' ? '0.6B' : '1.7B');
     } catch (e: any) {
-      setNotice(e?.message || 'Errore caricamento catalogo voci.');
+      setNotice(e?.message || L('Errore caricamento catalogo voci.', 'Failed to load voice catalog.'));
     } finally {
       setLoading(false);
     }
@@ -151,8 +153,11 @@ export function VoiceManagerModal({
         if (Array.isArray(d.voices)) setVoices(d.voices);
         setNotice(
           action === 'keep_only_italian'
-            ? 'Pulizia applicata: restano visibili solo Italiano, Qwen3 e le tue voci custom.'
-            : 'Tutte le voci ripristinate nel catalogo.',
+            ? L(
+                'Pulizia applicata: restano visibili solo Italiano, Qwen3 e le tue voci custom.',
+                'Filter applied: showing only Italian, Qwen3, and your custom voices.',
+              )
+            : L('Tutte le voci ripristinate nel catalogo.', 'All voices restored in the catalog.'),
         );
         onVoicesUpdated?.();
       }
@@ -173,7 +178,7 @@ export function VoiceManagerModal({
         const d = await res.json();
         setCloneSize(d.qwen3_clone_size === '0.6B' ? '0.6B' : '1.7B');
         setQwenStatus(d.qwen3_status || {});
-        setNotice(`Modello Base per Voice Cloning impostato su Qwen3-TTS ${size}.`);
+        setNotice(L(`Modello Base per Voice Cloning impostato su Qwen3-TTS ${size}.`, `Base model for Voice Cloning set to Qwen3-TTS ${size}.`));
         await loadVoices();
       }
     } finally {
@@ -187,8 +192,11 @@ export function VoiceManagerModal({
     setBusyId(`play:${v.id}`);
     setNotice(
       v.downloaded === false
-        ? `Download / caricamento modello GPU per "${v.name}" in corso (al 1° utilizzo può richiedere 30-60s)...`
-        : `Sintesi prova per "${v.name}" in corso...`,
+        ? L(
+            `Download / caricamento modello GPU per "${v.name}" in corso (al 1° utilizzo può richiedere 30-60s)...`,
+            `Downloading / loading GPU model for "${v.name}" (first use may take 30-60s)...`,
+          )
+        : L(`Sintesi prova per "${v.name}" in corso...`, `Synthesizing preview for "${v.name}"...`),
     );
     try {
       const res = await fetch(getApi('/api/voice/tts'), {
@@ -210,9 +218,9 @@ export function VoiceManagerModal({
       const url = URL.createObjectURL(blob);
       setPreviewUrl(url);
       setPreviewLabel(v.label || v.name);
-      setNotice(`Audio pronto per "${v.name}".`);
+      setNotice(L(`Audio pronto per "${v.name}".`, `Audio ready for "${v.name}".`));
     } catch (e: any) {
-      setNotice(`Errore "${v.name}": ${e?.message || 'sintesi non riuscita'}`);
+      setNotice(L(`Errore "${v.name}": ${e?.message || 'sintesi non riuscita'}`, `Error "${v.name}": ${e?.message || 'synthesis failed'}`));
     } finally {
       setBusyId(null);
     }
@@ -233,10 +241,10 @@ export function VoiceManagerModal({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       const url = URL.createObjectURL(blob);
       setPreviewUrl(url);
-      setPreviewLabel(`Clip originale: ${v.name}`);
-      setNotice(`Riproduzione campione estratto per "${v.name}".`);
+      setPreviewLabel(L(`Clip originale: ${v.name}`, `Original clip: ${v.name}`));
+      setNotice(L(`Riproduzione campione estratto per "${v.name}".`, `Playing reference clip for "${v.name}".`));
     } catch (e: any) {
-      setNotice(`Errore clip "${v.name}": ${e?.message || 'impossibile caricare'}`);
+      setNotice(L(`Errore clip "${v.name}": ${e?.message || 'impossibile caricare'}`, `Clip error "${v.name}": ${e?.message || 'failed to load'}`));
     } finally {
       setBusyId(null);
     }
@@ -252,7 +260,7 @@ export function VoiceManagerModal({
       });
       if (res.ok) {
         setEditingId(null);
-        setNotice('Voce e trascrizione ref_text aggiornate.');
+        setNotice(L('Voce e trascrizione ref_text aggiornate.', 'Voice and ref_text transcript updated.'));
         await loadVoices();
         onVoicesUpdated?.();
       }
@@ -270,13 +278,13 @@ export function VoiceManagerModal({
       setLuxStatus(data);
       setNotice(
         data.installed
-          ? 'LuxTTS è già pronto (<1 GB VRAM, 150x EN)!'
-          : 'Installazione LuxTTS avviata in background (engines/luxtts_venv)...',
+          ? L('LuxTTS è già pronto (<1 GB VRAM, 150x EN)!', 'LuxTTS is ready (<1 GB VRAM, 150x EN)!')
+          : L('Installazione LuxTTS avviata in background (engines/luxtts_venv)...', 'LuxTTS installation started in background (engines/luxtts_venv)...'),
       );
       await loadVoices();
       onVoicesUpdated?.();
     } catch (e: any) {
-      setNotice(e?.message || 'Errore installazione LuxTTS.');
+      setNotice(e?.message || L('Errore installazione LuxTTS.', 'LuxTTS installation error.'));
     } finally {
       setBusyId(null);
     }
@@ -289,7 +297,7 @@ export function VoiceManagerModal({
         method: 'DELETE',
       });
       if (res.ok) {
-        setNotice(`Voce "${v.name}" eliminata.`);
+        setNotice(L(`Voce "${v.name}" eliminata.`, `Voice "${v.name}" deleted.`));
         await loadVoices();
         onVoicesUpdated?.();
       }
@@ -305,17 +313,20 @@ export function VoiceManagerModal({
           <div>
             <h2 className="text-base font-semibold text-zinc-900 flex items-center gap-2">
               <Mic className="h-4 w-4 text-purple-600" />
-              Gestione Voci ({voices.length - hiddenCount} attive / {voices.length} totali)
+              {L(`Gestione Voci (${voices.length - hiddenCount} attive / ${voices.length} totali)`, `Manage Voices (${voices.length - hiddenCount} active / ${voices.length} total)`)}
             </h2>
             <p className="text-[11px] text-zinc-500">
-              Nascondi le lingue che non usi, modifica la trascrizione delle voci clonate o elimina voci custom.
+              {L(
+                'Nascondi le lingue che non usi, modifica la trascrizione delle voci clonate o elimina voci custom.',
+                'Hide unused languages, edit transcripts of cloned voices, or delete custom voices.',
+              )}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 rounded-full text-zinc-500 hover:bg-zinc-100 cursor-pointer"
-            aria-label="Chiudi gestione voci"
+            aria-label={L('Chiudi gestione voci', 'Close voice manager')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -325,11 +336,11 @@ export function VoiceManagerModal({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 flex-wrap">
               {[
-                { id: 'all', lbl: `Tutte (${voices.length})` },
-                { id: 'custom', lbl: `Mie Voci (${customCount})` },
-                { id: 'it', lbl: `Italiano / Qwen3 (${itCount})` },
+                { id: 'all', lbl: L(`Tutte (${voices.length})`, `All (${voices.length})`) },
+                { id: 'custom', lbl: L(`Mie Voci (${customCount})`, `My Voices (${customCount})`) },
+                { id: 'it', lbl: L(`Italiano / Qwen3 (${itCount})`, `Italian / Qwen3 (${itCount})`) },
                 { id: 'qwen3', lbl: 'Qwen3 GPU' },
-                { id: 'hidden', lbl: `Nascoste (${hiddenCount})` },
+                { id: 'hidden', lbl: L(`Nascoste (${hiddenCount})`, `Hidden (${hiddenCount})`) },
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -349,9 +360,9 @@ export function VoiceManagerModal({
                 onClick={() => void handleBulkVisibility('keep_only_italian')}
                 disabled={busyId === 'bulk'}
                 className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50"
-                title="Nasconde tutte le voci Edge in cinese, giapponese, spagnolo, russo, ecc."
+                title={L('Nasconde tutte le voci Edge in cinese, giapponese, spagnolo, russo, ecc.', 'Hides extra Edge voices in unused languages.')}
               >
-                Tieni solo IT + Qwen3 + Custom
+                {L('Tieni solo IT + Qwen3 + Custom', 'Keep IT + Qwen3 + Custom')}
               </button>
               {hiddenCount > 0 && (
                 <button
@@ -360,7 +371,7 @@ export function VoiceManagerModal({
                   disabled={busyId === 'bulk'}
                   className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-zinc-300 text-zinc-700 hover:bg-zinc-50 cursor-pointer"
                 >
-                  Mostra tutte
+                  {L('Mostra tutte', 'Show all')}
                 </button>
               )}
             </div>
@@ -369,7 +380,7 @@ export function VoiceManagerModal({
           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]">
             <div className="flex items-center gap-1.5 text-zinc-700">
               <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-              <span className="font-medium">Modello Qwen3 Voice Cloning:</span>
+              <span className="font-medium">{L('Modello Qwen3 Voice Cloning:', 'Qwen3 Voice Cloning Model:')}</span>
             </div>
             <div className="flex items-center gap-1 bg-white rounded-full p-0.5 border border-zinc-200">
               <button
@@ -379,7 +390,7 @@ export function VoiceManagerModal({
                   cloneSize === '1.7B' ? 'bg-purple-600 text-white' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
-                1.7B Base {qwenStatus.clone_17b_downloaded ? '✓' : '(al 1° uso)'}
+                1.7B Base {qwenStatus.clone_17b_downloaded ? '✓' : L('(al 1° uso)', '(on 1st use)')}
               </button>
               <button
                 type="button"
@@ -388,7 +399,7 @@ export function VoiceManagerModal({
                   cloneSize === '0.6B' ? 'bg-purple-600 text-white' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
-                0.6B Base {qwenStatus.clone_06b_downloaded ? '✓' : '(leggero)'}
+                0.6B Base {qwenStatus.clone_06b_downloaded ? '✓' : L('(leggero)', '(light)')}
               </button>
             </div>
           </div>
@@ -398,7 +409,7 @@ export function VoiceManagerModal({
               <Volume2 className="h-3.5 w-3.5 text-emerald-600" />
               <span className="font-medium">LuxTTS (150× EN · &lt;1 GB VRAM · Apache 2.0):</span>
               <span className="text-zinc-500">
-                {luxStatus.installed ? 'Pronto ✓' : luxStatus.installing ? 'Installazione…' : 'Opzionale (fallback Edge EN)'}
+                {luxStatus.installed ? L('Pronto ✓', 'Ready ✓') : luxStatus.installing ? L('Installazione…', 'Installing…') : L('Opzionale (fallback Edge EN)', 'Optional (Edge EN fallback)')}
               </span>
             </div>
             {!luxStatus.installed && (
@@ -408,7 +419,7 @@ export function VoiceManagerModal({
                 disabled={busyId === 'luxtts-install' || Boolean(luxStatus.installing)}
                 className="px-2.5 py-0.5 rounded-full font-medium bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50"
               >
-                {luxStatus.installing ? 'Installo…' : 'Installa LuxTTS'}
+                {luxStatus.installing ? L('Installo…', 'Installing…') : L('Installa LuxTTS', 'Install LuxTTS')}
               </button>
             )}
           </div>
@@ -436,9 +447,9 @@ export function VoiceManagerModal({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loading && voices.length === 0 ? (
-            <div className="text-xs text-zinc-500 text-center py-8">Carico catalogo voci…</div>
+            <div className="text-xs text-zinc-500 text-center py-8">{L('Carico catalogo voci…', 'Loading voice catalog…')}</div>
           ) : filtered.length === 0 ? (
-            <div className="text-xs text-zinc-500 text-center py-8">Nessuna voce in questo filtro.</div>
+            <div className="text-xs text-zinc-500 text-center py-8">{L('Nessuna voce in questo filtro.', 'No voices in this filter.')}</div>
           ) : (
             filtered.map(v => (
               <div
@@ -461,17 +472,17 @@ export function VoiceManagerModal({
                       )}
                       {v.downloaded === false ? (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800">
-                          Da scaricare
+                          {L('Da scaricare', 'Not downloaded')}
                         </span>
                       ) : (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
-                          Pronta
+                          {L('Pronta', 'Ready')}
                         </span>
                       )}
                     </div>
                     {v.is_custom && v.ref_text && editingId !== v.id && (
                       <p className="text-[11px] text-zinc-500 mt-1 line-clamp-2">
-                        Trascrizione campione: &ldquo;{v.ref_text}&rdquo;
+                        {L('Trascrizione campione:', 'Sample transcript:')} &ldquo;{v.ref_text}&rdquo;
                       </p>
                     )}
                   </div>
@@ -482,10 +493,10 @@ export function VoiceManagerModal({
                       onClick={() => void handleTestVoice(v)}
                       disabled={busyId === `play:${v.id}`}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 bg-[#FBFAF7] hover:bg-[#F3F1EA] text-[11px] font-medium text-zinc-800 cursor-pointer disabled:opacity-50"
-                      title="Prova questa voce (TTS)"
+                      title={L('Prova questa voce (TTS)', 'Test this voice (TTS)')}
                     >
                       <Volume2 className="h-3 w-3" />
-                      {busyId === `play:${v.id}` ? '…' : 'Prova'}
+                      {busyId === `play:${v.id}` ? '…' : L('Prova', 'Test')}
                     </button>
 
                     {v.is_custom && (
@@ -494,7 +505,7 @@ export function VoiceManagerModal({
                         onClick={() => void handlePlayCustomSample(v)}
                         disabled={busyId === `clip:${v.id}`}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[11px] font-medium text-purple-800 cursor-pointer disabled:opacity-50"
-                        title="Ascolta la clip di riferimento salvata"
+                        title={L('Ascolta la clip di riferimento salvata', 'Play saved reference clip')}
                       >
                         <Play className="h-3 w-3" />
                         {busyId === `clip:${v.id}` ? '…' : 'Clip'}
@@ -506,7 +517,7 @@ export function VoiceManagerModal({
                       onClick={() => void handleToggleHidden(v)}
                       disabled={busyId === v.id}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-[11px] text-zinc-600 cursor-pointer"
-                      title={v.hidden ? 'Ripristina nei menu' : 'Nascondi dai menu'}
+                      title={v.hidden ? L('Ripristina nei menu', 'Restore in menus') : L('Nascondi dai menu', 'Hide from menus')}
                     >
                       {v.hidden ? <Eye className="h-3.5 w-3.5 text-emerald-600" /> : <EyeOff className="h-3.5 w-3.5" />}
                     </button>
@@ -525,7 +536,7 @@ export function VoiceManagerModal({
                             }
                           }}
                           className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 text-zinc-600 cursor-pointer"
-                          title="Modifica nome e trascrizione audio"
+                          title={L('Modifica nome e trascrizione audio', 'Edit name and audio transcript')}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -534,7 +545,7 @@ export function VoiceManagerModal({
                           onClick={() => void handleDeleteCustom(v)}
                           disabled={busyId === `del:${v.id}`}
                           className="p-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-600 cursor-pointer"
-                          title="Elimina voce custom definitivamente"
+                          title={L('Elimina voce custom definitivamente', 'Permanently delete custom voice')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -547,7 +558,7 @@ export function VoiceManagerModal({
                   <div className="mt-2.5 pt-2.5 border-t border-zinc-100 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div>
-                        <label className="block text-[10px] font-medium text-zinc-500 mb-0.5">Nome voce</label>
+                        <label className="block text-[10px] font-medium text-zinc-500 mb-0.5">{L('Nome voce', 'Voice name')}</label>
                         <input
                           value={editName}
                           onChange={e => setEditName(e.target.value)}
@@ -556,12 +567,12 @@ export function VoiceManagerModal({
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-[10px] font-medium text-zinc-500 mb-0.5">
-                          Trascrizione esatta di ciò che viene detto nella clip (aiuta Qwen3 Base)
+                          {L('Trascrizione esatta di ciò che viene detto nella clip (aiuta Qwen3 Base)', 'Exact transcript of the clip (helps Qwen3 Base)')}
                         </label>
                         <input
                           value={editRefText}
                           onChange={e => setEditRefText(e.target.value)}
-                          placeholder="Testo parlato nella clip campione..."
+                          placeholder={L('Testo parlato nella clip campione...', 'Spoken text in the reference clip...')}
                           className="w-full px-2.5 py-1 rounded-lg border border-zinc-300 text-xs"
                         />
                       </div>
@@ -572,7 +583,7 @@ export function VoiceManagerModal({
                         onClick={() => setEditingId(null)}
                         className="px-2.5 py-1 rounded-lg text-[11px] border border-zinc-200 text-zinc-600 cursor-pointer"
                       >
-                        Annulla
+                        {L('Annulla', 'Cancel')}
                       </button>
                       <button
                         type="button"
@@ -581,7 +592,7 @@ export function VoiceManagerModal({
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] bg-zinc-900 text-white font-medium cursor-pointer"
                       >
                         <Check className="h-3 w-3" />
-                        Salva
+                        {L('Salva', 'Save')}
                       </button>
                     </div>
                   </div>

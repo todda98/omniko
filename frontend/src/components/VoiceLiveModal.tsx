@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { unlockSharedAudioSync } from '../lib/ttsPlayer';
+import { useI18n } from '../lib/i18n';
 import { useVoiceLiveSession, type VoiceLiveTurnResult } from '../hooks/useVoiceLiveSession';
 
 export type { VoiceLiveTurnResult };
@@ -43,6 +44,7 @@ interface VoiceLiveModalProps {
 }
 
 export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
+  const { L } = useI18n();
   const {
     open,
     onClose,
@@ -116,7 +118,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                   onChangeVoiceLanguage(nextLang, nextTts, nextOmni);
                 }}
                 className="text-[11px] bg-white border border-[#E3E0D6] rounded-full px-2 py-0.5 text-zinc-800 focus:outline-none cursor-pointer"
-                title="Seleziona lingua conversazione"
+                title={L('Seleziona lingua conversazione', 'Select conversation language')}
               >
                 {languagesList.map(l => (
                   <option key={l.code} value={l.code} className="bg-white text-zinc-900">
@@ -131,9 +133,9 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                   insieme a Strata (32 GB) e la sua ricarica era instabile. */}
               <span
                 className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold bg-blue-600/12 text-blue-700 border border-blue-600/20"
-                title="Motore definitivo: cervello Qwen 35B + voce Qwen3-TTS"
+                title={L('Motore definitivo: cervello Qwen 35B + voce Qwen3-TTS', 'Pipeline: LLM + Qwen3-TTS voice')}
               >
-                Neurale + LLM · definitivo
+                {L('Neurale + LLM · definitivo', 'Neural + LLM · pipeline')}
               </span>
 
               {voiceEngine === 'qwen_omni' ? (
@@ -150,10 +152,10 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                         .catch(() => {});
                     }}
                     className="text-[11px] bg-white border border-emerald-600/30 rounded-full px-2.5 py-0.5 text-emerald-800 focus:outline-none cursor-pointer"
-                    title="Modello Qwen-Omni"
+                    title={L('Modello Qwen-Omni', 'Qwen-Omni model')}
                   >
                     <option value="Qwen/Qwen2.5-Omni-3B" className="bg-white text-zinc-900">
-                      Qwen2.5-Omni 3B (Veloce)
+                      {L('Qwen2.5-Omni 3B (Veloce)', 'Qwen2.5-Omni 3B (Fast)')}
                     </option>
                     <option value="Qwen/Qwen2.5-Omni-7B" className="bg-white text-zinc-900">
                       Qwen2.5-Omni 7B (Pro)
@@ -168,11 +170,11 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                       onChangeOmniSpeaker(spk);
                       if (spk.startsWith('qwen3:')) {
                         fetch(apiBase('/api/voice/qwen3/warmup'), { method: 'POST' }).catch(() => {});
-                        setStatusNote('Caricamento Qwen3-TTS 1.7B sulla GPU in corso...');
+                        setStatusNote(L('Caricamento Qwen3-TTS 1.7B sulla GPU in corso...', 'Loading Qwen3-TTS 1.7B on GPU...'));
                       }
                     }}
                     className="text-[11px] bg-white border border-blue-600/30 rounded-full px-2.5 py-0.5 text-blue-800 focus:outline-none cursor-pointer"
-                    title="Voce output multilingua"
+                    title={L('Voce output multilingua', 'Multilingual output voice')}
                   >
                     {voicesList
                       .filter(v => !v.lang || v.lang === 'all' || v.lang === (voiceLanguage || 'it'))
@@ -182,10 +184,10 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                         </option>
                       ))}
                     <option value="Chelsie" className="bg-white text-zinc-900">
-                      Chelsie · Qwen Nativa (EN)
+                      {L('Chelsie · Qwen Nativa (EN)', 'Chelsie · Qwen Native (EN)')}
                     </option>
                     <option value="Ethan" className="bg-white text-zinc-900">
-                      Ethan · Qwen Nativo (EN)
+                      {L('Ethan · Qwen Nativo (EN)', 'Ethan · Qwen Native (EN)')}
                     </option>
                   </select>
                   <span
@@ -198,14 +200,14 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                     }`}
                   >
                     {omniStatus?.loaded
-                      ? 'GPU Pronto'
+                      ? L('GPU Pronto', 'GPU Ready')
                       : omniStatus?.state === 'downloading'
-                        ? `Download ${omniStatus.progress_pct || 0}% · voce classica`
+                        ? L(`Download ${omniStatus.progress_pct || 0}% · voce classica`, `Downloading ${omniStatus.progress_pct || 0}% · fallback voice`)
                         : omniStatus?.state === 'loading'
-                          ? `Omni in avvio ${omniStatus.progress_pct || 0}% · voce classica`
+                          ? L(`Omni in avvio ${omniStatus.progress_pct || 0}% · voce classica`, `Starting Omni ${omniStatus.progress_pct || 0}% · fallback voice`)
                           : omniStatus?.state === 'error'
-                            ? 'Errore · voce classica'
-                            : 'In avvio...'}
+                            ? L('Errore · voce classica', 'Error · fallback voice')
+                            : L('In avvio...', 'Starting...')}
                   </span>
                 </>
               ) : (
@@ -223,7 +225,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                       fetch(apiBase(`/api/voice/warmup?voice=${encodeURIComponent(vid)}`), { method: 'POST' }).catch(() => {});
                     }}
                     className="text-[11px] bg-white border border-blue-600/30 rounded-full px-2.5 py-0.5 text-blue-800 focus:outline-none cursor-pointer"
-                    title="Cambia voce AI"
+                    title={L('Cambia voce AI', 'Change voice')}
                   >
                     {voicesList
                       .filter(v => !v.lang || v.lang === 'all' || v.lang === (voiceLanguage || 'it'))
@@ -247,7 +249,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             type="button"
             onClick={() => setTtsRate(r => (r >= 1.25 ? 0.95 : Number((r + 0.15).toFixed(2))))}
             className="px-2.5 py-1.5 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-mono text-zinc-700 cursor-pointer"
-            title="Velocità voce AI"
+            title={L('Velocità voce', 'Voice speed')}
           >
             {ttsRate.toFixed(2)}x
           </button>
@@ -255,7 +257,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             type="button"
             onClick={() => setTtsMuted(v => !v)}
             className="p-2 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 cursor-pointer"
-            title={ttsMuted ? 'Riattiva voce AI' : 'Silenzia voce AI'}
+            title={ttsMuted ? L('Riattiva voce', 'Unmute voice') : L('Silenzia voce', 'Mute voice')}
           >
             {ttsMuted ? <VolumeX className="h-4 w-4 text-amber-600" /> : <Volume2 className="h-4 w-4 text-blue-600" />}
           </button>
@@ -263,7 +265,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             type="button"
             onClick={onClose}
             className="p-2 rounded-full bg-white hover:bg-[#F3F1EA] border border-[#ECE9E2] text-zinc-700 cursor-pointer"
-            title="Chiudi Live"
+            title={L('Chiudi Live', 'Close Live')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -279,8 +281,8 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             </div>
             <h3 className="text-base font-semibold text-zinc-900">
               {statusNote && /HTTPS|HTTP|contesto sicuro|cifrato/i.test(statusNote)
-                ? 'Microfono bloccato su HTTP non cifrato'
-                : 'Live vocale non avviata'}
+                ? L('Microfono bloccato su HTTP non cifrato', 'Microphone blocked on unencrypted HTTP')
+                : L('Live vocale non avviata', 'Live voice did not start')}
             </h3>
             <p className="text-xs text-zinc-600 leading-relaxed">{statusNote}</p>
             {httpsTargetUrl && (
@@ -289,7 +291,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#2563EB] hover:bg-blue-700 text-xs font-semibold text-white transition-colors"
               >
                 <Lock className="h-3.5 w-3.5" />
-                Apri su HTTPS Tailscale ({httpsTargetUrl})
+                {L(`Apri su HTTPS Tailscale (${httpsTargetUrl})`, `Open on HTTPS Tailscale (${httpsTargetUrl})`)}
               </a>
             )}
           </div>
@@ -299,7 +301,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
               type="button"
               onClick={handleOrbTap}
               className="relative flex items-center justify-center w-48 h-48 cursor-pointer focus:outline-none group"
-              title={phase === 'speaking' || phase === 'thinking' ? 'Tocca per interrompere' : 'Tocca per inviare subito'}
+              title={phase === 'speaking' || phase === 'thinking' ? L('Tocca per interrompere', 'Tap to interrupt') : L('Tocca per inviare subito', 'Tap to send now')}
             >
               <div
                 className="absolute inset-0 rounded-full blur-2xl opacity-45 transition-transform duration-150"
@@ -341,7 +343,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
               <div className="w-full max-h-48 overflow-y-auto rounded-2xl bg-white border border-[#ECE9E2] shadow-sm p-4 space-y-2.5 text-left">
                 {userTranscript && (
                   <p className="text-xs text-zinc-500">
-                    <span className="font-semibold text-blue-700">Tu: </span>
+                    <span className="font-semibold text-blue-700">{L('Tu: ', 'You: ')}</span>
                     {userTranscript}
                   </p>
                 )}
@@ -362,7 +364,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
           className={`h-14 w-14 rounded-full flex items-center justify-center transition-all cursor-pointer ${
             muted ? 'bg-amber-500/15 text-amber-800 border border-amber-500/40' : 'bg-white hover:bg-[#F3F1EA] text-zinc-800 border border-[#ECE9E2] shadow-xs'
           }`}
-          title={muted ? 'Riattiva microfono' : 'Metti in muto'}
+          title={muted ? L('Riattiva microfono', 'Unmute microphone') : L('Metti in muto', 'Mute microphone')}
         >
           {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
         </button>
@@ -377,8 +379,8 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
           }`}
           title={
             bargeEnabled
-              ? 'Interruzione vocale attiva: parla per fermare Omniko (clic per disattivare)'
-              : 'Interruzione vocale disattivata: clic per riattivarla'
+              ? L('Interruzione vocale attiva: parla per fermare Omniko (clic per disattivare)', 'Barge-in active: speak to interrupt Omniko (click to disable)')
+              : L('Interruzione vocale disattivata: clic per riattivarla', 'Barge-in disabled: click to enable')
           }
         >
           <AudioWaveform className="h-6 w-6" />
@@ -389,10 +391,10 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             type="button"
             onClick={handleOrbTap}
             className="h-14 px-5 rounded-full bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-sm transition-all"
-            title="Invia frase registrata subito"
+            title={L('Invia frase registrata subito', 'Send recorded phrase now')}
           >
             <Send className="h-4 w-4" />
-            Invia ora
+            {L('Invia ora', 'Send now')}
           </button>
         )}
 
@@ -402,7 +404,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
             onClick={handleOrbTap}
             className="h-14 px-5 rounded-full bg-white hover:bg-[#F3F1EA] text-zinc-900 text-xs font-semibold flex items-center gap-2 cursor-pointer border border-[#ECE9E2] shadow-xs transition-all"
           >
-            Interrompi
+            {L('Interrompi', 'Interrupt')}
           </button>
         )}
 
@@ -410,7 +412,7 @@ export const VoiceLiveModal: React.FC<VoiceLiveModalProps> = props => {
           type="button"
           onClick={onClose}
           className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-lg cursor-pointer transition-all"
-          title="Termina Live"
+          title={L('Termina Live', 'End Live')}
         >
           <PhoneOff className="h-6 w-6" />
         </button>
