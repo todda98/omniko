@@ -3,7 +3,7 @@ import whatsnewThemesImg from '../assets/whatsnew_themes.jpg';
 import whatsnewSetupImg from '../assets/whatsnew_setup.jpg';
 import whatsnewSettingsImg from '../assets/whatsnew_settings.jpg';
 
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '3.0.1';
 export const WHATS_NEW_SEEN_KEY = 'omnilocal_last_seen_version';
 
 export const WHATS_NEW_DATA: WhatsNewPayload = {

@@ -72,7 +72,7 @@ export function McpAppFrame({ app, getApi, inline = true, onSendMessage }: Props
       if (method === 'ui/initialize') {
         reply(msg.id, {
           protocolVersion: '2026-01-26',
-          hostInfo: { name: 'Omniko', version: '3.0.0' },
+          hostInfo: { name: 'Omniko', version: '3.0.1' },
           hostCapabilities: {
             serverTools: true,
             openLinks: true,

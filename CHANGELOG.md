@@ -7,6 +7,16 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.0.0/)
 
 ## [Unreleased]
 
+## [3.0.1] - 2027-01-01
+### Added
+- **1-Click Cloudflare Quick Tunnel (`backend/tunnel_manager.py`, `RemoteTunnelCard.tsx`):** Temporary HTTPS remote access from **Settings → Remote & LAN** without Tailscale, VPN on the phone, or router port forwarding, with QR pairing and automatic `api_token` safety check.
+- **In-App Beta License Request:** Added direct **Request Beta key** button (`https://omniko.space/#pro-beta`) inside `LicenseAccountCard.tsx`.
+- **Pantry Receipt Scanning up to 100 Items & Direct Camera:** Increased `MAX_IMPORT_ITEMS` to `100` (`max_tokens=8192`), added partial-JSON recovery and duplicate summing, exempted `pantry/import/` from short fetch timeouts, and added direct **Camera (`capture="environment"`)** button.
+
+### Fixed
+- **4G / Tailscale Offline Banner Anti-Flicker:** Increased `/api/status` polling timeout from `5s` to `10s`, ignored `AbortError` caused by background resume, required 3 consecutive real failures before showing `Server not connected`, and synced `HeaderBar` status dot with `serverOnline`.
+- **Repository Rename Cleanup:** Updated remaining visible links and UI strings from `todda98/omnilocal-ai` / `OmniLocal` to `todda98/omniko` / `Omniko`.
+
 ## [3.0.0] - 2026-12-31
 ### Added
 - **Omniko Brand & Official Site (`omniko.space`):** Rebranded UI and documentation from OmniLocal AI to **Omniko — Your Personal Assistant**, preserving full backward compatibility for existing databases, settings, and offline `OMNI1.*` Ed25519 licenses.

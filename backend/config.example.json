@@ -1,6 +1,6 @@
 {
   "app_name": "Omniko",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "server_host": "0.0.0.0",
   "server_port": 8000,
   "api_token": null,
