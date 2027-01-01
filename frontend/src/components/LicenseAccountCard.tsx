@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bug, CheckCircle2, ExternalLink, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { Bug, CheckCircle2, ExternalLink, KeyRound, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import type { ApiUrlResolver } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 
@@ -145,6 +145,27 @@ export function LicenseAccountCard({ getApi }: { getApi: ApiUrlResolver }) {
         </div>
       )}
 
+      {!(status?.license_valid) && (
+        <div className="flex items-center justify-between gap-2 flex-wrap rounded-2xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-2">
+          <span className="text-[11px] text-zinc-600">
+            {L(
+              'Non hai ancora una chiave Pro Beta? Richiedila gratis via email sul sito.',
+              'Need a free Pro Beta key? Request it by email on our website.',
+            )}
+          </span>
+          <a
+            href="https://omniko.space/#pro-beta"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold flex items-center gap-1.5 shrink-0"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>{L('Richiedi chiave Beta', 'Request Beta key')}</span>
+            <ExternalLink className="h-3 w-3 opacity-75" />
+          </a>
+        </div>
+      )}
+
       <div className="pt-2 border-t border-[#ECE9E2] flex items-center justify-between gap-2 flex-wrap">
         <span className="text-[11px] text-zinc-500">
           {L(
@@ -169,7 +190,7 @@ export function LicenseAccountCard({ getApi }: { getApi: ApiUrlResolver }) {
                 '',
               ].join('\n'),
             );
-            window.open(`https://github.com/todda98/omnilocal-ai/issues/new?title=${title}&body=${body}`, '_blank', 'noopener,noreferrer');
+            window.open(`https://github.com/todda98/omniko/issues/new?title=${title}&body=${body}`, '_blank', 'noopener,noreferrer');
           }}
           className="px-3 py-1.5 rounded-xl bg-[#FBFAF7] hover:bg-[#F3F1EA] border border-[#ECE9E2] text-xs font-semibold text-zinc-800 flex items-center gap-1.5 cursor-pointer shrink-0"
         >

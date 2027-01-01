@@ -3,7 +3,7 @@ import { useI18n } from '../lib/i18n';
 
 export type ProFeatureKey = 'media' | 'cad' | 'projects' | 'agents' | 'apps' | 'memory' | 'integrations';
 
-const LICENSE_URL = 'https://github.com/todda98/omnilocal-ai/blob/main/LICENSE-COMMERCIAL.md';
+const LICENSE_URL = 'https://github.com/todda98/omniko/blob/main/LICENSE-COMMERCIAL.md';
 
 const FEATURE_COPY: Record<
   ProFeatureKey,
