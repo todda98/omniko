@@ -40,7 +40,7 @@ memory_manager = pro_bridge.optional_import("memory_manager")
 _mesh_relay_mod = pro_bridge.optional_import("mesh_relay")
 mesh_worker = getattr(_mesh_relay_mod, "mesh_worker", None)
 
-from routers import backup, chat, models, openai_gateway, system, voice
+from routers import backup, chat, models, notifications, openai_gateway, system, voice
 from features.briefing.router import router as briefing_router
 from features.calendar.router import router as calendar_router
 from features.journal.router import router as journal_router
@@ -392,6 +392,7 @@ app.include_router(chat.router, tags=["Chat"])
 app.include_router(voice.router, tags=["Voce"])
 app.include_router(backup.router, tags=["Backup"])
 app.include_router(openai_gateway.router, tags=["OpenAI Gateway"])
+app.include_router(notifications.router, tags=["Sistema"])
 app.include_router(stats_router, tags=["Sistema"])
 app.include_router(profile_router)
 app.include_router(hybrid_router)

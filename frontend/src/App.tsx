@@ -816,9 +816,60 @@ export default function App() {
   const pollAgentNotifications = useCallback(async () => {
     if (!serverOnline) return;
     try {
-      const res = await fetch(getApi('/api/agents/notifications'));
-      if (!res.ok) return;
-      const data = await res.json();
+      const res = await fetch(getApi(`/api/notifications/feed?lang=${encodeURIComponent(lang)}`));
+      if (res.ok) {
+        const data = await res.json();
+        setAgentUnreadCount(Number(data?.total_unread || 0));
+        const items: Array<{
+          id: string;
+          category?: string;
+          title: string;
+          body: string;
+        }> = Array.isArray(data?.items) ? data.items : [];
+
+        if (notifiedAgentRunsRef.current === null) {
+          const seeded = new Set<string>();
+          try {
+            const saved = JSON.parse(localStorage.getItem('omnilocal_notified_agent_runs') || '[]');
+            if (Array.isArray(saved)) saved.forEach((id: string) => seeded.add(String(id)));
+          } catch {}
+          items.forEach(it => {
+            if (it?.id) seeded.add(it.id);
+          });
+          notifiedAgentRunsRef.current = seeded;
+          try {
+            localStorage.setItem('omnilocal_notified_agent_runs', JSON.stringify(Array.from(seeded).slice(-160)));
+          } catch {}
+          return;
+        }
+
+        let changed = false;
+        for (const it of items) {
+          if (it?.id && !notifiedAgentRunsRef.current.has(it.id)) {
+            notifiedAgentRunsRef.current.add(it.id);
+            changed = true;
+            void notifyCompletion(
+              it.title || 'Omniko',
+              it.body || (lang === 'en' ? 'Open Omniko for details.' : 'Apri Omniko per i dettagli.'),
+              { forceForeground: true },
+            );
+          }
+        }
+        if (changed) {
+          try {
+            localStorage.setItem(
+              'omnilocal_notified_agent_runs',
+              JSON.stringify(Array.from(notifiedAgentRunsRef.current).slice(-160)),
+            );
+          } catch {}
+        }
+        return;
+      }
+
+      // Fallback for older servers without /api/notifications/feed
+      const legacy = await fetch(getApi('/api/agents/notifications'));
+      if (!legacy.ok) return;
+      const data = await legacy.json();
       setAgentUnreadCount(Number(data?.total_unread || 0));
       const recentRuns: Array<{
         id: string;
@@ -835,19 +886,19 @@ export default function App() {
           const saved = JSON.parse(localStorage.getItem('omnilocal_notified_agent_runs') || '[]');
           if (Array.isArray(saved)) saved.forEach((id: string) => seeded.add(String(id)));
         } catch {}
-        // Al primo caricamento della sessione segna come gia' visti i run storici per evitare spam.
-        recentRuns.forEach(r => seeded.add(r.id));
+        recentRuns.forEach(r => seeded.add(`agent:${r.id}`));
         notifiedAgentRunsRef.current = seeded;
         try {
-          localStorage.setItem('omnilocal_notified_agent_runs', JSON.stringify(Array.from(seeded).slice(-100)));
+          localStorage.setItem('omnilocal_notified_agent_runs', JSON.stringify(Array.from(seeded).slice(-160)));
         } catch {}
         return;
       }
 
       let changed = false;
       for (const r of recentRuns) {
-        if (!notifiedAgentRunsRef.current.has(r.id)) {
-          notifiedAgentRunsRef.current.add(r.id);
+        const key = `agent:${r.id}`;
+        if (!notifiedAgentRunsRef.current.has(key)) {
+          notifiedAgentRunsRef.current.add(key);
           changed = true;
           const title = `${r.agent_name} · ${r.status === 'ok' ? (lang === 'en' ? 'Report ready' : 'Report pronto') : (lang === 'en' ? 'Execution error' : 'Errore esecuzione')}`;
           const body = r.preview || (lang === 'en' ? 'Open the agent chat to read the full report.' : 'Apri la chat dell’agente per leggere il report completo.');
@@ -858,14 +909,14 @@ export default function App() {
         try {
           localStorage.setItem(
             'omnilocal_notified_agent_runs',
-            JSON.stringify(Array.from(notifiedAgentRunsRef.current).slice(-100)),
+            JSON.stringify(Array.from(notifiedAgentRunsRef.current).slice(-160)),
           );
         } catch {}
       }
     } catch {
       // silent background polling
     }
-  }, [getApi, serverOnline]);
+  }, [getApi, serverOnline, lang]);
 
   useEffect(() => {
     if (!serverOnline) return;

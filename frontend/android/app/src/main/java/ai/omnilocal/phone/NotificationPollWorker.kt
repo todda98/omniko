@@ -70,10 +70,43 @@ class NotificationPollWorker(
         serverUrl: String,
         apiToken: String,
     ) {
+        val lang = prefs.getString(KEY_LANG, "en") ?: "en"
+        val feedResp = httpRequest("$serverUrl/api/notifications/feed?lang=$lang", "GET", apiToken, null)
+        if (feedResp != null) {
+            val json = JSONObject(feedResp)
+            val items = json.optJSONArray("items") ?: return
+            handleUnifiedItems(context, prefs, items)
+            return
+        }
+        // Fallback for older servers without /api/notifications/feed
         val resp = httpRequest("$serverUrl/api/agents/notifications", "GET", apiToken, null) ?: return
         val json = JSONObject(resp)
         val runs = json.optJSONArray("recent_runs") ?: return
+        val converted = JSONArray()
+        for (i in 0 until runs.length()) {
+            val r = runs.optJSONObject(i) ?: continue
+            val id = r.optString("id", "").trim()
+            if (id.isEmpty()) continue
+            val agentName = r.optString("agent_name", "Omniko")
+            val status = r.optString("status", "ok")
+            val preview = r.optString("preview", "").ifBlank {
+                "Open Omniko to read the latest agent report."
+            }
+            converted.put(
+                JSONObject()
+                    .put("id", "agent:$id")
+                    .put("title", if (status == "ok") "$agentName · Report ready" else "$agentName · Execution error")
+                    .put("body", preview)
+            )
+        }
+        handleUnifiedItems(context, prefs, converted)
+    }
 
+    private fun handleUnifiedItems(
+        context: Context,
+        prefs: android.content.SharedPreferences,
+        items: JSONArray,
+    ) {
         val seenRaw = prefs.getString(KEY_SEEN_RUNS, null)
         val seen = linkedSetOf<String>()
         if (seenRaw != null) {
@@ -86,10 +119,10 @@ class NotificationPollWorker(
             }
         }
 
-        // First run: seed historical runs to avoid spamming old reports.
+        // First run: seed historical items to avoid spamming old alerts.
         if (seenRaw == null) {
-            for (i in 0 until runs.length()) {
-                val id = runs.optJSONObject(i)?.optString("id") ?: ""
+            for (i in 0 until items.length()) {
+                val id = items.optJSONObject(i)?.optString("id") ?: ""
                 if (id.isNotEmpty()) seen.add(id)
             }
             saveSeenRuns(prefs, seen)
@@ -97,19 +130,15 @@ class NotificationPollWorker(
         }
 
         var changed = false
-        for (i in 0 until runs.length()) {
-            val r = runs.optJSONObject(i) ?: continue
-            val id = r.optString("id", "").trim()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val id = item.optString("id", "").trim()
             if (id.isEmpty() || seen.contains(id)) continue
             seen.add(id)
             changed = true
-            val agentName = r.optString("agent_name", "Omniko")
-            val status = r.optString("status", "ok")
-            val preview = r.optString("preview", "").ifBlank {
-                "Open Omniko to read the latest agent report."
-            }
-            val title = if (status == "ok") "$agentName · Report ready" else "$agentName · Execution error"
-            showNotification(context, id.hashCode(), title, preview)
+            val title = item.optString("title", "Omniko")
+            val body = item.optString("body", "").ifBlank { "Open Omniko for details." }
+            showNotification(context, id.hashCode(), title, body)
         }
 
         if (changed) {

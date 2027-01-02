@@ -138,8 +138,8 @@ export function NotificationsCard() {
 
       <p className="text-[11px] text-zinc-600 leading-relaxed">
         {L(
-          'Ricevi avvisi nativi su Windows e Android (anche ad app chiusa via worker periodico) quando un agente schedulato completa un report, arriva un promemoria o termina un task lungo.',
-          'Receive native alerts on Windows and Android (including when closed via periodic background sync) when a scheduled agent finishes a report, a Morning Briefing is due, or a long task completes.',
+          'Avvisi nativi su Windows e Android (anche ad app chiusa ogni 15 min) per: agenti schedulati, Morning Briefing, promemoria Calendario, scadenze Dispensa, check-in Salute (@salute), messaggi Team, Chat e Media Studio.',
+          'Native alerts on Windows and Android (including background sync every 15 min) for: scheduled agents, Morning Briefings, Calendar reminders, Pantry alerts, Health check-ins (@salute), Team messages, Chat replies, and Media Studio.',
         )}
       </p>
 
