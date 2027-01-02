@@ -165,7 +165,10 @@ def _load_context_from_db(owner_id: str, city: str = "", lang: str = "en") -> Di
                 "SELECT * FROM indirect_signal_snapshots WHERE owner_id = ? AND date >= ? ORDER BY date ASC",
                 (owner_id, since_30d),
             ).fetchall()
-            snapshots = [dict(r) for r in rows]
+            for r in rows:
+                d = dict(r)
+                d["signals"] = _json_dict(d.get("signals_json"))
+                snapshots.append(d)
 
         if _table_exists(conn, "calendar_events"):
             rows_30 = conn.execute(

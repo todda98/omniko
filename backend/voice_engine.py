@@ -1151,11 +1151,19 @@ def synthesize_briefing_audio(
     deterministically across installed local engines (`piper:` -> `qwen3:` -> `luxtts:`).
     Never invokes Edge TTS or raises when no local engine is installed.
     """
-    clean = " ".join((text or "").strip().split())
+    lang_code = normalize_language_code(language)
+    formatted = text or ""
+    if formatted.strip():
+        try:
+            from features.briefing.speech_formatter import format_briefing_for_speech
+
+            formatted = format_briefing_for_speech(formatted, lang_code)
+        except Exception as exc:
+            logger.debug("Speech formatter unavailable: %s", exc)
+    clean = " ".join(formatted.strip().split())
     if not clean:
         return {"ok": False, "reason": "empty_text", "wav_b64": "", "voice_used": ""}
 
-    lang_code = normalize_language_code(language)
     requested = (voice or "").strip()
 
     if local_only:

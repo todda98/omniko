@@ -7,6 +7,17 @@ Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.0.0/)
 
 ## [Unreleased]
 
+## [3.1.1] - 2027-01-02
+### Added
+- **My Space Redesign — Personal Command Cockpit (`ProfileStudioView.tsx`, `MySpaceCustomizeDrawer.tsx`, `WhyTipModal.tsx`, `mySpaceCockpit.ts`):** Unified 2-column today-first cockpit replacing the old 3-tab layout on entry with Hero Command Strip + Morning Briefing audio bar, Today's Plan paired with 1-click **Wear Today** outfit acceptance, interactive persisted **Next 72 Hours: Action Checklist**, inline **Quick Capture to Journal**, **Today's Energy & Focus** SVG rings, **Weekly Habits & Goals** with persistent **+1** SQLite session logging, **Birthdays & Gift Ideas** with 1-click **Suggest more ideas**, slide-over **Customize Space & Privacy** drawer, and plain-language **"Why this tip?"** explanations in EN & IT.
+- **Per-Role Persistent Habit Logging (`backend/features/journal/signals.py`, `backend/hybrid_engine/deterministic.py`, `backend/hybrid_engine/router.py`):** Explicit `habit_sessions[role_id]` tracking stored in daily SQLite snapshots with strict role and owner isolation.
+- **Unified Local Notifications Feed & Android Background Poll:** `/api/notifications/feed` aggregating Calendar, Pantry, Health check-ins, Team & Agents plus high-importance Android channel and 15-minute WorkManager background polling.
+
+### Fixed
+- **Journal Back Navigation (`tabHistory.ts`, `backNavigation.ts`, `HeaderBar.tsx`, `App.tsx`):** Opening Journal from My Space and pressing Back (top arrow, browser Back, or Android gesture) returns directly to My Space without double-back or navigation loops.
+- **Morning Briefing TTS Speech Formatting (`backend/features/briefing/speech_formatter.py`, `ttsPlayer.ts`, `BriefingBanner.tsx`):** Strips markdown punctuation, tables, enum underscores, and separators before TTS playback in EN and IT for natural spoken delivery.
+- **Complete EN/IT Audit & Terminology Cleanup:** Retired engineering jargon (`Preparation Cascades`, `Serendipity Gift-Memory Linker`, `Energy Envelope`, `Hybrid Engine Explainability`) across My Space, BriefingBanner, and insight cards.
+
 ## [3.1.0] - 2027-01-01
 ### Added
 - **Hybrid Decision Engine (Algorithm vs AI) & Polymorphic Adaptive Profile (`backend/hybrid_engine/`, `backend/features/profile/`, `ProfileStudioView.tsx`):** `< 50 ms` zero-token deterministic/statistical/graph core with explainable `DecisionTrace`, 6 profile presets (`athlete`, `musician`, `entrepreneur`, `student`, `creative`, `balanced`) + custom multi-role combinations, EMA passive weight evolution, and bounded local LLM synthesis with offline/`local_only` deterministic fallbacks.

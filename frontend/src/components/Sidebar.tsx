@@ -164,7 +164,11 @@ export function Sidebar({
           (p: any) =>
             p.enabled !== false &&
             p.target_tab !== 'expense-tracker' &&
-            p.id !== 'builtin-expense-tracker',
+            p.id !== 'builtin-expense-tracker' &&
+            p.id !== 'allenamento-pro' &&
+            !/\/apps\/allenamento-pro\/?$/i.test(String(p.target_url || '')) &&
+            p.id !== 'builtin-worldfin' &&
+            !/\/worldfin\/?$/i.test(String(p.target_url || '')),
         );
         if (!cancelled && list.length > 0) setHousePrograms(list);
       } catch {
@@ -297,16 +301,6 @@ export function Sidebar({
             <span className="truncate">{t('navStudio')}</span>
             {!hasPro('media') && <span className="ml-auto"><ProBadge /></span>}
           </button>
-          <button
-            type="button"
-            onClick={() => { setActiveTab('cad'); setSidebarOpen(false); }}
-            className={`${navItemCls(activeTab === 'cad')} ${!hasPro('cad') ? 'opacity-75' : ''}`}
-            aria-current={activeTab === 'cad' ? 'page' : undefined}
-          >
-            <Box className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t('navCad')}</span>
-            {!hasPro('cad') && <span className="ml-auto"><ProBadge /></span>}
-          </button>
           <div className={`${navItemCls(activeTab === 'projects')} ${!hasPro('projects') ? 'opacity-75' : ''}`}>
             <button
               type="button"
@@ -430,7 +424,7 @@ export function Sidebar({
 
           {/* App: voce principale + sottomenu strumenti concreti */}
           <div>
-            <div className={navItemCls(activeTab === 'apps' || activeTab === 'dashboard' || activeTab === 'pantry' || activeTab === 'health' || activeTab === 'programs' || activeTab === 'calendar' || activeTab === 'wardrobe' || activeTab === 'journal')}>
+            <div className={navItemCls(activeTab === 'apps' || activeTab === 'cad' || activeTab === 'pantry' || activeTab === 'health' || activeTab === 'programs' || activeTab === 'calendar' || activeTab === 'wardrobe' || activeTab === 'journal')}>
               <button
                 type="button"
                 className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer text-left"
@@ -442,7 +436,7 @@ export function Sidebar({
               </button>
               <button
                 type="button"
-                aria-label="Sottomenu App"
+                aria-label={L('Sottomenu App', 'Apps submenu')}
                 onClick={() => setHomeMenuOpen(v => !v)}
                 className="p-0.5 text-zinc-400 hover:text-zinc-800 cursor-pointer shrink-0"
               >
@@ -474,6 +468,17 @@ export function Sidebar({
                     </button>
                   ));
                 })()}
+                {(hasPro('cad') || proAvailable) && (
+                  <button
+                    type="button"
+                    className={`${subItemCls} ${!hasPro('cad') ? 'opacity-75' : ''}`}
+                    onClick={() => { setActiveTab('cad'); setSidebarOpen(false); }}
+                  >
+                    <Box className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <span className="truncate">{t('navCad')}</span>
+                    {!hasPro('cad') && <span className="ml-auto"><ProBadge /></span>}
+                  </button>
+                )}
                 {(hasPro('integrations') || proAvailable) && (
                   <button type="button" className={subItemCls} onClick={() => { setActiveTab('health'); setSidebarOpen(false); }}>
                     <HeartPulse className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> {t('navHealth')}

@@ -34,9 +34,11 @@ export function registerBackHandler(priority: number, handler: BackHandler): () 
   };
 }
 
-/** Esegue il primo handler che gestisce Indietro. Restituisce true se gestito. */
-export function triggerAppBack(): boolean {
+/** Esegue il primo handler che gestisce Indietro (opzionalmente filtrato per priorita' minima). Restituisce true se gestito. */
+export function triggerAppBack(options?: { minPriority?: number }): boolean {
+  const minPriority = options?.minPriority ?? -Infinity;
   for (const entry of [...entries]) {
+    if (entry.priority < minPriority) continue;
     try {
       if (entry.handler()) return true;
     } catch {

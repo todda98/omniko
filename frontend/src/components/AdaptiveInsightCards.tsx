@@ -3,11 +3,9 @@ import {
   BatteryCharging,
   CalendarCheck2,
   ChevronRight,
-  Eye,
   Flame,
   Gift,
   Info,
-  X,
 } from 'lucide-react';
 import type { ApiUrlResolver } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -20,6 +18,7 @@ import type {
   HybridInsightsResponse,
   PrepCascadeStep,
 } from '../types';
+import { WhyTipModal } from './WhyTipModal';
 
 interface AdaptiveInsightCardsProps {
   manifest: AdaptiveUiManifest;
@@ -38,18 +37,20 @@ export function AdaptiveInsightCards({
 }: AdaptiveInsightCardsProps) {
   const { L, lang } = useI18n();
   const [explainTitle, setExplainTitle] = useState<string | null>(null);
+  const [explainType, setExplainType] = useState<string>('energy');
   const [explainTrace, setExplainTrace] = useState<DecisionTrace | null>(null);
   const [explainLoading, setExplainLoading] = useState(false);
 
   const openExplain = async (decisionType: string, title: string, localTrace?: DecisionTrace) => {
     setExplainTitle(title);
+    setExplainType(decisionType);
     setExplainTrace(localTrace || insights?.trace || null);
     setExplainLoading(true);
     try {
       const res = await fetch(getApi('/api/hybrid/explain'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision_type: decisionType }),
+        body: JSON.stringify({ decision_type: decisionType, lang }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -83,11 +84,6 @@ export function AdaptiveInsightCards({
       ? rawGifts.links
       : [];
 
-  const craftLabel =
-    lang === 'en'
-      ? manifest.terminology?.craft_noun_en || 'Craft'
-      : manifest.terminology?.craft_noun_it || 'Attività';
-
   const cardOrder = Array.isArray(manifest.dashboard_cards) && manifest.dashboard_cards.length > 0
     ? manifest.dashboard_cards
     : ['energy_budgeter', 'prep_cascades', 'craft_cadence', 'gift_linker'];
@@ -103,18 +99,18 @@ export function AdaptiveInsightCards({
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-zinc-900">
-                  {L('Budget Energia & Cognitivo', 'Energy & Cognitive Budgeter')}
+                  {L('Energia & Focus Oggi', "Today's Energy & Focus")}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  {L('Bilancio recupero vs impegni', 'Recovery vs schedule load')}
+                  {L('Bilancio tra riposo e impegni di oggi', "Balanced from rest & today's schedule")}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => void openExplain('energy', L('Budget Energia', 'Energy Budget'), energy?.trace)}
+              onClick={() => void openExplain('energy', L('Energia & Focus Oggi', "Today's Energy & Focus"), energy?.trace)}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer"
-              title={L('Spiega decisione', 'Explain decision')}
+              title={L('Perché questo consiglio?', 'Why this tip?')}
             >
               <Info className="h-4 w-4" />
             </button>
@@ -130,7 +126,7 @@ export function AdaptiveInsightCards({
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] p-2">
-                  <div className="text-[10px] text-zinc-500">{L('Cognitivo', 'Cognitive')}</div>
+                  <div className="text-[10px] text-zinc-500">{L('Focus Mentale', 'Mental Focus')}</div>
                   <div className="text-base font-semibold text-zinc-900 tabular-nums">
                     {Math.round(energy.cognitive_budget)}%
                   </div>
@@ -180,18 +176,18 @@ export function AdaptiveInsightCards({
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-zinc-900">
-                  {L('Cascate di Preparazione', 'Preparation Cascades')}
+                  {L('Prossime 72 Ore: Cosa Preparare', 'Next 72 Hours: Action Checklist')}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  {L('Anticipo 72h su outfit, casa e agenda', '72h lookahead across outfit, pantry & agenda')}
+                  {L('Tutto da preparare tra outfit, casa e agenda', 'Upcoming prep across outfit, pantry & calendar')}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => void openExplain('cascade', L('Cascate di Preparazione', 'Preparation Cascades'))}
+              onClick={() => void openExplain('cascade', L('Prossime 72 Ore: Cosa Preparare', 'Next 72 Hours: Action Checklist'))}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer"
-              title={L('Spiega decisione', 'Explain decision')}
+              title={L('Perché questo consiglio?', 'Why this tip?')}
             >
               <Info className="h-4 w-4" />
             </button>
@@ -248,10 +244,10 @@ export function AdaptiveInsightCards({
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-zinc-900">
-                  {L(`Cadenza ${craftLabel} & Passioni`, `${craftLabel} & Passion Cadence`)}
+                  {L('Obiettivi & Ritmo Settimanale', 'Weekly Habits & Goals')}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  {L('Momentum settimanale dei tuoi ruoli attivi', 'Weekly momentum across your active roles')}
+                  {L('Avanzamento settimanale delle tue routine principali', 'Weekly session progress for your active habits')}
                 </p>
               </div>
             </div>
@@ -260,7 +256,7 @@ export function AdaptiveInsightCards({
               onClick={() => onOpenTab('profile')}
               className="text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer"
             >
-              {L('Ruoli', 'Roles')}
+              {L('Obiettivi', 'Goals')}
             </button>
           </div>
 
@@ -271,8 +267,8 @@ export function AdaptiveInsightCards({
               className="w-full text-left rounded-xl border border-dashed border-[#ECE9E2] bg-[#FBFAF7] px-3 py-2.5 text-xs text-zinc-600 hover:bg-[#F3F1EA] cursor-pointer"
             >
               {L(
-                'Configura i tuoi ruoli o hobby in Profilo Adattivo per tracciare la cadenza.',
-                'Configure your roles or crafts in Adaptive Profile to track weekly cadence.',
+                'Configura le tue routine nello Spazio Personale per monitorare il ritmo settimanale.',
+                'Configure your habits in My Space to track your weekly sessions.',
               )}
             </button>
           ) : (
@@ -309,18 +305,18 @@ export function AdaptiveInsightCards({
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-zinc-900">
-                  {L('Serendipity Regali & Memoria', 'Serendipity Gift-Memory Linker')}
+                  {L('Ricorrenze & Idee Regalo', 'Birthdays & Gift Ideas')}
                 </h3>
                 <p className="text-[11px] text-zinc-500">
-                  {L('Ricorrenze collegate alla memoria locale', 'Upcoming occasions linked to local memory')}
+                  {L('Idee regalo abbinate dai tuoi appunti locali', 'Thoughtful gift ideas matched from your local notes')}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => void openExplain('gift', L('Gift-Memory Linker', 'Gift-Memory Linker'))}
+              onClick={() => void openExplain('gift', L('Ricorrenze & Idee Regalo', 'Birthdays & Gift Ideas'))}
               className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-[#F3F1EA] cursor-pointer"
-              title={L('Spiega decisione', 'Explain decision')}
+              title={L('Perché questo consiglio?', 'Why this tip?')}
             >
               <Info className="h-4 w-4" />
             </button>
@@ -384,73 +380,14 @@ export function AdaptiveInsightCards({
         {renderedCards}
       </div>
 
-      {explainTitle && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setExplainTitle(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="max-w-lg w-full rounded-2xl border border-[#ECE9E2] bg-white p-5 shadow-2xl space-y-3"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900">
-                <Eye className="h-4 w-4 text-emerald-700" />
-                <span>{L('Spiegabilità Motore Ibrido:', 'Hybrid Engine Explainability:')} {explainTitle}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setExplainTitle(null)}
-                className="p-1 rounded-lg text-zinc-500 hover:bg-[#F3F1EA] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {explainLoading && !explainTrace ? (
-              <div className="text-xs text-zinc-500">{L('Caricamento traccia...', 'Loading trace...')}</div>
-            ) : explainTrace ? (
-              <div className="space-y-3 text-xs">
-                <div className="flex flex-wrap gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
-                    mode: {explainTrace.engine_mode}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700 font-mono">
-                    {Math.round(explainTrace.latency_ms)} ms
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F3F1EA] text-zinc-700 font-mono">
-                    AI: {explainTrace.ai_augmented ? 'yes' : 'no'}
-                  </span>
-                </div>
-                {explainTrace.ai_fallback_reason && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-amber-900">
-                    {L('Fallback deterministico:', 'Deterministic fallback:')} {explainTrace.ai_fallback_reason}
-                  </div>
-                )}
-                <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                  {(explainTrace.deterministic_factors || []).map((f, i) => (
-                    <div key={i} className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] px-3 py-2 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-medium text-zinc-900">{f.name}</div>
-                        {f.detail && <div className="text-[11px] text-zinc-500">{f.detail}</div>}
-                      </div>
-                      <span className="font-mono text-zinc-700 shrink-0">
-                        {f.value !== undefined ? String(f.value) : f.score !== undefined ? f.score.toFixed(2) : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="text-xs text-zinc-500">
-                {L('Nessuna traccia disponibile offline.', 'No decision trace available offline.')}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <WhyTipModal
+        open={Boolean(explainTitle)}
+        title={explainTitle || ''}
+        decisionType={explainType}
+        trace={explainTrace}
+        loading={explainLoading}
+        onClose={() => setExplainTitle(null)}
+      />
     </>
   );
 }

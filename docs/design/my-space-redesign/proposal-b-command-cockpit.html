@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en" data-accent="forest">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Omniko — Proposal B: Personal Command Cockpit</title>
+  <style>
+    :root, [data-accent="forest"] {
+      color-scheme: light;
+      --ol-bg: #fbfbf8;
+      --ol-surface: #f1f3ee;
+      --ol-surface-2: #e5ebe4;
+      --ol-card: #ffffff;
+      --ol-inset: #fbfbf8;
+      --ol-border: #dce3dc;
+      --ol-border-soft: #cfd8cf;
+      --ol-text: #172f2d;
+      --ol-text-muted: #4a615c;
+      --ol-text-faint: #556b66;
+      --ol-mint: #dcece3;
+      --ol-accent: #146553;
+      --ol-primary: #145e50;
+      --ol-primary-hover: #104d41;
+      --ol-primary-fg: #ffffff;
+      --ol-amber-bg: #fffbeb;
+      --ol-amber-bd: #fde68a;
+      --ol-amber-fg: #92400e;
+      --ol-rose-bg: #fff1f2;
+      --ol-rose-fg: #9f1239;
+    }
+    html.dark, html.dark[data-accent="forest"] {
+      color-scheme: dark;
+      --ol-bg: #111d1c;
+      --ol-surface: #162422;
+      --ol-surface-2: #1d302d;
+      --ol-card: #1d302d;
+      --ol-inset: #162422;
+      --ol-border: #344842;
+      --ol-border-soft: #415952;
+      --ol-text: #eff7f1;
+      --ol-text-muted: #bed2cb;
+      --ol-text-faint: #aec4bd;
+      --ol-mint: #28463d;
+      --ol-accent: #87dfc4;
+      --ol-primary: #197865;
+      --ol-primary-hover: #1f8f79;
+      --ol-primary-fg: #ffffff;
+      --ol-amber-bg: rgba(245, 158, 11, 0.14);
+      --ol-amber-bd: rgba(251, 191, 36, 0.3);
+      --ol-amber-fg: #fcd34d;
+      --ol-rose-bg: rgba(244, 63, 94, 0.14);
+      --ol-rose-fg: #fda4af;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: var(--ol-bg);
+      color: var(--ol-text);
+      font-family: "Segoe UI", "Inter", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .serif { font-family: Georgia, "Times New Roman", Cambria, serif; letter-spacing: -0.02em; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .app-shell { display: flex; height: 100vh; width: 100%; overflow: hidden; }
+    .sidebar {
+      width: 260px; flex-shrink: 0; background: var(--ol-surface);
+      border-right: 1px solid var(--ol-border); display: flex; flex-direction: column;
+    }
+    .sb-head { padding: 12px 16px; border-bottom: 1px solid var(--ol-border); display: flex; align-items: center; gap: 10px; }
+    .sb-nav { padding: 10px; display: grid; gap: 2px; }
+    .btn-new-chat {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 14px; margin-bottom: 4px;
+      border-radius: 12px; border: 0; background: var(--ol-primary); color: #fff; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .nav-item {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 7.5px 14px;
+      border-radius: 12px; border: 0; background: transparent; color: var(--ol-text-muted); font-size: 13.5px; cursor: pointer; text-align: left;
+    }
+    .nav-item:hover { background: var(--ol-surface-2); color: var(--ol-text); }
+    .nav-item.active { background: var(--ol-mint); color: var(--ol-accent); font-weight: 600; }
+    .sub-item {
+      width: 100%; display: flex; align-items: center; gap: 9px; padding: 5.5px 12px 5.5px 40px;
+      border-radius: 9999px; border: 0; background: transparent; color: var(--ol-text-muted); font-size: 12.5px; cursor: pointer; text-align: left;
+    }
+    .sb-history { flex: 1; overflow-y: auto; padding: 8px 10px; border-top: 1px solid var(--ol-border); }
+    .hist-item { padding: 7px 10px; border-radius: 10px; font-size: 12.5px; color: var(--ol-text-muted); }
+    .sb-footer { padding: 10px 12px; border-top: 1px solid var(--ol-border); display: flex; align-items: center; gap: 8px; }
+    .avatar { width: 30px; height: 30px; border-radius: 9999px; background: var(--ol-primary); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; position: relative; }
+    .dot-online { position: absolute; bottom: -1px; right: -1px; width: 9px; height: 9px; border-radius: 9999px; background: #10b981; border: 2px solid var(--ol-surface); }
+    .lang-mini { padding: 4px 8px; border-radius: 9999px; border: 1px solid var(--ol-border); background: var(--ol-card); color: var(--ol-text-muted); font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+    .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; }
+    .headerbar {
+      height: 56px; flex-shrink: 0; background: color-mix(in srgb, var(--ol-card) 92%, transparent);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--ol-border); padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .hb-left, .hb-right { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+      border-radius: 9999px; border: 1px solid var(--ol-border); background: var(--ol-surface);
+      color: var(--ol-text-muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap;
+    }
+    .pill-mint { background: var(--ol-mint); border-color: transparent; color: var(--ol-accent); font-weight: 600; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 9999px; border: 0; background: transparent;
+      color: var(--ol-text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--ol-surface); color: var(--ol-text); }
+    .content-scroll {
+      flex: 1; overflow-y: auto; padding: 20px 26px 88px;
+      background-color: var(--ol-bg);
+      background-image: radial-gradient(ellipse 70% 40% at 50% 0%, color-mix(in srgb, var(--ol-mint) 48%, transparent), transparent 70%);
+    }
+    .container { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+    /* Hero Command Strip */
+    .hero-strip {
+      background: var(--ol-card);
+      border: 1px solid var(--ol-border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .hero-title { margin: 4px 0 2px; font-size: 24px; }
+    .hero-sub { margin: 0; font-size: 13px; color: var(--ol-text-muted); }
+    .btn-cta {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9999px;
+      border: 0; background: var(--ol-primary); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-cta.speaking { background: #dc2626; }
+    .btn-soft {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 9999px;
+      border: 1px solid var(--ol-border); background: var(--ol-surface); color: var(--ol-text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn-soft:hover { background: var(--ol-mint); color: var(--ol-accent); border-color: transparent; }
+
+    /* 2-Column Cockpit */
+    .cockpit-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .col-stack { display: grid; gap: 16px; }
+    @media (max-width: 960px) {
+      .cockpit-grid { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+    .card {
+      background: var(--ol-card);
+      border: 1px solid var(--ol-border);
+      border-radius: 18px;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .card-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .card-sub { margin: 2px 0 0; font-size: 11.5px; color: var(--ol-text-faint); }
+
+    /* Split Plan + Outfit */
+    .plan-outfit {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 640px) { .plan-outfit { grid-template-columns: 1fr; } }
+    .timeline-box {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .tl-item {
+      display: grid;
+      grid-template-columns: 46px 14px 1fr;
+      gap: 8px;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .tl-time { font-family: ui-monospace, monospace; font-size: 11.5px; color: var(--ol-text-faint); }
+    .outfit-box {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .wear-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 9999px;
+      border: 0;
+      background: var(--ol-primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wear-btn.accepted {
+      background: var(--ol-mint);
+      color: var(--ol-accent);
+    }
+
+    /* Checklist & Quick Journal */
+    .list-row {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .check-btn {
+      width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid var(--ol-border-soft);
+      background: var(--ol-card); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    }
+    .check-btn.done { background: var(--ol-primary); border-color: var(--ol-primary); }
+    .row-done .row-title { text-decoration: line-through; opacity: 0.6; }
+    .row-title { font-size: 12.5px; font-weight: 600; }
+    .row-detail { font-size: 11.5px; color: var(--ol-text-faint); }
+
+    .note-input {
+      width: 100%;
+      min-height: 68px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-inset);
+      color: var(--ol-text);
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .note-input:focus { border-color: var(--ol-accent); }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+    .tag-chip {
+      padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--ol-border);
+      background: var(--ol-inset); color: var(--ol-text-muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .tag-chip.active { background: var(--ol-mint); color: var(--ol-accent); border-color: transparent; }
+
+    /* Energy Rings */
+    .rings-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      text-align: center;
+    }
+    .ring-card {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 14px;
+      padding: 10px 6px;
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+    }
+    .ring-lbl { font-size: 11px; font-weight: 600; color: var(--ol-text-muted); }
+
+    /* Slide-over Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(8, 15, 14, 0.45); backdrop-filter: blur(3px);
+      display: none; justify-content: flex-end; z-index: 60;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(420px, 100%);
+      height: 100%;
+      background: var(--ol-card);
+      border-left: 1px solid var(--ol-border);
+      padding: 20px;
+      overflow-y: auto;
+      display: grid;
+      align-content: start;
+      gap: 16px;
+    }
+    .why-btn {
+      padding: 4px 10px; border-radius: 9999px; border: 1px solid var(--ol-border);
+      background: var(--ol-inset); color: var(--ol-text-muted); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .why-btn:hover { background: var(--ol-mint); color: var(--ol-accent); border-color: transparent; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(8, 15, 14, 0.45); display: none;
+      align-items: center; justify-content: center; padding: 16px; z-index: 70;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      max-width: 440px; width: 100%; background: var(--ol-card); border: 1px solid var(--ol-border);
+      border-radius: 18px; padding: 18px; display: grid; gap: 12px;
+    }
+    .preview-dock {
+      position: fixed; bottom: 14px; right: 16px; z-index: 50; display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 9999px; background: color-mix(in srgb, var(--ol-card) 94%, transparent);
+      border: 1px solid var(--ol-border-soft); box-shadow: 0 8px 24px rgba(0,0,0,0.14); backdrop-filter: blur(10px); font-size: 11.5px;
+    }
+    .dock-link { padding: 4px 9px; border-radius: 9999px; text-decoration: none; color: var(--ol-text-muted); font-weight: 600; }
+    .dock-link.active, .dock-link:hover { background: var(--ol-mint); color: var(--ol-accent); }
+    .dock-btn { border: 1px solid var(--ol-border); background: var(--ol-surface); color: var(--ol-text); padding: 4px 9px; border-radius: 9999px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sb-head">
+        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <circle cx="18" cy="18" r="15.5" stroke="var(--ol-primary)" stroke-width="2.6" fill="var(--ol-mint)"/>
+          <polygon points="18,10.5 24.5,14.25 24.5,21.75 18,25.5 11.5,21.75 11.5,14.25" fill="var(--ol-primary)"/>
+          <circle cx="18" cy="18" r="2.4" fill="#fff"/>
+        </svg>
+        <div>
+          <div style="font-size:14px;font-weight:600;">Omniko</div>
+          <div style="font-size:11px;color:var(--ol-text-faint);">50K ctx · <span data-i18n="tagLocal">Local &amp; Private</span></div>
+        </div>
+      </div>
+      <div class="sb-nav">
+        <button type="button" class="btn-new-chat">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span data-i18n="newChat">New chat</span>
+        </button>
+        <button type="button" class="nav-item" data-i18n="navChat">Chat</button>
+        <button type="button" class="nav-item" data-i18n="navStudio">Studio</button>
+        <button type="button" class="nav-item" data-i18n="navAgents">Agents</button>
+        <button type="button" class="nav-item active" data-i18n="navProfile">My Space</button>
+        <button type="button" class="nav-item" data-i18n="navApps">Apps</button>
+        <button type="button" class="sub-item" data-i18n="navCalendar">Calendar</button>
+        <button type="button" class="sub-item" data-i18n="navJournal">Journal &amp; Ideas</button>
+        <button type="button" class="sub-item" data-i18n="navWardrobe">Wardrobe</button>
+        <button type="button" class="sub-item" data-i18n="navHealth">Health</button>
+      </div>
+      <div class="sb-history">
+        <div style="font-size:11px;color:var(--ol-text-faint);padding:4px 10px 6px;" data-i18n="history">History</div>
+        <div class="hist-item" data-i18n="hist1">Q3 product roadmap review</div>
+        <div class="hist-item" data-i18n="hist2">Autumn layering ideas</div>
+      </div>
+      <div class="sb-footer">
+        <div class="avatar">M<span class="dot-online"></span></div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:600;">Matteo</div>
+          <div style="font-size:11px;color:var(--ol-text-faint);" data-i18n="localAcct">Local account · Online</div>
+        </div>
+        <button type="button" class="lang-mini" id="sbLangBtn">EN</button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="headerbar">
+        <div class="hb-left">
+          <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.5" stroke="var(--ol-primary)" stroke-width="2.6" fill="var(--ol-mint)"/>
+            <polygon points="18,10.5 24.5,14.25 24.5,21.75 18,25.5 11.5,21.75 11.5,14.25" fill="var(--ol-primary)"/>
+          </svg>
+          <span style="font-size:15px;font-weight:600;" data-i18n="navProfile">My Space</span>
+          <span class="pill pill-mint" style="height:26px;font-size:11px;" data-i18n="proposalPill">Proposal B · Personal Command Cockpit</span>
+        </div>
+        <div class="hb-right">
+          <span class="pill"><span style="width:7px;height:7px;border-radius:9999px;background:#10b981;"></span><span data-i18n="sysStats">System &amp; Stats</span> · 50K</span>
+          <button type="button" class="icon-btn" id="hbThemeBtn" title="Toggle theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-scroll">
+        <div class="container">
+          <!-- Hero Command Strip -->
+          <section class="hero-strip">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="pill pill-mint" style="height:24px;font-size:11px;" data-i18n="weatherPill">Milan · 19°C Mild</span>
+                <span style="font-size:11.5px;color:var(--ol-text-faint);" data-i18n="dateLine">Tuesday · Morning Briefing Ready</span>
+              </div>
+              <h1 class="serif hero-title" data-i18n="greeting">Good morning, Matteo</h1>
+              <p class="hero-sub" data-i18n="heroLead">90 min of clear focus before your 09:30 product sync. Light pace recommended this afternoon.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-cta" id="listenBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span id="listenLabel" data-i18n="listen">Listen to Briefing</span>
+              </button>
+              <button type="button" class="btn-soft" id="openDrawerBtn" data-i18n="customizeBtn">Customize Space &amp; Privacy</button>
+            </div>
+          </section>
+
+          <!-- 2-Column Cockpit -->
+          <div class="cockpit-grid">
+            <!-- Left Column: Today Actionable -->
+            <div class="col-stack">
+              <!-- Today's Plan + Outfit -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="planTitle">Today's Plan &amp; Outfit</h3>
+                    <p class="card-sub" data-i18n="planSub">Chronological schedule paired with today's weather-ready outfit</p>
+                  </div>
+                  <button type="button" class="why-btn" data-why="plan" data-i18n="whyShort">Why?</button>
+                </div>
+                <div class="plan-outfit">
+                  <div class="timeline-box">
+                    <div class="tl-item">
+                      <span class="tl-time">08:00</span>
+                      <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="var(--ol-primary)"/></svg>
+                      <span style="font-weight:600;" data-i18n="ev1">Deep Work Block (90m)</span>
+                    </div>
+                    <div class="tl-item">
+                      <span class="tl-time">09:30</span>
+                      <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="var(--ol-accent)"/></svg>
+                      <span data-i18n="ev2">Product Roadmap Sync</span>
+                    </div>
+                    <div class="tl-item">
+                      <span class="tl-time">13:00</span>
+                      <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="#f59e0b"/></svg>
+                      <span data-i18n="ev3">Lunch with Luca</span>
+                    </div>
+                    <div class="tl-item">
+                      <span class="tl-time">18:15</span>
+                      <svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4.5" fill="#6366f1"/></svg>
+                      <span data-i18n="ev4">Guitar Practice · 30m</span>
+                    </div>
+                  </div>
+                  <div class="outfit-box">
+                    <div>
+                      <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--ol-accent);text-transform:uppercase;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/></svg>
+                        <span data-i18n="outfitTag">Smart Casual · 19°C</span>
+                      </div>
+                      <div style="font-size:13px;font-weight:600;margin-top:6px;" data-i18n="outfitName">Navy Merino Knit + Beige Chinos</div>
+                      <div class="row-detail" style="margin-top:3px;" data-i18n="outfitNote">Light coat optional after 19:00</div>
+                    </div>
+                    <button type="button" class="wear-btn" id="wearBtn" data-i18n="wearToday">Wear Today</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Next 72 Hours: Action Checklist -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="prepTitle">Next 72 Hours: Action Checklist</h3>
+                    <p class="card-sub" data-i18n="prepSub">Things worth preparing ahead across Calendar, Wardrobe &amp; Pantry</p>
+                  </div>
+                  <span class="pill pill-mint" style="height:24px;font-size:11px;" id="prepCount">3 left</span>
+                </div>
+                <div style="display:grid;gap:8px;">
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <button type="button" class="check-btn" data-check="1"></button>
+                      <div>
+                        <div class="row-title" data-i18n="p1t">Prepare blazer &amp; umbrella for Thursday review</div>
+                        <div class="row-detail" data-i18n="p1d">Wardrobe · Light rain forecast</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <button type="button" class="check-btn" data-check="2"></button>
+                      <div>
+                        <div class="row-title" data-i18n="p2t">Confirm Luca's birthday dinner table (Fri 20:30)</div>
+                        <div class="row-detail" data-i18n="p2d">Calendar · In 2 days</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <button type="button" class="check-btn" data-check="3"></button>
+                      <div>
+                        <div class="row-title" data-i18n="p3t">Restock coffee beans before weekend</div>
+                        <div class="row-detail" data-i18n="p3d">Pantry · Low stock</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Capture to Journal -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="journalCapTitle">Quick Capture to Journal</h3>
+                    <p class="card-sub" data-i18n="journalCapSub">Save a thought, meeting takeaway, or gift idea without leaving My Space</p>
+                  </div>
+                </div>
+                <textarea class="note-input" id="noteInput" placeholder="Jot down a thought, spark, or quick check-in..."></textarea>
+                <div class="tag-row">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="tag-chip active" data-tag="Idea">Idea</button>
+                    <button type="button" class="tag-chip" data-tag="Focus">Focus</button>
+                    <button type="button" class="tag-chip" data-tag="Gift">Gift</button>
+                  </div>
+                  <button type="button" class="btn-cta" id="saveNoteBtn" data-i18n="saveJournal">Save to Journal</button>
+                </div>
+                <div id="savedNotes" style="display:grid;gap:6px;"></div>
+              </div>
+            </div>
+
+            <!-- Right Column: Capacity, Habits, Birthdays -->
+            <div class="col-stack">
+              <!-- Today's Energy & Focus SVG Rings -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="energyTitle">Today's Energy &amp; Focus</h3>
+                    <p class="card-sub" data-i18n="energySub">Balanced from sleep &amp; today's meetings</p>
+                  </div>
+                  <button type="button" class="why-btn" data-why="energy" data-i18n="whyShort">Why?</button>
+                </div>
+                <div class="rings-3">
+                  <div class="ring-card">
+                    <svg width="64" height="64" viewBox="0 0 64 64">
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--ol-surface-2)" stroke-width="6"/>
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--ol-primary)" stroke-width="6" stroke-dasharray="157" stroke-dashoffset="34.5" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+                      <text x="32" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ol-text)">78%</text>
+                    </svg>
+                    <span class="ring-lbl" data-i18n="ePhys">Physical</span>
+                  </div>
+                  <div class="ring-card">
+                    <svg width="64" height="64" viewBox="0 0 64 64">
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--ol-surface-2)" stroke-width="6"/>
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--ol-accent)" stroke-width="6" stroke-dasharray="157" stroke-dashoffset="25" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+                      <text x="32" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ol-text)">84%</text>
+                    </svg>
+                    <span class="ring-lbl" data-i18n="eMent">Mental Focus</span>
+                  </div>
+                  <div class="ring-card">
+                    <svg width="64" height="64" viewBox="0 0 64 64">
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="var(--ol-surface-2)" stroke-width="6"/>
+                      <circle cx="32" cy="32" r="25" fill="none" stroke="#6366f1" stroke-width="6" stroke-dasharray="157" stroke-dashoffset="44" stroke-linecap="round" transform="rotate(-90 32 32)"/>
+                      <text x="32" y="36" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ol-text)">72%</text>
+                    </svg>
+                    <span class="ring-lbl" data-i18n="eCrea">Creative</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Weekly Habits & Goals -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="habitsTitle">Weekly Habits &amp; Goals</h3>
+                    <p class="card-sub" data-i18n="habitsSub">Log a completed session with one tap</p>
+                  </div>
+                </div>
+                <div style="display:grid;gap:10px;">
+                  <div class="list-row">
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                        <strong data-i18n="h1t">Morning Deep Work</strong>
+                        <span class="tabular" id="h1Count">4 / 5</span>
+                      </div>
+                      <div style="height:6px;border-radius:9999px;background:var(--ol-surface-2);margin-top:6px;overflow:hidden;">
+                        <div id="h1Bar" style="height:100%;width:80%;background:var(--ol-primary);border-radius:9999px;"></div>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-soft" id="h1Plus">+1</button>
+                  </div>
+                  <div class="list-row">
+                    <div style="flex:1;min-width:0;">
+                      <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                        <strong data-i18n="h2t">Guitar Practice</strong>
+                        <span class="tabular" id="h2Count">2 / 4</span>
+                      </div>
+                      <div style="height:6px;border-radius:9999px;background:var(--ol-surface-2);margin-top:6px;overflow:hidden;">
+                        <div id="h2Bar" style="height:100%;width:50%;background:var(--ol-accent);border-radius:9999px;"></div>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-soft" id="h2Plus">+1</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Birthdays & Gift Ideas -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <h3 class="card-h3" data-i18n="giftsTitle">Birthdays &amp; Gift Ideas</h3>
+                    <p class="card-sub" data-i18n="giftsSub">Matched from your local notes &amp; conversations</p>
+                  </div>
+                  <button type="button" class="why-btn" data-why="gifts" data-i18n="whyShort">Why?</button>
+                </div>
+                <div class="list-row" style="display:grid;gap:6px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <strong style="font-size:13px;" data-i18n="g1p">Luca Rossi · Birthday</strong>
+                    <span class="pill" style="height:22px;padding:0 9px;font-size:11px;background:var(--ol-rose-bg);color:var(--ol-rose-fg);border-color:transparent;" data-i18n="g1d">In 2 days</span>
+                  </div>
+                  <div class="row-detail" id="giftIdeaText" data-i18n="g1i">Idea: Pour-over ceramic dripper (from Journal)</div>
+                  <div>
+                    <button type="button" class="btn-soft" id="moreGiftBtn" style="padding:5px 11px;font-size:11.5px;" data-i18n="moreIdeas">Suggest more ideas</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-over Customize Space & Privacy Drawer -->
+  <div class="drawer-backdrop" id="drawer">
+    <div class="drawer">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:16px;" data-i18n="drawerTitle">Customize Space &amp; Privacy</strong>
+        <button type="button" class="icon-btn" id="closeDrawerBtn">✕</button>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:8px;" data-i18n="fpTitle">Focus Profile</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <span class="pill pill-mint" style="justify-content:center;" data-i18n="prEnt">Entrepreneur</span>
+          <span class="pill" style="justify-content:center;" data-i18n="prAth">Athlete</span>
+          <span class="pill" style="justify-content:center;" data-i18n="prMus">Musician</span>
+          <span class="pill" style="justify-content:center;" data-i18n="prBal">Balanced</span>
+        </div>
+      </div>
+      <div class="list-row" style="background:var(--ol-mint);border-color:transparent;">
+        <div>
+          <div class="row-title" style="color:var(--ol-accent);" data-i18n="localStrictT">Local-Only Strict Active</div>
+          <div class="row-detail" data-i18n="localStrictD">Zero cloud egress. All data stays on this device.</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ol-text-muted);line-height:1.5;" data-i18n="drawerHint">
+        Briefing scheduled at 07:30 · City: Milan · Tone: Crisp Executive
+      </div>
+    </div>
+  </div>
+
+  <!-- Why Modal -->
+  <div class="modal-backdrop" id="whyModal">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong id="whyTitle" style="font-size:15px;">Why?</strong>
+        <button type="button" class="icon-btn" id="whyClose">✕</button>
+      </div>
+      <div id="whyBody" style="font-size:13px;line-height:1.55;color:var(--ol-text-muted);"></div>
+    </div>
+  </div>
+
+  <div class="preview-dock">
+    <a href="index.html" class="dock-link nav-keep" data-base="index.html" data-i18n="dockGallery">← Gallery</a>
+    <a href="proposal-a-clean-hub.html" class="dock-link nav-keep" data-base="proposal-a-clean-hub.html">A</a>
+    <a href="proposal-b-command-cockpit.html" class="dock-link active nav-keep" data-base="proposal-b-command-cockpit.html">B</a>
+    <a href="proposal-c-modular-os.html" class="dock-link nav-keep" data-base="proposal-c-modular-os.html">C</a>
+    <button type="button" class="dock-btn" id="dockLangBtn">EN</button>
+    <button type="button" class="dock-btn" id="dockThemeBtn">Light</button>
+  </div>
+
+  <script>
+    (function () {
+      const DICT = {
+        en: {
+          tagLocal: "Local & Private", newChat: "New chat", navChat: "Chat", navStudio: "Studio", navAgents: "Agents",
+          navProfile: "My Space", navApps: "Apps", navCalendar: "Calendar", navJournal: "Journal & Ideas",
+          navWardrobe: "Wardrobe", navHealth: "Health", history: "History",
+          hist1: "Q3 product roadmap review", hist2: "Autumn layering ideas",
+          localAcct: "Local account · Online", proposalPill: "Proposal B · Personal Command Cockpit", sysStats: "System & Stats",
+          weatherPill: "Milan · 19°C Mild", dateLine: "Tuesday · Morning Briefing Ready",
+          greeting: "Good morning, Matteo", heroLead: "90 min of clear focus before your 09:30 product sync. Light pace recommended this afternoon.",
+          listen: "Listen to Briefing", stopAudio: "Stop Audio", customizeBtn: "Customize Space & Privacy",
+          planTitle: "Today's Plan & Outfit", planSub: "Chronological schedule paired with today's weather-ready outfit", whyShort: "Why?",
+          ev1: "Deep Work Block (90m)", ev2: "Product Roadmap Sync", ev3: "Lunch with Luca", ev4: "Guitar Practice · 30m",
+          outfitTag: "Smart Casual · 19°C", outfitName: "Navy Merino Knit + Beige Chinos", outfitNote: "Light coat optional after 19:00",
+          wearToday: "Wear Today", wearingToday: "Wearing Today ✓",
+          prepTitle: "Next 72 Hours: Action Checklist", prepSub: "Things worth preparing ahead across Calendar, Wardrobe & Pantry",
+          p1t: "Prepare blazer & umbrella for Thursday review", p1d: "Wardrobe · Light rain forecast",
+          p2t: "Confirm Luca's birthday dinner table (Fri 20:30)", p2d: "Calendar · In 2 days",
+          p3t: "Restock coffee beans before weekend", p3d: "Pantry · Low stock",
+          journalCapTitle: "Quick Capture to Journal", journalCapSub: "Save a thought, meeting takeaway, or gift idea without leaving My Space",
+          notePh: "Jot down a thought, spark, or quick check-in...", saveJournal: "Save to Journal",
+          energyTitle: "Today's Energy & Focus", energySub: "Balanced from sleep & today's meetings",
+          ePhys: "Physical", eMent: "Mental Focus", eCrea: "Creative",
+          habitsTitle: "Weekly Habits & Goals", habitsSub: "Log a completed session with one tap",
+          h1t: "Morning Deep Work", h2t: "Guitar Practice",
+          giftsTitle: "Birthdays & Gift Ideas", giftsSub: "Matched from your local notes & conversations",
+          g1p: "Luca Rossi · Birthday", g1d: "In 2 days",
+          g1i: "Idea: Pour-over ceramic dripper (from Journal)",
+          g1iAlt: "Alt idea: Specialty Ethiopian beans + brewing guide",
+          moreIdeas: "Suggest more ideas",
+          drawerTitle: "Customize Space & Privacy", fpTitle: "Focus Profile",
+          prEnt: "Entrepreneur", prAth: "Athlete", prMus: "Musician", prBal: "Balanced",
+          localStrictT: "Local-Only Strict Active", localStrictD: "Zero cloud egress. All data stays on this device.",
+          drawerHint: "Briefing scheduled at 07:30 · City: Milan · Tone: Crisp Executive",
+          dockGallery: "← Gallery",
+          whyMap: {
+            plan: { t: "Why Today's Plan & Outfit are paired", b: "• You have a client-facing sync at 09:30 and 19°C mild weather in Milan, so smart-casual layers fit best." },
+            energy: { t: "Why your Energy & Focus scores are here", b: "• 7h 15m sleep + 3 meetings today gives strong morning focus (84%) and recommends lighter admin after 15:00." },
+            gifts: { t: "Why this gift idea was suggested", b: "• Luca's birthday is in 2 days and your local Journal notes mention his interest in pour-over coffee." }
+          }
+        },
+        it: {
+          tagLocal: "Locale & Privato", newChat: "Nuova chat", navChat: "Chat", navStudio: "Studio", navAgents: "Agenti",
+          navProfile: "Spazio Personale", navApps: "App", navCalendar: "Calendario", navJournal: "Diario & Idee",
+          navWardrobe: "Guardaroba", navHealth: "Salute", history: "Cronologia",
+          hist1: "Revisione roadmap prodotto Q3", hist2: "Idee outfit autunnali",
+          localAcct: "Account locale · Online", proposalPill: "Proposta B · Personal Command Cockpit", sysStats: "Sistema & Stats",
+          weatherPill: "Milano · 19°C Mite", dateLine: "Martedì · Briefing del Giorno Pronto",
+          greeting: "Buongiorno, Matteo", heroLead: "90 min di focus libero prima della call delle 09:30. Pomeriggio consigliato a ritmo leggero.",
+          listen: "Ascolta Briefing", stopAudio: "Stop Voce", customizeBtn: "Personalizza Spazio & Privacy",
+          planTitle: "Piano di Oggi & Outfit", planSub: "Agenda in ordine orario abbinata all'outfit adatto al meteo", whyShort: "Perché?",
+          ev1: "Blocco Lavoro Profondo (90m)", ev2: "Allineamento Roadmap Prodotto", ev3: "Pranzo con Luca", ev4: "Pratica Chitarra · 30m",
+          outfitTag: "Smart Casual · 19°C", outfitName: "Maglia Merino Blu + Chino Beige", outfitNote: "Giacca leggera consigliata dopo le 19:00",
+          wearToday: "Indossa Oggi", wearingToday: "Scelto per Oggi ✓",
+          prepTitle: "Prossime 72 Ore: Cosa Preparare", prepSub: "Cose utili da anticipare tra Calendario, Guardaroba e Dispensa",
+          p1t: "Prepara blazer e ombrello per l'incontro di giovedì", p1d: "Guardaroba · Prevista pioggia leggera",
+          p2t: "Conferma il tavolo per il compleanno di Luca (ven 20:30)", p2d: "Calendario · Tra 2 giorni",
+          p3t: "Rifornisci caffè in grani prima del weekend", p3d: "Dispensa · Scorta bassa",
+          journalCapTitle: "Cattura Rapida nel Diario", journalCapSub: "Salva un pensiero, un appunto o un'idea regalo senza uscire dallo Spazio Personale",
+          notePh: "Scrivi un pensiero, un'idea o uno stato rapido...", saveJournal: "Salva nel Diario",
+          energyTitle: "Energia & Focus Oggi", energySub: "Calcolato da sonno e impegni di oggi",
+          ePhys: "Fisico", eMent: "Focus Mentale", eCrea: "Creativo",
+          habitsTitle: "Obiettivi & Ritmo Settimanale", habitsSub: "Registra una sessione completata con un tocco",
+          h1t: "Focus Strategico Mattutino", h2t: "Pratica Chitarra",
+          giftsTitle: "Ricorrenze & Idee Regalo", giftsSub: "Abbinate dai tuoi appunti e conversazioni locali",
+          g1p: "Luca Rossi · Compleanno", g1d: "Tra 2 giorni",
+          g1i: "Idea: Dripper in ceramica pour-over (dal Diario)",
+          g1iAlt: "Idea alternativa: Grani specialty etiopi + guida estrazione",
+          moreIdeas: "Altre idee regalo",
+          drawerTitle: "Personalizza Spazio & Privacy", fpTitle: "Profilo di Vita",
+          prEnt: "Imprenditore", prAth: "Atleta", prMus: "Musicista", prBal: "Bilanciato",
+          localStrictT: "Modalità Local-Only Strict Attiva", localStrictD: "Zero uscita dati cloud. Tutto resta su questo dispositivo.",
+          drawerHint: "Briefing alle 07:30 · Città: Milano · Tono: Executive Sintetico",
+          dockGallery: "← Galleria",
+          whyMap: {
+            plan: { t: "Perché Piano di Oggi e Outfit sono abbinati", b: "• Alle 09:30 hai un incontro di lavoro e a Milano ci sono 19°C: strati smart-casual sono ideali." },
+            energy: { t: "Come vengono stimati Energia & Focus", b: "• 7h 15m di sonno e 3 riunioni oggi offrono un ottimo focus mattutino (84%) e suggeriscono attività leggere dopo le 15:00." },
+            gifts: { t: "Perché compare questa idea regalo", b: "• Il compleanno di Luca è tra 2 giorni e nei tuoi appunti locali del Diario compare il suo interesse per il caffè filtro." }
+          }
+        }
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const state = {
+        lang: params.get("lang") === "it" ? "it" : "en",
+        theme: params.get("theme") === "dark" ? "dark" : "light",
+        speaking: false,
+        wearing: false,
+        altGift: false,
+        h1: 4,
+        h2: 2,
+        activeTag: "Idea"
+      };
+
+      function updatePrepCount() {
+        const left = document.querySelectorAll("[data-check]:not(.done)").length;
+        document.getElementById("prepCount").textContent = state.lang === "it" ? `${left} rimaste` : `${left} left`;
+      }
+
+      function apply() {
+        document.documentElement.lang = state.lang;
+        document.documentElement.classList.toggle("dark", state.theme === "dark");
+        const d = DICT[state.lang];
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+          const k = el.getAttribute("data-i18n");
+          if (d[k] !== undefined) el.innerHTML = d[k];
+        });
+        document.getElementById("noteInput").placeholder = d.notePh;
+        document.getElementById("listenLabel").textContent = state.speaking ? d.stopAudio : d.listen;
+        document.getElementById("wearBtn").textContent = state.wearing ? d.wearingToday : d.wearToday;
+        document.getElementById("wearBtn").classList.toggle("accepted", state.wearing);
+        document.getElementById("giftIdeaText").textContent = state.altGift ? d.g1iAlt : d.g1i;
+        document.getElementById("sbLangBtn").textContent = state.lang.toUpperCase();
+        document.getElementById("dockLangBtn").textContent = state.lang.toUpperCase() + " ⇄";
+        document.getElementById("dockThemeBtn").textContent = state.theme === "dark" ? (state.lang === "it" ? "Scuro" : "Dark") : (state.lang === "it" ? "Chiaro" : "Light");
+        updatePrepCount();
+        document.querySelectorAll(".nav-keep").forEach(a => {
+          a.setAttribute("href", `${a.getAttribute("data-base")}?lang=${state.lang}&theme=${state.theme}`);
+        });
+      }
+
+      document.getElementById("listenBtn").addEventListener("click", () => {
+        state.speaking = !state.speaking;
+        document.getElementById("listenBtn").classList.toggle("speaking", state.speaking);
+        apply();
+      });
+      document.getElementById("wearBtn").addEventListener("click", () => { state.wearing = !state.wearing; apply(); });
+      document.getElementById("moreGiftBtn").addEventListener("click", () => { state.altGift = !state.altGift; apply(); });
+
+      document.querySelectorAll("[data-check]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const done = btn.classList.toggle("done");
+          btn.textContent = done ? "✓" : "";
+          btn.closest(".list-row").classList.toggle("row-done", done);
+          updatePrepCount();
+        });
+      });
+
+      document.querySelectorAll("[data-tag]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.activeTag = btn.getAttribute("data-tag");
+          document.querySelectorAll("[data-tag]").forEach(b => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      document.getElementById("saveNoteBtn").addEventListener("click", () => {
+        const input = document.getElementById("noteInput");
+        const val = input.value.trim() || (state.lang === "it" ? "Nota salvata nel Diario locale" : "Quick note saved to local Journal");
+        const row = document.createElement("div");
+        row.className = "list-row";
+        row.innerHTML = `<span class="row-title">[${state.activeTag}] ${val.replace(/</g, "&lt;")}</span><span class="pill pill-mint" style="height:22px;font-size:10.5px;">✓ ${state.lang === "it" ? "Salvato" : "Saved"}</span>`;
+        document.getElementById("savedNotes").prepend(row);
+        input.value = "";
+      });
+
+      document.getElementById("h1Plus").addEventListener("click", () => {
+        state.h1 = Math.min(5, state.h1 + 1);
+        document.getElementById("h1Count").textContent = `${state.h1} / 5`;
+        document.getElementById("h1Bar").style.width = `${(state.h1 / 5) * 100}%`;
+      });
+      document.getElementById("h2Plus").addEventListener("click", () => {
+        state.h2 = Math.min(4, state.h2 + 1);
+        document.getElementById("h2Count").textContent = `${state.h2} / 4`;
+        document.getElementById("h2Bar").style.width = `${(state.h2 / 4) * 100}%`;
+      });
+
+      document.getElementById("openDrawerBtn").addEventListener("click", () => document.getElementById("drawer").classList.add("open"));
+      document.getElementById("closeDrawerBtn").addEventListener("click", () => document.getElementById("drawer").classList.remove("open"));
+      document.getElementById("drawer").addEventListener("click", e => { if (e.target.id === "drawer") document.getElementById("drawer").classList.remove("open"); });
+
+      document.querySelectorAll(".why-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const info = DICT[state.lang].whyMap[btn.getAttribute("data-why")];
+          document.getElementById("whyTitle").textContent = info.t;
+          document.getElementById("whyBody").innerHTML = info.b;
+          document.getElementById("whyModal").classList.add("open");
+        });
+      });
+      document.getElementById("whyClose").addEventListener("click", () => document.getElementById("whyModal").classList.remove("open"));
+      document.getElementById("whyModal").addEventListener("click", e => { if (e.target.id === "whyModal") document.getElementById("whyModal").classList.remove("open"); });
+
+      const toggleLang = () => { state.lang = state.lang === "en" ? "it" : "en"; apply(); };
+      const toggleTheme = () => { state.theme = state.theme === "light" ? "dark" : "light"; apply(); };
+      document.getElementById("sbLangBtn").addEventListener("click", toggleLang);
+      document.getElementById("dockLangBtn").addEventListener("click", toggleLang);
+      document.getElementById("hbThemeBtn").addEventListener("click", toggleTheme);
+      document.getElementById("dockThemeBtn").addEventListener("click", toggleTheme);
+
+      apply();
+    })();
+  </script>
+</body>
+</html>

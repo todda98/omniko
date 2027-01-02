@@ -3,47 +3,45 @@ import whatsnewThemesImg from '../assets/whatsnew_themes.jpg';
 import whatsnewSetupImg from '../assets/whatsnew_setup.jpg';
 import whatsnewSettingsImg from '../assets/whatsnew_settings.jpg';
 
-export const APP_VERSION = '3.1.0';
+export const APP_VERSION = '3.1.1';
 export const WHATS_NEW_SEEN_KEY = 'omnilocal_last_seen_version';
 
 export const WHATS_NEW_DATA: WhatsNewPayload = {
   version: APP_VERSION,
   changesIt: [
-    'Motore Ibrido (Algoritmo vs AI) & Profilo Adattivo Polimorfico: 6 preset (Sportivo, Musicista, Imprenditore, Studente, Creativo, Bilanciato) + ruoli personalizzati con pipeline deterministica < 50 ms e DecisionTrace spiegabile.',
-    'Morning Voice & Text Briefing: saluto mattutino personalizzato con meteo, outfit dal Guardaroba, allenamento, impegni, riproduzione vocale TTS locale e notifiche native Desktop + Android.',
-    'Nuove App Personali: Calendario & Occasioni (import/export .ics e Gift-Memory Linker), Guardaroba Intelligente (capi da foto + abbinamento outfit) e Daily Journal da segnali indiretti.',
-    '4 nuove capacità proattive: Energy & Cognitive Budgeter, 72h Preparation Cascades, Passive-Signal Craft Cadence Tracker e Serendipity Gift-Memory Linker.',
-    'Redesign Media Studio: apertura diretta sul composer immagini in stile "New Chat", tendina unica per il modello e Quick Gallery delle ultime 4–5 immagini subito sotto il prompt.',
-    'Scheduled Jobs (16 Blueprint stile Hermes) & Messaging Gateway (Telegram, Discord, WhatsApp Cloud API, Home Assistant, Webhook) con guide passo-passo e notifiche di sistema unificate.',
+    'Nuovo Spazio Personale (Personal Command Cockpit): plancia operativa a 2 colonne senza tab all’ingresso con barra audio del Morning Briefing, Piano di Oggi + Outfit 1-click ("Indossa Oggi"), Checklist 72h spuntabile e Cattura Rapida nel Diario.',
+    'Energia, Abitudini & Ricorrenze ridisegnati in linguaggio naturale: 3 anelli SVG (Fisico, Focus Mentale, Creativo) con spiegazioni "Perché?", registrazione sessioni "+1" persistente su SQLite e "Altre idee regalo" in 1 click.',
+    'Pannello laterale "Personalizza Spazio & Privacy": Profilo di Vita, Routine settimanali, slider di priorità chiari e switch Local-Only Strict sempre a portata di mano.',
+    'Lettura vocale (TTS) del Morning Briefing migliorata (EN & IT): rimossi simboli markdown, underscore e separatori letti ad alta voce per una voce naturale e scorrevole.',
+    'Fix navigazione Indietro dal Diario (Spazio Personale → Diario → Indietro) su desktop, browser e Android senza loop, più feed unificato delle notifiche locali.',
   ],
   changesEn: [
-    'Hybrid Decision Engine (Algorithm vs AI) & Polymorphic Adaptive Profile: 6 presets (Athlete, Musician, Entrepreneur, Student, Creative, Balanced) + arbitrary custom roles with a < 50 ms deterministic core and explainable DecisionTrace.',
-    'Morning Voice & Text Briefing: personalized wake-up brief with weather, Wardrobe outfit suggestion, workout, agenda, local TTS voice playback, and native Windows + Android notifications.',
-    'New Personal Apps: Calendar & Occasions (.ics import/export + Gift-Memory Linker), Smart Wardrobe (photo item capture + contextual outfits), and indirect-signal Daily Journal.',
-    '4 distinctive adaptive engines: Energy & Cognitive Budgeter, 72h Preparation Cascades, Passive-Signal Craft Cadence Tracker, and Serendipity Gift-Memory Linker.',
-    'Media Studio Redesign: opens directly into a "New Chat"-style image composer with a single model dropdown, 4–5 image Quick Gallery right below, and collapsible advanced controls.',
-    'Scheduled Jobs (16 Hermes-style Blueprints) & Messaging Gateway (Telegram, Discord, WhatsApp Cloud API, Home Assistant, Webhook) with built-in setup guides and unified OS notifications.',
+    'Redesigned My Space (Personal Command Cockpit): unified 2-column daily workspace with Morning Briefing audio strip, Today’s Plan + 1-click "Wear Today" outfit, checkable 72-hour Action Checklist, and inline Quick Capture to Journal.',
+    'Human-language Energy, Habits & Birthdays: 3 SVG rings (Physical, Mental Focus, Creative) with plain-language "Why?" popovers, persistent 1-tap "+1" habit logging in SQLite, and 1-click "Suggest more ideas" for upcoming birthdays.',
+    'Slide-over "Customize Space & Privacy" drawer: Focus Profile presets, weekly habits editor, plain-language priority sliders, and Local-Only Strict toggle without cluttering your daily workspace.',
+    'Natural Morning Briefing TTS playback (EN & IT): strips markdown symbols, enum underscores, and separators before synthesis for smooth voice delivery.',
+    'Fixed in-app Back navigation from Journal (My Space → Journal → Back) across desktop, browser, and Android with zero loops, plus unified local notification feed.',
   ],
   slides: [
     {
-      titleIt: 'Motore Ibrido & Profilo Polimorfico',
-      titleEn: 'Hybrid Engine & Polymorphic Profile',
-      descIt: 'Apri Profile Studio per adattare Omniko a chi sei (Sportivo, Musicista, Imprenditore o un ruolo su misura): il core algoritmico (< 50 ms, zero token) adatta dashboard, insight e priorità, mentre l’AI locale interviene solo per la sintesi naturale.',
-      descEn: 'Open Profile Studio to mold Omniko around who you are (Athlete, Musician, Entrepreneur, or any custom role): a < 50 ms zero-token algorithmic core reshapes cards and priorities while local AI polishes natural prose.',
+      titleIt: 'Spazio Personale — Personal Command Cockpit',
+      titleEn: 'My Space — Personal Command Cockpit',
+      descIt: 'Apri Spazio Personale direttamente sulla tua giornata: briefing vocale, agenda e outfit con "Indossa Oggi", checklist delle prossime 72 ore e nota rapida nel Diario senza cambiare schermata.',
+      descEn: 'Open My Space straight into your day: voice briefing, timeline paired with 1-click "Wear Today" outfit, checkable 72-hour prep list, and inline Quick Capture to Journal.',
       image: whatsnewThemesImg,
     },
     {
-      titleIt: 'Morning Voice Briefing, Calendario, Guardaroba e Diario',
-      titleEn: 'Morning Voice Briefing, Calendar, Wardrobe & Journal',
-      descIt: 'Collega agenda (.ics), ricorrenze con idee regalo, capi del tuo armadio e segnali giornalieri (sonno, passi, workout) per ricevere ogni mattina un briefing testuale e vocale pronto all’ascolto.',
-      descEn: 'Connect your calendar (.ics), birthdays with gift ideas, wardrobe items, and daily indirect signals (sleep, steps, workouts) for a morning text and voice briefing ready on wake-up.',
+      titleIt: 'Energia, Abitudini +1 & Spiegazioni Chiare',
+      titleEn: 'Energy Rings, +1 Habits & Plain-Language "Why?"',
+      descIt: 'Zero gergo tecnico: controlla Fisico, Focus Mentale e Creativo a colpo d’occhio, registra una sessione con "+1" e tocca "Perché?" per leggere le motivazioni reali in italiano o inglese.',
+      descEn: 'Zero technical jargon: glance at Physical, Mental Focus, and Creative rings, log habit sessions with "+1", and tap "Why?" for clear, human explanations.',
       image: whatsnewSetupImg,
     },
     {
-      titleIt: 'Nuovo Media Studio, Scheduled Jobs & Messaging',
-      titleEn: 'New Media Studio, Scheduled Jobs & Messaging',
-      descIt: 'Studio si apre subito sul composer immagini con tendina modello unica e Quick Gallery sotto il prompt. In Agenti trovi i 16 Scheduled Jobs, Messaging (Telegram, Discord, WhatsApp, Home Assistant) e le nuove Notifiche di sistema.',
-      descEn: 'Media Studio opens straight to a clean image composer with a single model picker and Quick Gallery. In Agents you now get 16 Scheduled Job blueprints, Messaging connectors, and unified OS notifications.',
+      titleIt: 'Personalizzazione, Privacy Locale & Voce Naturale',
+      titleEn: 'Customization, Local Privacy & Natural Voice',
+      descIt: 'Gestisci Profilo di Vita, routine, priorità e modalità Local-Only dal nuovo pannello laterale, e ascolta il Morning Briefing con lettura vocale pulita e navigazione Indietro sempre fluida.',
+      descEn: 'Tune Focus Profile, routines, priorities, and Local-Only privacy from the slide-over drawer, and listen to your Morning Briefing with clean voice formatting and seamless Back navigation.',
       image: whatsnewSettingsImg,
     },
   ],

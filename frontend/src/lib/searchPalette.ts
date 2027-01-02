@@ -36,7 +36,7 @@ const DESTINATION_LABELS: Partial<Record<AppTab, { label: string; subtitle: stri
   calendar: { label: 'Calendar & Occasions', subtitle: 'Local agenda, .ics sync, birthdays & gift ideas', keywords: 'calendario calendar agenda ics eventi compleanni regali occasions' },
   wardrobe: { label: 'Smart Wardrobe', subtitle: 'Clothing inventory & daily outfit suggestions', keywords: 'guardaroba armadio wardrobe outfit vestiti meteo' },
   journal: { label: 'Daily Journal', subtitle: 'Indirect signals & editable daily reflections', keywords: 'diario journal segnali sonno passi ritmo' },
-  profile: { label: 'Adaptive Profile Studio', subtitle: 'Archetypes, custom roles, local-only & hybrid engine', keywords: 'profilo adattivo profile archetype athlete musician entrepreneur custom roles' },
+  profile: { label: 'My Space · Personal Cockpit', subtitle: 'Daily plan, outfit, habits, birthdays & local privacy', keywords: 'spazio personale my space cockpit profilo adattivo profile archetype focus profile athlete musician entrepreneur custom roles' },
 };
 
 export function buildSearchIndex(input: {

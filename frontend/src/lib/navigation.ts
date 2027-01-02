@@ -133,7 +133,7 @@ export const NAV_ROUTES: Record<AppTab, NavRouteMeta> = {
     iconKey: 'cad',
     supportsModelPicker: false,
     bottomNavId: 'apps',
-    sidebarGroup: 'cad',
+    sidebarGroup: 'apps',
     actions: ['theme_toggle', 'settings_link'],
   },
   projects: {

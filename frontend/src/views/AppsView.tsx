@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppWindow, ArrowLeft, BookOpen, Box, Boxes, Calendar, ChevronRight, Dumbbell, HeartPulse, LayoutDashboard, LineChart, Package, Pencil, Puzzle, Settings, ShieldAlert, Shirt, Sparkles, UserCog, XCircle } from 'lucide-react';
-import type { AdaptiveUiManifest, AppTab, McpAppMeta, MorningBriefing } from '../types';
+import { AppWindow, ArrowLeft, BookOpen, Box, Calendar, ChevronRight, Dumbbell, HeartPulse, LineChart, Package, Pencil, Puzzle, ShieldAlert, Shirt, Sparkles, UserCog, XCircle } from 'lucide-react';
+import type { AdaptiveUiManifest, AppTab, McpAppMeta } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getApiToken } from '../lib/token';
 import { attachIframeBackBridge, registerBackHandler } from '../lib/backNavigation';
 import { useAppFactoryConsent } from '../hooks/useAppFactoryConsent';
 import { McpAppFrame } from '../components/McpAppFrame';
 import { AppFactoryConsentDialog } from '../components/AppFactoryConsentDialog';
-import { BriefingBanner } from '../components/BriefingBanner';
 
 interface Props {
   getApi: (path: string) => string;
@@ -18,15 +17,13 @@ interface Props {
   onAutoOpenWebAppConsumed?: () => void;
   onEditWithJarvis?: (program: any) => void;
   manifest?: AdaptiveUiManifest;
-  briefing?: MorningBriefing | null;
-  onBriefingUpdated?: (next: MorningBriefing | null) => void;
   proAvailable?: boolean;
   proModules?: Record<string, boolean>;
 }
 
 /**
  * Vista "App" polimorfica: ordina i moduli Core e Pro in base al profilo adattivo
- * (`AdaptiveUiManifest`), mostra il Morning Briefing e mantiene il confine Open-Core.
+ * (`AdaptiveUiManifest`) e mantiene il confine Open-Core.
  */
 export function AppsView({
   getApi,
@@ -37,8 +34,6 @@ export function AppsView({
   onAutoOpenWebAppConsumed,
   onEditWithJarvis,
   manifest,
-  briefing,
-  onBriefingUpdated,
   proAvailable = true,
   proModules,
 }: Props) {
@@ -90,6 +85,9 @@ export function AppsView({
 
   const customWebApps = programs.filter(
     p => p && p.kind === 'webapp' && p.target_url && p.id !== 'builtin-expense-tracker' && p.target_tab !== 'expense-tracker',
+  );
+  const hasCustomWorkoutApp = customWebApps.some(
+    p => p.id === 'allenamento-pro' || /\/apps\/allenamento-pro\/?$/i.test(String(p.target_url || '')),
   );
 
   const requestOpenWebApp = useCallback((app: any) => {
@@ -171,7 +169,7 @@ export function AppsView({
     id: string;
     title: string;
     desc: string;
-    Icon: typeof LayoutDashboard;
+    Icon: typeof Calendar;
     isPro?: boolean;
     onClick: () => void;
   }> = [
@@ -229,24 +227,26 @@ export function AppsView({
               });
             },
           },
-          {
-            id: 'allenamento-pro',
-            title: L('Allenamento Pro', 'Workout Pro'),
-            desc: L(
-              'App palestra integrata (schede, serie, carichi, timer)',
-              'Built-in gym & workout tracker app (plans, sets, loads, timer)',
-            ),
-            Icon: Dumbbell,
-            isPro: true,
-            onClick: () => {
-              setNotice('');
-              setActiveWebApp({
+          ...(!hasCustomWorkoutApp
+            ? [{
                 id: 'allenamento-pro',
-                name: L('Allenamento Pro', 'Workout Pro'),
-                target_url: '/apps/allenamento-pro/',
-              });
-            },
-          },
+                title: L('Allenamento Pro', 'Workout Pro'),
+                desc: L(
+                  'App palestra integrata (schede, serie, carichi, timer)',
+                  'Built-in gym & workout tracker app (plans, sets, loads, timer)',
+                ),
+                Icon: Dumbbell,
+                isPro: true,
+                onClick: () => {
+                  setNotice('');
+                  setActiveWebApp({
+                    id: 'allenamento-pro',
+                    name: L('Allenamento Pro', 'Workout Pro'),
+                    target_url: '/apps/allenamento-pro/',
+                  });
+                },
+              }]
+            : []),
         ]
       : []),
     ...(hasProMod('integrations')
@@ -299,16 +299,6 @@ export function AppsView({
             <span>{L('Spazio Personale', 'My Space')} · {manifest?.display_role_summary || manifest?.archetype || 'Balanced'}</span>
           </button>
         </div>
-
-        {briefing && (
-          <BriefingBanner
-            briefing={briefing}
-            getApi={getApi}
-            onOpenTab={onOpenTab}
-            onBriefingUpdated={onBriefingUpdated}
-            compact
-          />
-        )}
 
         {notice && (
           <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex items-center justify-between gap-3">
@@ -463,53 +453,6 @@ export function AppsView({
             </div>
           )}
         </div>
-
-        <div className="rounded-2xl border border-[#ECE9E2] bg-white divide-y divide-[#ECE9E2] overflow-hidden">
-          <button
-            type="button"
-            onClick={() => onOpenTab('dashboard')}
-            className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-left hover:bg-[#F3F1EA] transition-colors cursor-pointer"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F1EA] text-zinc-700 shrink-0">
-              <LayoutDashboard className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-zinc-900 truncate">{L('Telemetria & Risorse PC', 'PC Telemetry & Resources')}</span>
-              <span className="block text-xs text-zinc-500 truncate">{L('Uso GPU/VRAM, token generati e statistiche locali', 'GPU/VRAM usage, generated tokens, and local stats')}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenTab('hub')}
-            className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-left hover:bg-[#F3F1EA] transition-colors cursor-pointer"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F1EA] text-zinc-700 shrink-0">
-              <Boxes className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-zinc-900 truncate">{t('navModels')}</span>
-              <span className="block text-xs text-zinc-500 truncate">{L('Catalogo Hugging Face, quantizzazioni e download GGUF', 'Hugging Face catalog, quants, and GGUF downloads')}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenTab('settings')}
-            className="w-full min-h-[60px] px-4 py-3 flex items-center gap-3 text-left hover:bg-[#F3F1EA] transition-colors cursor-pointer"
-          >
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F3F1EA] text-zinc-700 shrink-0">
-              <Settings className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-zinc-900 truncate">{t('navSettings')}</span>
-              <span className="block text-xs text-zinc-500 truncate">{L('Connessioni, memoria, voce, backup e aspetto', 'Connections, memory, voice, backup & appearance')}</span>
-            </span>
-            <ChevronRight className="h-4 w-4 text-zinc-400 shrink-0" />
-          </button>
-        </div>
       </div>
 
       {activeMcpApp && (
@@ -523,7 +466,7 @@ export function AppsView({
               className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-[40px] sm:min-h-[34px] text-xs font-medium bg-zinc-900 text-white hover:bg-zinc-700 cursor-pointer"
               onClick={() => setActiveMcpApp(null)}
             >
-              <XCircle className="h-3.5 w-3.5" /> Chiudi
+              <XCircle className="h-3.5 w-3.5" /> {L('Chiudi', 'Close')}
             </button>
           </div>
           <div className="flex-1 overflow-y-auto p-3 sm:p-5">

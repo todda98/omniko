@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Bot, Boxes, Cpu, Menu, Moon, Search, Settings, Sun, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Bot, Boxes, Cpu, Menu, Moon, Search, Settings, Sparkles, Sun, X } from 'lucide-react';
 import type { AppTab, GlobalSettings, ModelItem, ServerStatus } from '../types';
 import { useI18n } from '../lib/i18n';
 import { getNavBackTarget, getNavRoute, hasNavAction } from '../lib/navigation';
 import { getTheme, toggleTheme } from '../lib/theme';
 import { OmniLogo } from './OmniLogo';
 
+function fmtCompact(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.round(n));
+}
+
 interface HeaderBarProps {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
+  backTargetOverride?: AppTab | null;
+  onBack?: () => void;
   setSidebarOpen: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   settings: GlobalSettings;
@@ -37,6 +45,8 @@ interface HeaderBarProps {
 export function HeaderBar({
   activeTab,
   setActiveTab,
+  backTargetOverride,
+  onBack,
   setSidebarOpen,
   setSettingsOpen,
   settings,
@@ -60,6 +70,15 @@ export function HeaderBar({
   const { t, L } = useI18n();
   const [dark, setDark] = useState(() => getTheme() === 'dark');
   const [detailOpen, setDetailOpen] = useState(false);
+  const [tokenSummary, setTokenSummary] = useState<{
+    total_tokens?: number;
+    total_prompt_tokens?: number;
+    total_completion_tokens?: number;
+    api_tokens?: number;
+    total_messages?: number;
+    avg_tokens_per_sec?: number;
+  } | null>(null);
+  const [tokenSummaryLoading, setTokenSummaryLoading] = useState(false);
 
   useEffect(() => {
     const syncTheme = () => setDark(getTheme() === 'dark');
@@ -72,7 +91,7 @@ export function HeaderBar({
   }, []);
   const [widgetState, setWidgetState] = useState<'idle' | 'busy' | 'ok' | 'chat' | 'err'>('idle');
   const routeMeta = getNavRoute(activeTab);
-  const backTarget = getNavBackTarget(activeTab);
+  const backTarget = backTargetOverride !== undefined ? backTargetOverride : getNavBackTarget(activeTab);
   const showBackButton = Boolean(backTarget && backTarget !== activeTab);
 
   useEffect(() => {
@@ -87,6 +106,25 @@ export function HeaderBar({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [detailOpen]);
+
+  useEffect(() => {
+    if (!detailOpen) return;
+    let cancelled = false;
+    setTokenSummaryLoading(true);
+    (async () => {
+      try {
+        const res = await fetch(getApi('/api/stats/activity?days=30'));
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled) setTokenSummary(json);
+      } catch {
+        /* keep previous summary if available */
+      } finally {
+        if (!cancelled) setTokenSummaryLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [detailOpen, getApi]);
 
   const handleLaunchWidget = async () => {
     if (widgetState === 'busy') return;
@@ -134,6 +172,14 @@ export function HeaderBar({
               ? L('PC a riposo', 'PC idle')
               : 'Offline';
 
+  const pillLabel = isLoadingModel
+    ? L('Caricamento…', 'Loading…')
+    : !serverOnline && deviceTarget !== 'device'
+      ? L('Offline', 'Offline')
+      : isAuthErr
+        ? L('API key', 'API key')
+        : L('Sistema & Stats', 'System & Stats');
+
   const statusDotCls = isLoadingModel
     ? 'bg-amber-500 animate-ping'
     : serverConnected || deviceTarget === 'device'
@@ -163,7 +209,10 @@ export function HeaderBar({
             {showBackButton && backTarget && (
               <button
                 type="button"
-                onClick={() => setActiveTab(backTarget)}
+                onClick={() => {
+                  if (onBack) onBack();
+                  else setActiveTab(backTarget);
+                }}
                 className="inline-flex items-center justify-center h-9 w-9 rounded-full text-zinc-600 hover:text-zinc-900 hover:bg-[#F3F1EA] active:scale-95 transition-all shrink-0 cursor-pointer"
                 title={`${t('backTo')} ${t(getNavRoute(backTarget).titleKey)}`}
                 aria-label={`${t('backTo')} ${t(getNavRoute(backTarget).titleKey)}`}
@@ -238,18 +287,22 @@ export function HeaderBar({
               </button>
             )}
 
-            {/* STATO SINTETICO IN ALTO · DETTAGLIO GPU SU RICHIESTA */}
+            {/* STATO SINTETICO & TELEMETRIA IN ALTO A DESTRA */}
             <button
               type="button"
               onClick={() => setDetailOpen(v => !v)}
-              className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-xs font-medium leading-none text-zinc-800 transition-colors cursor-pointer shrink-0 max-w-[120px] sm:max-w-none"
-              title={L('Mostra dettagli GPU, modello e connessione', 'Show GPU, model & connection details')}
-              aria-label={`${L('Stato:', 'Status:')} ${syntheticStatus}`}
+              className={`inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full border text-xs font-medium leading-none transition-colors cursor-pointer shrink-0 max-w-[152px] sm:max-w-none ${
+                activeTab === 'dashboard'
+                  ? 'ol-nav-active border-transparent'
+                  : 'bg-[#F3F1EA] hover:bg-[#ECE9E2] border-[#ECE9E2] text-zinc-800'
+              }`}
+              title={`${syntheticStatus} · ${L('Mostra GPU, token e telemetria sistema', 'Show GPU, tokens & system telemetry')}`}
+              aria-label={`${pillLabel} (${syntheticStatus})`}
               aria-expanded={detailOpen}
             >
               <span className={`h-2 w-2 rounded-full shrink-0 ${statusDotCls}`} aria-hidden="true" />
-              <span className="truncate">{syntheticStatus}</span>
-              <span className="hidden md:inline font-mono tabular-nums text-[11px] text-zinc-500">· {ctxK}</span>
+              <span className="truncate">{pillLabel}</span>
+              <span className="hidden md:inline font-mono tabular-nums text-[11px] opacity-70">· {ctxK}</span>
             </button>
 
             {hasNavAction(activeTab, 'pc_widget') && (
@@ -303,19 +356,19 @@ export function HeaderBar({
       </header>
 
       {detailOpen && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={L('Dettagli sistema e GPU', 'System & GPU details')}>
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={L('Sistema, GPU e statistiche token', 'System, GPU & token stats')}>
           <div className="absolute inset-0 bg-black/30" onClick={() => setDetailOpen(false)} aria-hidden="true" />
-          <div className="relative mx-auto mt-16 w-[min(420px,calc(100%-24px))] sm:mr-5 sm:ml-auto rounded-2xl border border-[#ECE9E2] bg-white p-4 shadow-2xl space-y-3">
+          <div className="relative mx-auto mt-16 w-[min(430px,calc(100%-24px))] sm:mr-5 sm:ml-auto rounded-2xl border border-[#ECE9E2] bg-white p-4 shadow-2xl space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-sm text-zinc-900">
                 <Cpu className="h-4 w-4 text-emerald-700" />
-                <span>{L('Sistema & GPU', 'System & GPU')}</span>
+                <span>{L('Sistema & Stats', 'System & Stats')}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailOpen(false)}
                 className="p-2 rounded-full text-zinc-500 hover:bg-[#F3F1EA] cursor-pointer"
-                aria-label={L('Chiudi dettagli GPU', 'Close GPU details')}
+                aria-label={L('Chiudi dettagli sistema', 'Close system details')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -356,6 +409,56 @@ export function HeaderBar({
               )}
             </div>
 
+            <div className="rounded-xl bg-[#FBFAF7] border border-[#ECE9E2] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-zinc-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                  {L('Token & Attività (30g)', 'Tokens & Activity (30d)')}
+                </span>
+                {tokenSummaryLoading && (
+                  <span className="text-[10px] font-normal text-zinc-400">{L('Aggiorno…', 'Updating…')}</span>
+                )}
+              </div>
+              {tokenSummary ? (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-lg bg-white border border-[#ECE9E2] px-2.5 py-1.5">
+                    <div className="text-[10px] text-zinc-500">{L('Token totali', 'Total tokens')}</div>
+                    <div className="font-semibold text-zinc-900 tabular-nums">{fmtCompact(tokenSummary.total_tokens || 0)}</div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-[#ECE9E2] px-2.5 py-1.5">
+                    <div className="text-[10px] text-zinc-500">{L('Token API', 'API tokens')}</div>
+                    <div className="font-semibold text-zinc-900 tabular-nums">{fmtCompact(tokenSummary.api_tokens || 0)}</div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-[#ECE9E2] px-2.5 py-1.5">
+                    <div className="text-[10px] text-zinc-500">{L('Risposte', 'Replies')}</div>
+                    <div className="font-semibold text-zinc-900 tabular-nums">{tokenSummary.total_messages || 0}</div>
+                  </div>
+                  <div className="rounded-lg bg-white border border-[#ECE9E2] px-2.5 py-1.5">
+                    <div className="text-[10px] text-zinc-500">{L('Velocità media', 'Avg speed')}</div>
+                    <div className="font-semibold text-zinc-900 tabular-nums">{tokenSummary.avg_tokens_per_sec || 0} tok/s</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-[11px] text-zinc-500">
+                  {tokenSummaryLoading
+                    ? L('Caricamento statistiche token…', 'Loading token stats…')
+                    : L('Statistiche disponibili quando il server è connesso.', 'Stats available when server is connected.')}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDetailOpen(false);
+                setActiveTab('dashboard');
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl ol-btn-primary px-3 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <BarChart3 className="h-4 w-4 shrink-0" />
+              <span>{L('Apri Dashboard Telemetria & Token', 'Open Telemetry & Token Dashboard')}</span>
+            </button>
+
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -363,7 +466,7 @@ export function HeaderBar({
                   setDetailOpen(false);
                   setSettingsOpen(true);
                 }}
-                className="flex-1 min-h-[44px] rounded-xl border border-[#ECE9E2] bg-[#F3F1EA] hover:bg-[#ECE9E2] px-3 text-xs font-semibold text-zinc-800 cursor-pointer"
+                className="flex-1 min-h-[40px] rounded-xl border border-[#ECE9E2] bg-[#F3F1EA] hover:bg-[#ECE9E2] px-3 text-xs font-semibold text-zinc-800 cursor-pointer"
               >
                 {L('Regola parametri chat', 'Chat settings')}
               </button>
@@ -373,7 +476,7 @@ export function HeaderBar({
                   setDetailOpen(false);
                   setActiveTab('hub');
                 }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl border border-[#ECE9E2] bg-white hover:bg-[#F3F1EA] px-3 text-xs font-semibold text-zinc-800 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl border border-[#ECE9E2] bg-white hover:bg-[#F3F1EA] px-3 text-xs font-semibold text-zinc-800 cursor-pointer"
               >
                 <Boxes className="h-3.5 w-3.5" /> {t('navModels')}
               </button>
@@ -384,7 +487,7 @@ export function HeaderBar({
                     void onUnloadGpuAll();
                     setDetailOpen(false);
                   }}
-                  className="w-full min-h-[44px] rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-3 text-xs font-semibold text-red-700 cursor-pointer"
+                  className="w-full min-h-[40px] rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-3 text-xs font-semibold text-red-700 cursor-pointer"
                 >
                   {t('unloadGpu')}
                 </button>

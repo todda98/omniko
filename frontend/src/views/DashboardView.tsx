@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Cpu, Gauge, HardDrive, MemoryStick, RefreshCw, Sparkles, Thermometer, UserCog, Wrench } from 'lucide-react';
+import { Activity, Cpu, Gauge, HardDrive, MemoryStick, RefreshCw, Sparkles, Thermometer, Wrench } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import type { AdaptiveUiManifest, AppTab, HybridInsightsResponse, MorningBriefing } from '../types';
-import { BriefingBanner } from '../components/BriefingBanner';
-import { AdaptiveInsightCards } from '../components/AdaptiveInsightCards';
 
 interface Props {
   getApi: (path: string) => string;
-  manifest?: AdaptiveUiManifest;
-  insights?: HybridInsightsResponse | null;
-  briefing?: MorningBriefing | null;
-  onBriefingUpdated?: (next: MorningBriefing | null) => void;
-  onOpenTab?: (tab: AppTab) => void;
 }
 
 const CARD = 'bg-white border border-[#E7E3DA] rounded-2xl';
@@ -39,15 +31,8 @@ function Bar({ value, max, tone = 'emerald' }: { value: number; max: number; ton
   );
 }
 
-export function DashboardView({
-  getApi,
-  manifest,
-  insights,
-  briefing,
-  onBriefingUpdated,
-  onOpenTab,
-}: Props) {
-  const { L, lang } = useI18n();
+export function DashboardView({ getApi }: Props) {
+  const { L } = useI18n();
   const [days, setDays] = useState(30);
   const [activity, setActivity] = useState<any>(null);
   const [resources, setResources] = useState<any>(null);
@@ -98,8 +83,8 @@ export function DashboardView({
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">Dashboard</h2>
-            <p className="text-sm text-zinc-500">{L('Attività del modello e risorse della macchina, tutto in locale.', 'Model activity and machine resources, 100% local.')}</p>
+            <h2 className="text-2xl font-semibold tracking-tight text-zinc-900">{L('Telemetria & Token', 'Telemetry & Tokens')}</h2>
+            <p className="text-sm text-zinc-500">{L('Token generati, modelli più usati e risorse hardware della macchina, tutto in locale.', 'Generated tokens, top models, and local hardware telemetry — 100% local.')}</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex gap-1">
@@ -117,123 +102,6 @@ export function DashboardView({
         </div>
 
         {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-
-        {briefing && (
-          <BriefingBanner
-            briefing={briefing}
-            getApi={getApi}
-            onOpenTab={onOpenTab}
-            onBriefingUpdated={onBriefingUpdated}
-          />
-        )}
-
-        {manifest && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  {manifest.display_role_summary}
-                </span>
-                <span className="text-xs text-zinc-500 font-mono">{manifest.archetype}</span>
-              </div>
-              {onOpenTab && (
-                <button
-                  type="button"
-                  onClick={() => onOpenTab('profile')}
-                  className={BTN_SOFT}
-                >
-                  <UserCog className="h-3.5 w-3.5" /> {L('Personalizza Profilo', 'Customize Profile')}
-                </button>
-              )}
-            </div>
-
-            {manifest.key_metrics?.length > 0 && (() => {
-              const rawCascades = insights?.prep_cascades;
-              const cascadesList = Array.isArray(rawCascades)
-                ? rawCascades
-                : Array.isArray(rawCascades?.cascades)
-                  ? rawCascades.cascades
-                  : [];
-              const rawCadence = insights?.craft_cadence;
-              const cadenceRoles = Array.isArray(rawCadence)
-                ? rawCadence
-                : Array.isArray(rawCadence?.roles)
-                  ? rawCadence.roles
-                  : [];
-              const cadenceOverall = !Array.isArray(rawCadence) ? rawCadence?.overall_momentum : undefined;
-              const energy = insights?.energy_budget;
-              const indices = insights?.indirect_indices;
-
-              const formatFocusWindow = (win?: string) => {
-                if (!win) return '—';
-                if (win === 'morning_deep_work') return L('Focus Mattina', 'Morning Deep Work');
-                if (win === 'active_block_then_light_admin') return L('Blocco Attivo', 'Active Block');
-                if (win === 'low_friction_maintenance') return L('Basso Attrito', 'Low Friction');
-                return win.replace(/_/g, ' ');
-              };
-
-              const resolveMetricValue = (m: typeof manifest.key_metrics[number]): string => {
-                if (m.value !== undefined) {
-                  return `${m.value}${m.unit ? ` ${m.unit}` : ''}`;
-                }
-                if (!insights) return '—';
-                const unit = m.unit ? (m.unit.startsWith('/') ? m.unit : ` ${m.unit}`) : '';
-                switch (m.id) {
-                  case 'readiness':
-                    return `${Math.round(indices?.readiness_index ?? energy?.readiness_index ?? 65)}${unit || '/100'}`;
-                  case 'rhythm_index':
-                    return `${Math.round(indices?.rhythm_index ?? energy?.rhythm_index ?? 65)}${unit || '/100'}`;
-                  case 'strain_budget':
-                    return `${Math.round(energy?.physical_budget ?? energy?.energy_envelope ?? 65)}${unit || '/100'}`;
-                  case 'cognitive_budget':
-                    return `${Math.round(energy?.cognitive_budget ?? energy?.energy_envelope ?? 65)}${unit || '/100'}`;
-                  case 'creative_energy':
-                    return `${Math.round(energy?.creative_budget ?? energy?.energy_envelope ?? 65)}${unit || '/100'}`;
-                  case 'energy':
-                  case 'energy_envelope':
-                    return `${Math.round(energy?.energy_envelope ?? 65)}${unit || '/100'}`;
-                  case 'craft_streak':
-                  case 'study_streak':
-                    return `${Math.round(cadenceRoles[0]?.momentum_score ?? cadenceOverall ?? 50)}${unit || '%'}`;
-                  case 'practice_streak':
-                    return `${cadenceRoles[0]?.streak_days ?? 0}${unit || ' d'}`;
-                  case 'prep_cascades':
-                  case 'upcoming_gigs':
-                    return `${cascadesList.length}${unit}`;
-                  case 'deep_work_window':
-                  case 'deep_work':
-                    return formatFocusWindow(energy?.recommended_focus_window);
-                  default:
-                    return `${Math.round(energy?.energy_envelope ?? 65)}/100`;
-                }
-              };
-
-              return (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {manifest.key_metrics.map(m => (
-                    <div key={m.id} className={`${CARD} p-3.5`}>
-                      <div className="text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">
-                        {lang === 'en' ? m.label_en : m.label_it}
-                      </div>
-                      <div className="text-lg font-semibold text-zinc-900 mt-0.5 tabular-nums truncate">
-                        {resolveMetricValue(m)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              );
-            })()}
-
-            {onOpenTab && (
-              <AdaptiveInsightCards
-                manifest={manifest}
-                insights={insights || null}
-                getApi={getApi}
-                onOpenTab={onOpenTab}
-              />
-            )}
-          </div>
-        )}
 
         {loading && !activity ? (
           <div className={`${CARD} p-8 text-sm text-zinc-500`}>{L('Caricamento dashboard…', 'Loading dashboard…')}</div>
@@ -295,7 +163,7 @@ export function DashboardView({
                       <div key={m.model}>
                         <div className="flex items-center justify-between text-xs mb-1 gap-2">
                           <span className="truncate font-medium text-zinc-800" title={m.model}>{m.model}</span>
-                          <span className="text-zinc-500 shrink-0 tabular-nums">{fmtNum(m.tokens)} token</span>
+                          <span className="text-zinc-500 shrink-0 tabular-nums">{fmtNum(m.tokens)} {L('token', 'tokens')}</span>
                         </div>
                         <Bar value={m.tokens} max={maxModel} tone="zinc" />
                       </div>

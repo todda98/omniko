@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en" data-accent="forest">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Omniko — Proposal A: Clean Daily Hub</title>
+  <style>
+    :root, [data-accent="forest"] {
+      color-scheme: light;
+      --ol-bg: #fbfbf8;
+      --ol-surface: #f1f3ee;
+      --ol-surface-2: #e5ebe4;
+      --ol-surface-3: #ffffff;
+      --ol-card: #ffffff;
+      --ol-inset: #fbfbf8;
+      --ol-border: #dce3dc;
+      --ol-border-soft: #cfd8cf;
+      --ol-text: #172f2d;
+      --ol-text-muted: #4a615c;
+      --ol-text-faint: #556b66;
+      --ol-mint: #dcece3;
+      --ol-accent: #146553;
+      --ol-primary: #145e50;
+      --ol-primary-hover: #104d41;
+      --ol-primary-fg: #ffffff;
+      --ol-amber-bg: #fffbeb;
+      --ol-amber-bd: #fde68a;
+      --ol-amber-fg: #92400e;
+      --ol-rose-bg: #fff1f2;
+      --ol-rose-bd: #fecdd3;
+      --ol-rose-fg: #9f1239;
+      --ol-indigo-bg: #eef2ff;
+      --ol-indigo-fg: #4338ca;
+      --ol-sky-bg: #f0f9ff;
+      --ol-sky-fg: #0369a1;
+    }
+    html.dark, html.dark[data-accent="forest"] {
+      color-scheme: dark;
+      --ol-bg: #111d1c;
+      --ol-surface: #162422;
+      --ol-surface-2: #1d302d;
+      --ol-surface-3: #1a2a27;
+      --ol-card: #1d302d;
+      --ol-inset: #162422;
+      --ol-border: #344842;
+      --ol-border-soft: #415952;
+      --ol-text: #eff7f1;
+      --ol-text-muted: #bed2cb;
+      --ol-text-faint: #aec4bd;
+      --ol-mint: #28463d;
+      --ol-accent: #87dfc4;
+      --ol-primary: #197865;
+      --ol-primary-hover: #1f8f79;
+      --ol-primary-fg: #ffffff;
+      --ol-amber-bg: rgba(245, 158, 11, 0.14);
+      --ol-amber-bd: rgba(251, 191, 36, 0.3);
+      --ol-amber-fg: #fcd34d;
+      --ol-rose-bg: rgba(244, 63, 94, 0.14);
+      --ol-rose-bd: rgba(251, 113, 133, 0.3);
+      --ol-rose-fg: #fda4af;
+      --ol-indigo-bg: rgba(99, 102, 241, 0.16);
+      --ol-indigo-fg: #a5b4fc;
+      --ol-sky-bg: rgba(14, 165, 233, 0.16);
+      --ol-sky-fg: #7dd3fc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background: var(--ol-bg);
+      color: var(--ol-text);
+      font-family: "Segoe UI", "Inter", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100%;
+      overflow: hidden;
+    }
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: var(--ol-surface);
+      border-right: 1px solid var(--ol-border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .sb-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--ol-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sb-brand { display: flex; align-items: center; gap: 10px; }
+    .sb-brand-name { font-size: 14px; font-weight: 600; line-height: 1.2; }
+    .sb-brand-sub { font-size: 11px; color: var(--ol-text-faint); }
+    .sb-nav { padding: 10px; display: grid; gap: 2px; }
+    .btn-new-chat {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      margin-bottom: 4px;
+      border-radius: 12px;
+      border: 0;
+      background: var(--ol-primary);
+      color: var(--ol-primary-fg);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-new-chat:hover { background: var(--ol-primary-hover); }
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7.5px 14px;
+      border-radius: 12px;
+      border: 0;
+      background: transparent;
+      color: var(--ol-text-muted);
+      font-size: 13.5px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-item:hover { background: var(--ol-surface-2); color: var(--ol-text); }
+    .nav-item.active {
+      background: var(--ol-mint);
+      color: var(--ol-accent);
+      font-weight: 600;
+    }
+    .sub-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5.5px 12px 5.5px 40px;
+      border-radius: 9999px;
+      border: 0;
+      background: transparent;
+      color: var(--ol-text-muted);
+      font-size: 12.5px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .sub-item:hover { background: var(--ol-surface-2); color: var(--ol-text); }
+    .sb-history {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      border-top: 1px solid var(--ol-border);
+    }
+    .sb-hist-label {
+      font-size: 11px;
+      color: var(--ol-text-faint);
+      padding: 4px 10px 6px;
+    }
+    .hist-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--ol-text-muted);
+      cursor: pointer;
+    }
+    .hist-item:hover { background: var(--ol-surface-2); color: var(--ol-text); }
+    .sb-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--ol-border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: var(--ol-primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .dot-online {
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 2px solid var(--ol-surface);
+    }
+    .lang-mini {
+      padding: 4px 8px;
+      border-radius: 9999px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-card);
+      color: var(--ol-text-muted);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    /* Main Workspace */
+    .main-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+    }
+    .headerbar {
+      height: 56px;
+      flex-shrink: 0;
+      background: color-mix(in srgb, var(--ol-card) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--ol-border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .hb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .hb-title { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .hb-right { display: flex; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-surface);
+      color: var(--ol-text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill-mint {
+      background: var(--ol-mint);
+      border-color: transparent;
+      color: var(--ol-accent);
+      font-weight: 600;
+    }
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ol-text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:hover { background: var(--ol-surface); color: var(--ol-text); }
+    .content-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 28px 88px;
+      background-color: var(--ol-bg);
+      background-image: radial-gradient(ellipse 70% 40% at 50% 0%, color-mix(in srgb, var(--ol-mint) 48%, transparent), transparent 70%);
+    }
+    .container {
+      max-width: 1024px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    /* Page Header */
+    .space-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .space-id { display: flex; align-items: center; gap: 10px; }
+    .space-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--ol-mint);
+      color: var(--ol-accent);
+      border: 1px solid var(--ol-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .space-h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+    /* Segmented Tabs + Shortcuts */
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .seg-tabs {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 9999px;
+      background: var(--ol-surface);
+      border: 1px solid var(--ol-border);
+      gap: 2px;
+    }
+    .seg-tab {
+      border: 0;
+      border-radius: 9999px;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: transparent;
+      color: var(--ol-text-muted);
+      cursor: pointer;
+    }
+    .seg-tab.active {
+      background: var(--ol-primary);
+      color: var(--ol-primary-fg);
+    }
+    .shortcuts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      background: var(--ol-surface);
+      border: 1px solid var(--ol-border);
+      color: var(--ol-text-muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip-link:hover { background: var(--ol-mint); color: var(--ol-accent); }
+    /* Cards */
+    .card {
+      background: var(--ol-card);
+      border: 1px solid var(--ol-border);
+      border-radius: 18px;
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+    .card-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .btn-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 9999px;
+      border: 0;
+      background: var(--ol-primary);
+      color: var(--ol-primary-fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-cta.speaking { background: #dc2626; }
+    .btn-soft {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-surface);
+      color: var(--ol-text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-soft:hover { background: var(--ol-surface-2); color: var(--ol-text); }
+    .btn-ack {
+      background: var(--ol-mint);
+      border-color: transparent;
+      color: var(--ol-accent);
+    }
+    .chips-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 900px) {
+      .chips-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sidebar { display: none; }
+    }
+    .ctx-chip {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ctx-k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ol-text-faint); font-weight: 700; }
+    .ctx-v { font-size: 12.5px; font-weight: 600; color: var(--ol-text); margin-top: 2px; }
+    .brief-prose {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 13px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ol-text-muted);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card-hdr {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-title-row { display: flex; align-items: center; gap: 10px; }
+    .ic-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+    .card-sub { margin: 2px 0 0; font-size: 11.5px; color: var(--ol-text-faint); }
+    .why-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-inset);
+      color: var(--ol-text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .why-btn:hover { background: var(--ol-mint); color: var(--ol-accent); border-color: transparent; }
+    /* Energy Bars */
+    .energy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .energy-cell {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 13px;
+      padding: 10px;
+      display: grid;
+      gap: 6px;
+    }
+    .energy-lbl { font-size: 11px; color: var(--ol-text-faint); }
+    .energy-val { font-size: 18px; font-weight: 700; }
+    .notice-amber {
+      background: var(--ol-amber-bg);
+      border: 1px solid var(--ol-amber-bd);
+      color: var(--ol-amber-fg);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    /* List rows */
+    .list-stack { display: grid; gap: 8px; }
+    .list-row {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .check-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      border: 1.5px solid var(--ol-border-soft);
+      background: var(--ol-card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      color: #fff;
+      font-size: 11px;
+    }
+    .check-btn.done {
+      background: var(--ol-primary);
+      border-color: var(--ol-primary);
+    }
+    .row-done .row-title { text-decoration: line-through; opacity: 0.6; }
+    .row-title { font-size: 12.5px; font-weight: 600; }
+    .row-detail { font-size: 11.5px; color: var(--ol-text-faint); margin-top: 2px; }
+    .prog-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--ol-surface-2);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .prog-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--ol-primary);
+    }
+    /* Presets & Sliders */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .preset-grid { grid-template-columns: 1fr; }
+    }
+    .preset-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: 13px;
+      border: 1px solid var(--ol-border);
+      background: var(--ol-inset);
+      color: var(--ol-text);
+      cursor: pointer;
+    }
+    .preset-card.active {
+      background: var(--ol-mint);
+      border-color: var(--ol-accent);
+    }
+    .slider-row {
+      background: var(--ol-inset);
+      border: 1px solid var(--ol-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: grid;
+      gap: 6px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ol-primary);
+    }
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 15, 14, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      max-width: 460px;
+      width: 100%;
+      background: var(--ol-card);
+      border: 1px solid var(--ol-border);
+      border-radius: 18px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.22);
+    }
+    /* Floating Preview Toolbar */
+    .preview-dock {
+      position: fixed;
+      bottom: 14px;
+      right: 16px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: color-mix(in srgb, var(--ol-card) 94%, transparent);
+      border: 1px solid var(--ol-border-soft);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      backdrop-filter: blur(10px);
+      font-size: 11.5px;
+    }
+    .dock-link {
+      padding: 4px 9px;
+      border-radius: 9999px;
+      text-decoration: none;
+      color: var(--ol-text-muted);
+      font-weight: 600;
+    }
+    .dock-link.active, .dock-link:hover {
+      background: var(--ol-mint);
+      color: var(--ol-accent);
+    }
+    .dock-btn {
+      border: 1px solid var(--ol-border);
+      background: var(--ol-surface);
+      color: var(--ol-text);
+      padding: 4px 9px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Omniko Sidebar -->
+    <aside class="sidebar">
+      <div class="sb-head">
+        <div class="sb-brand">
+          <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.5" stroke="var(--ol-primary)" stroke-width="2.6" fill="var(--ol-mint)"/>
+            <polygon points="18,10.5 24.5,14.25 24.5,21.75 18,25.5 11.5,21.75 11.5,14.25" fill="var(--ol-primary)"/>
+            <circle cx="18" cy="18" r="2.4" fill="#fff"/>
+          </svg>
+          <div>
+            <div class="sb-brand-name">Omniko</div>
+            <div class="sb-brand-sub">50K ctx · <span data-i18n="tagLocal">Local &amp; Private</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sb-nav">
+        <button type="button" class="btn-new-chat">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span data-i18n="newChat">New chat</span>
+        </button>
+        <button type="button" class="nav-item">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="navChat">Chat</span>
+        </button>
+        <button type="button" class="nav-item">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span data-i18n="navStudio">Studio</span>
+        </button>
+        <button type="button" class="nav-item">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/></svg>
+          <span data-i18n="navAgents">Agents</span>
+        </button>
+        <button type="button" class="nav-item active" aria-current="page">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+          <span data-i18n="navProfile">My Space</span>
+        </button>
+        <button type="button" class="nav-item">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span data-i18n="navApps">Apps</span>
+        </button>
+        <button type="button" class="sub-item" data-i18n="navCalendar">Calendar</button>
+        <button type="button" class="sub-item" data-i18n="navJournal">Journal &amp; Ideas</button>
+        <button type="button" class="sub-item" data-i18n="navWardrobe">Wardrobe</button>
+        <button type="button" class="sub-item" data-i18n="navHealth">Health</button>
+      </div>
+
+      <div class="sb-history">
+        <div class="sb-hist-label" data-i18n="history">History</div>
+        <div class="hist-item" data-i18n="hist1">Q3 product roadmap review</div>
+        <div class="hist-item" data-i18n="hist2">Autumn layering ideas</div>
+        <div class="hist-item" data-i18n="hist3">Jazz chord voicings notes</div>
+      </div>
+
+      <div class="sb-footer">
+        <div class="avatar">M<span class="dot-online"></span></div>
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:600;">Matteo</div>
+          <div style="font-size:11px;color:var(--ol-text-faint);" data-i18n="localAcct">Local account · Online</div>
+        </div>
+        <button type="button" class="lang-mini" id="sbLangBtn">EN</button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="headerbar">
+        <div class="hb-left">
+          <svg width="22" height="22" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <circle cx="18" cy="18" r="15.5" stroke="var(--ol-primary)" stroke-width="2.6" fill="var(--ol-mint)"/>
+            <polygon points="18,10.5 24.5,14.25 24.5,21.75 18,25.5 11.5,21.75 11.5,14.25" fill="var(--ol-primary)"/>
+          </svg>
+          <span class="hb-title" data-i18n="navProfile">My Space</span>
+          <span class="pill pill-mint" style="height:26px;font-size:11px;" data-i18n="proposalPill">Proposal A · Clean Daily Hub</span>
+        </div>
+        <div class="hb-right">
+          <span class="pill pill-mint" data-i18n="focusPill">Entrepreneur · Focus</span>
+          <span class="pill"><span style="width:7px;height:7px;border-radius:9999px;background:#10b981;"></span><span data-i18n="sysStats">System &amp; Stats</span> · 50K</span>
+          <button type="button" class="icon-btn" id="hbThemeBtn" title="Toggle theme">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-scroll">
+        <div class="container">
+          <!-- Page Header -->
+          <div class="space-head">
+            <div class="space-id">
+              <span class="space-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
+              </span>
+              <h1 class="space-h1" data-i18n="spaceHeading">Matteo's Space</h1>
+              <span class="pill pill-mint" style="height:24px;font-size:11px;" data-i18n="modeBadge">Focus Profile: Entrepreneur</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn-soft" data-i18n="localAccountBtn">Local account</button>
+              <button type="button" class="btn-soft" id="refreshBtn" data-i18n="refreshBtn">Refresh</button>
+            </div>
+          </div>
+
+          <!-- 3-Tab Segmented Bar + App Shortcuts -->
+          <div class="tab-row">
+            <div class="seg-tabs" role="tablist">
+              <button type="button" class="seg-tab active" data-tab="today" data-i18n="tabToday">Today &amp; Summary</button>
+              <button type="button" class="seg-tab" data-tab="profile" data-i18n="tabProfile">Focus Profile &amp; Roles</button>
+              <button type="button" class="seg-tab" data-tab="privacy" data-i18n="tabPrivacy">Personalization &amp; Privacy</button>
+            </div>
+            <div class="shortcuts">
+              <button type="button" class="chip-link" data-i18n="navJournal">Journal &amp; Ideas</button>
+              <button type="button" class="chip-link" data-i18n="navCalendar">Calendar</button>
+              <button type="button" class="chip-link" data-i18n="navWardrobe">Wardrobe</button>
+              <button type="button" class="chip-link" data-i18n="navHealth">Health</button>
+            </div>
+          </div>
+
+          <!-- TAB 1: TODAY & SUMMARY -->
+          <section id="panel-today" style="display:grid;gap:16px;">
+            <!-- Morning Briefing Banner -->
+            <div class="card">
+              <div class="card-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="pill pill-mint" style="height:26px;font-size:11.5px;" data-i18n="briefBadge">Morning Briefing · Today</span>
+                  <span id="briefAckTag" style="font-size:11.5px;color:var(--ol-text-faint);" data-i18n="briefStatusUnread">Ready to listen</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-cta" id="listenBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                    <span id="listenLabel" data-i18n="listen">Listen</span>
+                  </button>
+                  <button type="button" class="btn-soft btn-ack" id="ackBtn" data-i18n="markRead">Mark read</button>
+                  <button type="button" class="btn-soft" id="toggleBriefBtn" data-i18n="readBrief">Read brief</button>
+                </div>
+              </div>
+
+              <div class="chips-4">
+                <div class="ctx-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2"><path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M17.5 19H9a5 5 0 1 1 2-9.58A4 4 0 0 1 19 13a3 3 0 0 1-1.5 6Z"/></svg>
+                  <div>
+                    <div class="ctx-k" data-i18n="lblWeather">Weather</div>
+                    <div class="ctx-v" data-i18n="valWeather">Milan 19°C · Mild &amp; clear</div>
+                  </div>
+                </div>
+                <div class="ctx-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23Z"/></svg>
+                  <div>
+                    <div class="ctx-k" data-i18n="lblOutfit">Today's Outfit</div>
+                    <div class="ctx-v" data-i18n="valOutfit">Navy knit + chinos</div>
+                  </div>
+                </div>
+                <div class="ctx-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <div>
+                    <div class="ctx-k" data-i18n="lblAgenda">Agenda</div>
+                    <div class="ctx-v" data-i18n="valAgenda">3 events · 09:30 Sync</div>
+                  </div>
+                </div>
+                <div class="ctx-chip">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--ol-accent)" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <div>
+                    <div class="ctx-k" data-i18n="lblEnergyChip">Daily Energy</div>
+                    <div class="ctx-v tabular">78 / 100</div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="briefBody" class="brief-prose hidden" data-i18n="briefBodyText">
+                Good morning, Matteo. You have 3 meetings today starting at 09:30. Your best window for deep work is 08:00–09:20 before the morning sync. It is 19°C and mild in Milan, so the navy merino knit with beige chinos is ready. Remember Luca's birthday dinner on Friday.
+              </div>
+            </div>
+
+            <!-- 2x2 Clear Cards -->
+            <div class="grid-2">
+              <!-- Card 1: Today's Energy & Focus -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div class="card-title-row">
+                    <span class="ic-box" style="background:var(--ol-mint);color:var(--ol-accent);">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="10" x2="10" y2="14"/></svg>
+                    </span>
+                    <div>
+                      <h3 class="card-h3" data-i18n="c1Title">Today's Energy &amp; Focus</h3>
+                      <p class="card-sub" data-i18n="c1Sub">Rest &amp; recovery vs today's schedule load</p>
+                    </div>
+                  </div>
+                  <button type="button" class="why-btn" data-why="energy" data-i18n="whyBtn">Why this tip?</button>
+                </div>
+                <div class="energy-grid">
+                  <div class="energy-cell">
+                    <span class="energy-lbl" data-i18n="ePhys">Physical</span>
+                    <span class="energy-val tabular">76%</span>
+                    <svg viewBox="0 0 100 8" width="100%" height="8"><rect width="100" height="8" rx="4" fill="var(--ol-surface-2)"/><rect width="76" height="8" rx="4" fill="var(--ol-primary)"/></svg>
+                  </div>
+                  <div class="energy-cell">
+                    <span class="energy-lbl" data-i18n="eMent">Mental Focus</span>
+                    <span class="energy-val tabular">84%</span>
+                    <svg viewBox="0 0 100 8" width="100%" height="8"><rect width="100" height="8" rx="4" fill="var(--ol-surface-2)"/><rect width="84" height="8" rx="4" fill="var(--ol-accent)"/></svg>
+                  </div>
+                  <div class="energy-cell">
+                    <span class="energy-lbl" data-i18n="eCrea">Creative</span>
+                    <span class="energy-val tabular">71%</span>
+                    <svg viewBox="0 0 100 8" width="100%" height="8"><rect width="100" height="8" rx="4" fill="var(--ol-surface-2)"/><rect width="71" height="8" rx="4" fill="#6366f1"/></svg>
+                  </div>
+                </div>
+                <div class="notice-amber">
+                  <span data-i18n="eWindow">Best window: Morning deep work (08:00–11:30). Keep afternoon admin light.</span>
+                </div>
+              </div>
+
+              <!-- Card 2: Next 72 Hours: Action Checklist -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div class="card-title-row">
+                    <span class="ic-box" style="background:var(--ol-amber-bg);color:var(--ol-amber-fg);">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    </span>
+                    <div>
+                      <h3 class="card-h3" data-i18n="c2Title">Next 72 Hours: Action Checklist</h3>
+                      <p class="card-sub" data-i18n="c2Sub">Upcoming prep across calendar, wardrobe &amp; home</p>
+                    </div>
+                  </div>
+                  <button type="button" class="why-btn" data-why="prep" data-i18n="whyBtn">Why this tip?</button>
+                </div>
+                <div class="list-stack">
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                      <button type="button" class="check-btn" data-check="1"></button>
+                      <div style="min-width:0;">
+                        <div class="row-title" data-i18n="p1t">Prepare blazer for Thursday client review</div>
+                        <div class="row-detail" data-i18n="p1d">Wardrobe · Rain expected Thursday morning</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                      <button type="button" class="check-btn" data-check="2"></button>
+                      <div style="min-width:0;">
+                        <div class="row-title" data-i18n="p2t">Confirm Luca's birthday dinner table (Fri 20:30)</div>
+                        <div class="row-detail" data-i18n="p2d">Calendar · 2 days ahead</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="list-row">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                      <button type="button" class="check-btn" data-check="3"></button>
+                      <div style="min-width:0;">
+                        <div class="row-title" data-i18n="p3t">Pick up coffee beans &amp; oat milk</div>
+                        <div class="row-detail" data-i18n="p3d">Pantry · Running low before weekend</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 3: Weekly Habits & Goals -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div class="card-title-row">
+                    <span class="ic-box" style="background:var(--ol-indigo-bg);color:var(--ol-indigo-fg);">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                    </span>
+                    <div>
+                      <h3 class="card-h3" data-i18n="c3Title">Weekly Habits &amp; Goals</h3>
+                      <p class="card-sub" data-i18n="c3Sub">Progress toward your weekly personal targets</p>
+                    </div>
+                  </div>
+                  <button type="button" class="why-btn" data-why="habits" data-i18n="whyBtn">Why this tip?</button>
+                </div>
+                <div class="list-stack">
+                  <div class="list-row" style="display:block;">
+                    <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                      <strong data-i18n="h1t">Morning Deep Work</strong>
+                      <span class="tabular" style="color:var(--ol-accent);font-weight:600;">4/5 · <span data-i18n="stOnTrack">On track</span></span>
+                    </div>
+                    <div class="prog-track"><div class="prog-fill" style="width:80%;"></div></div>
+                  </div>
+                  <div class="list-row" style="display:block;">
+                    <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                      <strong data-i18n="h2t">Evening Run / Mobility</strong>
+                      <span class="tabular" style="color:var(--ol-amber-fg);font-weight:600;">1/3 · <span data-i18n="stNeeds">Needs attention</span></span>
+                    </div>
+                    <div class="prog-track"><div class="prog-fill" style="width:33%;background:#f59e0b;"></div></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 4: Birthdays & Gift Ideas -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div class="card-title-row">
+                    <span class="ic-box" style="background:var(--ol-rose-bg);color:var(--ol-rose-fg);">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    </span>
+                    <div>
+                      <h3 class="card-h3" data-i18n="c4Title">Birthdays &amp; Gift Ideas</h3>
+                      <p class="card-sub" data-i18n="c4Sub">Matched from your local notes &amp; conversations</p>
+                    </div>
+                  </div>
+                  <button type="button" class="why-btn" data-why="gifts" data-i18n="whyBtn">Why this tip?</button>
+                </div>
+                <div class="list-stack">
+                  <div class="list-row" style="display:block;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong style="font-size:13px;" data-i18n="g1p">Luca Rossi · Birthday</strong>
+                      <span class="pill" style="height:22px;padding:0 9px;font-size:11px;background:var(--ol-rose-bg);color:var(--ol-rose-fg);border-color:transparent;" data-i18n="g1d">In 2 days</span>
+                    </div>
+                    <div class="row-detail" style="margin-top:5px;" data-i18n="g1i">Suggested idea: Pour-over ceramic dripper (from your Sept coffee note)</div>
+                  </div>
+                  <div class="list-row" style="display:block;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong style="font-size:13px;" data-i18n="g2p">Elena Conti · Anniversary</strong>
+                      <span class="pill" style="height:22px;padding:0 9px;font-size:11px;" data-i18n="g2d">In 9 days</span>
+                    </div>
+                    <div class="row-detail" style="margin-top:5px;" data-i18n="g2i">Suggested idea: Vinyl LP reissue — Miles Davis (saved in Journal)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: FOCUS PROFILE & ROLES -->
+          <section id="panel-profile" class="hidden" style="display:grid;gap:16px;">
+            <div class="card">
+              <div class="card-hdr">
+                <div>
+                  <h3 class="card-h3" data-i18n="fpTitle">Choose your Focus Profile</h3>
+                  <p class="card-sub" data-i18n="fpSub">Pick a starting lifestyle mode so Omniko highlights the tools you rely on most.</p>
+                </div>
+                <span class="pill pill-mint" style="height:26px;" data-i18n="fpActive">Active: Entrepreneur</span>
+              </div>
+              <div class="preset-grid">
+                <button type="button" class="preset-card active">
+                  <strong style="font-size:13.5px;" data-i18n="prEnt">Entrepreneur</strong>
+                  <div class="row-detail" data-i18n="prEntD">Deep work blocks, meeting load &amp; key occasions</div>
+                </button>
+                <button type="button" class="preset-card">
+                  <strong style="font-size:13.5px;" data-i18n="prAth">Athlete</strong>
+                  <div class="row-detail" data-i18n="prAthD">Recovery readiness, training targets &amp; activewear</div>
+                </button>
+                <button type="button" class="preset-card">
+                  <strong style="font-size:13.5px;" data-i18n="prMus">Musician</strong>
+                  <div class="row-detail" data-i18n="prMusD">Practice streaks, rehearsals &amp; creative energy</div>
+                </button>
+                <button type="button" class="preset-card">
+                  <strong style="font-size:13.5px;" data-i18n="prStu">Student</strong>
+                  <div class="row-detail" data-i18n="prStuD">Study rhythm, exam prep &amp; sleep protection</div>
+                </button>
+                <button type="button" class="preset-card">
+                  <strong style="font-size:13.5px;" data-i18n="prCre">Creative</strong>
+                  <div class="row-detail" data-i18n="prCreD">Studio flow, inspiration notes &amp; calm reflection</div>
+                </button>
+                <button type="button" class="preset-card">
+                  <strong style="font-size:13.5px;" data-i18n="prBal">Balanced</strong>
+                  <div class="row-detail" data-i18n="prBalD">Even mix across daily work, health &amp; home</div>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: PERSONALIZATION & PRIVACY -->
+          <section id="panel-privacy" class="hidden" style="display:grid;gap:16px;">
+            <div class="grid-2">
+              <div class="card">
+                <div>
+                  <h3 class="card-h3" data-i18n="ppPriorities">What Omniko Prioritizes for You</h3>
+                  <p class="card-sub" data-i18n="ppPrioritiesSub">Adjust in plain terms—no technical weights required.</p>
+                </div>
+                <div class="slider-row">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                    <strong data-i18n="slSleep">Sleep &amp; Recovery Sensitivity</strong>
+                    <span class="tabular" data-i18n="lvlHigh">High</span>
+                  </div>
+                  <input type="range" min="1" max="5" value="4" />
+                </div>
+                <div class="slider-row">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                    <strong data-i18n="slLoad">Calendar Overload Warnings</strong>
+                    <span class="tabular" data-i18n="lvlMax">Very High</span>
+                  </div>
+                  <input type="range" min="1" max="5" value="5" />
+                </div>
+                <div class="slider-row">
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;">
+                    <strong data-i18n="slGifts">Birthday &amp; Gift Reminders</strong>
+                    <span class="tabular" data-i18n="lvlMed">Balanced</span>
+                  </div>
+                  <input type="range" min="1" max="5" value="3" />
+                </div>
+              </div>
+
+              <div class="card">
+                <div>
+                  <h3 class="card-h3" data-i18n="ppTrust">On-Device Privacy &amp; Recent Adaptations</h3>
+                  <p class="card-sub" data-i18n="ppTrustSub">Everything runs inside your local Omniko instance.</p>
+                </div>
+                <div class="list-row" style="background:var(--ol-mint);border-color:transparent;">
+                  <div>
+                    <div class="row-title" style="color:var(--ol-accent);" data-i18n="localStrictT">Local-Only Strict Mode Active</div>
+                    <div class="row-detail" data-i18n="localStrictD">Zero cloud sync. Notes, calendar, wardrobe &amp; signals stay in local SQLite.</div>
+                  </div>
+                </div>
+                <div class="list-stack">
+                  <div class="list-row">
+                    <div>
+                      <div class="row-title" data-i18n="ad1t">Morning focus window prioritized</div>
+                      <div class="row-detail" data-i18n="ad1d">Based on 4 mornings with uninterrupted deep work blocks</div>
+                    </div>
+                  </div>
+                  <div class="list-row">
+                    <div>
+                      <div class="row-title" data-i18n="ad2t">Weather outfit reminders enabled</div>
+                      <div class="row-detail" data-i18n="ad2d">City set to Milan for morning wardrobe suggestions</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Plain-Language "Why this tip?" Modal -->
+  <div class="modal-backdrop" id="whyModal" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong id="whyTitle" style="font-size:15px;">Why this tip?</strong>
+        <button type="button" class="icon-btn" id="whyClose" aria-label="Close">✕</button>
+      </div>
+      <div id="whyBody" style="font-size:13px;line-height:1.55;color:var(--ol-text-muted);"></div>
+      <div style="font-size:11.5px;color:var(--ol-text-faint);background:var(--ol-inset);border:1px solid var(--ol-border);padding:8px 10px;border-radius:10px;" data-i18n="whyFooter">
+        Computed locally on your device in under 20 ms · No external servers contacted.
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Preview Switcher -->
+  <div class="preview-dock">
+    <a href="index.html" class="dock-link nav-keep" data-base="index.html" data-i18n="dockGallery">← Gallery</a>
+    <a href="proposal-a-clean-hub.html" class="dock-link active nav-keep" data-base="proposal-a-clean-hub.html">A</a>
+    <a href="proposal-b-command-cockpit.html" class="dock-link nav-keep" data-base="proposal-b-command-cockpit.html">B</a>
+    <a href="proposal-c-modular-os.html" class="dock-link nav-keep" data-base="proposal-c-modular-os.html">C</a>
+    <button type="button" class="dock-btn" id="dockLangBtn">EN / IT</button>
+    <button type="button" class="dock-btn" id="dockThemeBtn">Theme</button>
+  </div>
+
+  <script>
+    (function () {
+      const DICT = {
+        en: {
+          tagLocal: "Local & Private", newChat: "New chat", navChat: "Chat", navStudio: "Studio", navAgents: "Agents",
+          navProfile: "My Space", navApps: "Apps", navCalendar: "Calendar", navJournal: "Journal & Ideas",
+          navWardrobe: "Wardrobe", navHealth: "Health", history: "History",
+          hist1: "Q3 product roadmap review", hist2: "Autumn layering ideas", hist3: "Jazz chord voicings notes",
+          localAcct: "Local account · Online", proposalPill: "Proposal A · Clean Daily Hub",
+          focusPill: "Entrepreneur · Focus", sysStats: "System & Stats",
+          spaceHeading: "Matteo's Space", modeBadge: "Focus Profile: Entrepreneur",
+          localAccountBtn: "Local account", refreshBtn: "Refresh",
+          tabToday: "Today & Summary", tabProfile: "Focus Profile & Roles", tabPrivacy: "Personalization & Privacy",
+          briefBadge: "Morning Briefing · Today", briefStatusUnread: "Ready to listen", briefStatusRead: "Marked as read",
+          listen: "Listen", stopAudio: "Stop Audio", markRead: "Mark read", readBrief: "Read brief", hideBrief: "Hide",
+          lblWeather: "Weather", valWeather: "Milan 19°C · Mild & clear",
+          lblOutfit: "Today's Outfit", valOutfit: "Navy knit + chinos",
+          lblAgenda: "Agenda", valAgenda: "3 events · 09:30 Sync",
+          lblEnergyChip: "Daily Energy",
+          briefBodyText: "Good morning, Matteo. You have 3 meetings today starting at 09:30. Your best window for deep work is 08:00–09:20 before the morning sync. It is 19°C and mild in Milan, so the navy merino knit with beige chinos is ready. Remember Luca's birthday dinner on Friday.",
+          c1Title: "Today's Energy & Focus", c1Sub: "Rest & recovery vs today's schedule load", whyBtn: "Why this tip?",
+          ePhys: "Physical", eMent: "Mental Focus", eCrea: "Creative",
+          eWindow: "Best window: Morning deep work (08:00–11:30). Keep afternoon admin light.",
+          c2Title: "Next 72 Hours: Action Checklist", c2Sub: "Upcoming prep across calendar, wardrobe & home",
+          p1t: "Prepare blazer for Thursday client review", p1d: "Wardrobe · Rain expected Thursday morning",
+          p2t: "Confirm Luca's birthday dinner table (Fri 20:30)", p2d: "Calendar · 2 days ahead",
+          p3t: "Pick up coffee beans & oat milk", p3d: "Pantry · Running low before weekend",
+          c3Title: "Weekly Habits & Goals", c3Sub: "Progress toward your weekly personal targets",
+          h1t: "Morning Deep Work", h2t: "Evening Run / Mobility", stOnTrack: "On track", stNeeds: "Needs attention",
+          c4Title: "Birthdays & Gift Ideas", c4Sub: "Matched from your local notes & conversations",
+          g1p: "Luca Rossi · Birthday", g1d: "In 2 days", g1i: "Suggested idea: Pour-over ceramic dripper (from your Sept coffee note)",
+          g2p: "Elena Conti · Anniversary", g2d: "In 9 days", g2i: "Suggested idea: Vinyl LP reissue — Miles Davis (saved in Journal)",
+          fpTitle: "Choose your Focus Profile", fpSub: "Pick a starting lifestyle mode so Omniko highlights the tools you rely on most.", fpActive: "Active: Entrepreneur",
+          prEnt: "Entrepreneur", prEntD: "Deep work blocks, meeting load & key occasions",
+          prAth: "Athlete", prAthD: "Recovery readiness, training targets & activewear",
+          prMus: "Musician", prMusD: "Practice streaks, rehearsals & creative energy",
+          prStu: "Student", prStuD: "Study rhythm, exam prep & sleep protection",
+          prCre: "Creative", prCreD: "Studio flow, inspiration notes & calm reflection",
+          prBal: "Balanced", prBalD: "Even mix across daily work, health & home",
+          ppPriorities: "What Omniko Prioritizes for You", ppPrioritiesSub: "Adjust in plain terms—no technical weights required.",
+          slSleep: "Sleep & Recovery Sensitivity", slLoad: "Calendar Overload Warnings", slGifts: "Birthday & Gift Reminders",
+          lvlHigh: "High", lvlMax: "Very High", lvlMed: "Balanced",
+          ppTrust: "On-Device Privacy & Recent Adaptations", ppTrustSub: "Everything runs inside your local Omniko instance.",
+          localStrictT: "Local-Only Strict Mode Active", localStrictD: "Zero cloud sync. Notes, calendar, wardrobe & signals stay in local SQLite.",
+          ad1t: "Morning focus window prioritized", ad1d: "Based on 4 mornings with uninterrupted deep work blocks",
+          ad2t: "Weather outfit reminders enabled", ad2d: "City set to Milan for morning wardrobe suggestions",
+          whyFooter: "Computed locally on your device in under 20 ms · No external servers contacted.",
+          dockGallery: "← Gallery",
+          whyReasons: {
+            energy: { t: "Why Today's Energy & Focus looks like this", b: "• You logged 7h 15m sleep and moderate recovery.<br>• You have 3 calendar meetings today, leaving a clean 90-minute focus block before 09:30." },
+            prep: { t: "Why these 72-hour prep items appear", b: "• Thursday's calendar has an external client review + local forecast shows light rain.<br>• Friday marks Luca's birthday dinner.<br>• Pantry flagged coffee beans as low." },
+            habits: { t: "How Weekly Habits are tracked", b: "• Completed sessions are counted from your Calendar blocks and Journal check-ins over the past 7 days against your weekly target." },
+            gifts: { t: "How Gift Ideas are matched", b: "• Omniko scans your local Journal notes and saved memories for topics (coffee, jazz, books) matching people with upcoming birthdays." }
+          }
+        },
+        it: {
+          tagLocal: "Locale & Privato", newChat: "Nuova chat", navChat: "Chat", navStudio: "Studio", navAgents: "Agenti",
+          navProfile: "Spazio Personale", navApps: "App", navCalendar: "Calendario", navJournal: "Diario & Idee",
+          navWardrobe: "Guardaroba", navHealth: "Salute", history: "Cronologia",
+          hist1: "Revisione roadmap prodotto Q3", hist2: "Idee outfit autunnali", hist3: "Appunti accordi jazz",
+          localAcct: "Account locale · Online", proposalPill: "Proposta A · Clean Daily Hub",
+          focusPill: "Imprenditore · Focus", sysStats: "Sistema & Stats",
+          spaceHeading: "Spazio di Matteo", modeBadge: "Profilo di Vita: Imprenditore",
+          localAccountBtn: "Account locale", refreshBtn: "Aggiorna",
+          tabToday: "Oggi & Sintesi", tabProfile: "Profilo & Ruoli", tabPrivacy: "Personalizzazione & Privacy",
+          briefBadge: "Briefing del Giorno · Oggi", briefStatusUnread: "Pronto per l'ascolto", briefStatusRead: "Segnato come letto",
+          listen: "Ascolta", stopAudio: "Stop Voce", markRead: "Segna letto", readBrief: "Leggi", hideBrief: "Nascondi",
+          lblWeather: "Meteo", valWeather: "Milano 19°C · Sereno e mite",
+          lblOutfit: "Outfit Oggi", valOutfit: "Maglia blu + chino",
+          lblAgenda: "Agenda", valAgenda: "3 eventi · 09:30 Sync",
+          lblEnergyChip: "Energia Oggi",
+          briefBodyText: "Buongiorno Matteo. Oggi hai 3 riunioni a partire dalle 09:30. La finestra migliore per il lavoro profondo è 08:00–09:20 prima della call. A Milano ci sono 19°C e clima mite: maglia merino blu e chino beige sono pronti. Ricorda la cena di compleanno di Luca venerdì.",
+          c1Title: "Energia & Focus Oggi", c1Sub: "Riposo e recupero rispetto al carico di oggi", whyBtn: "Perché questo consiglio?",
+          ePhys: "Fisico", eMent: "Focus Mentale", eCrea: "Creativo",
+          eWindow: "Finestra migliore: Lavoro concentrato al mattino (08:00–11:30). Pomeriggio leggero.",
+          c2Title: "Prossime 72 Ore: Cosa Preparare", c2Sub: "Azioni concrete tra calendario, guardaroba e casa",
+          p1t: "Prepara il blazer per l'incontro cliente di giovedì", p1d: "Guardaroba · Prevista pioggia giovedì mattina",
+          p2t: "Conferma il tavolo per il compleanno di Luca (ven 20:30)", p2d: "Calendario · Tra 2 giorni",
+          p3t: "Compra caffè in grani e latte d'avena", p3d: "Dispensa · Scorta bassa prima del weekend",
+          c3Title: "Obiettivi & Ritmo Settimanale", c3Sub: "Avanzamento verso i tuoi obiettivi della settimana",
+          h1t: "Focus Strategico Mattutino", h2t: "Corsa / Mobilità Serale", stOnTrack: "In linea", stNeeds: "Da riprendere",
+          c4Title: "Ricorrenze & Idee Regalo", c4Sub: "Abbinate dai tuoi appunti e conversazioni locali",
+          g1p: "Luca Rossi · Compleanno", g1d: "Tra 2 giorni", g1i: "Idea suggerita: Dripper in ceramica pour-over (dalla tua nota caffè di settembre)",
+          g2p: "Elena Conti · Anniversario", g2d: "Tra 9 giorni", g2i: "Idea suggerita: Vinile LP ristampa — Miles Davis (salvato nel Diario)",
+          fpTitle: "Scegli il tuo Profilo di Vita", fpSub: "Seleziona una modalità iniziale per mettere in primo piano gli strumenti che usi di più.", fpActive: "Attivo: Imprenditore",
+          prEnt: "Imprenditore", prEntD: "Blocchi di focus, carico riunioni e ricorrenze chiave",
+          prAth: "Atleta", prAthD: "Prontezza fisica, obiettivi allenamento e gear sportivo",
+          prMus: "Musicista", prMusD: "Costanza pratica, prove ed energia creativa",
+          prStu: "Studente", prStuD: "Ritmo di studio, preparazione esami e tutela del sonno",
+          prCre: "Creativo", prCreD: "Flusso di studio, note d'ispirazione e riflessione",
+          prBal: "Bilanciato", prBalD: "Equilibrio tra lavoro quotidiano, salute e casa",
+          ppPriorities: "Cosa Mette in Primo Piano Omniko", ppPrioritiesSub: "Regola in linguaggio semplice, senza pesi tecnici.",
+          slSleep: "Sensibilità a Sonno e Recupero", slLoad: "Avvisi Sovraccarico Calendario", slGifts: "Promemoria Compleanni & Regali",
+          lvlHigh: "Alta", lvlMax: "Molto Alta", lvlMed: "Bilanciata",
+          ppTrust: "Privacy sul Dispositivo & Adattamenti Recenti", ppTrustSub: "Tutto viene elaborato nella tua istanza locale di Omniko.",
+          localStrictT: "Modalità Local-Only Strict Attiva", localStrictD: "Zero sync cloud. Note, calendario, guardaroba e segnali restano nel SQLite locale.",
+          ad1t: "Finestra di focus mattutina privilegiata", ad1d: "In base a 4 mattine con blocchi di lavoro senza interruzioni",
+          ad2t: "Suggerimenti outfit meteo attivati", ad2d: "Città impostata su Milano per le proposte del guardaroba",
+          whyFooter: "Calcolato localmente sul tuo dispositivo in meno di 20 ms · Nessun server esterno contattato.",
+          dockGallery: "← Galleria",
+          whyReasons: {
+            energy: { t: "Perché Energia & Focus Oggi ha questi valori", b: "• Hai registrato 7h 15m di sonno e un recupero discreto.<br>• Oggi hai 3 riunioni in agenda, con un blocco libero di 90 minuti prima delle 09:30." },
+            prep: { t: "Perché vedi questi elementi nelle prossime 72 ore", b: "• Giovedì in calendario c'è un incontro cliente e il meteo prevede pioggia leggera.<br>• Venerdì è il compleanno di Luca.<br>• La Dispensa segnala caffè in esaurimento." },
+            habits: { t: "Come vengono calcolati gli Obiettivi Settimanali", b: "• Le sessioni completate arrivano dai blocchi in Calendario e dalle note del Diario degli ultimi 7 giorni." },
+            gifts: { t: "Come nascono le Idee Regalo", b: "• Omniko cerca nei tuoi appunti locali del Diario temi (caffè, jazz, libri) collegati alle persone con ricorrenze vicine." }
+          }
+        }
+      };
+
+      const params = new URLSearchParams(window.location.search);
+      const state = {
+        lang: params.get("lang") === "it" ? "it" : "en",
+        theme: params.get("theme") === "dark" ? "dark" : "light",
+        tab: "today",
+        speaking: false,
+        acked: false,
+        briefOpen: false
+      };
+
+      function apply() {
+        document.documentElement.lang = state.lang;
+        document.documentElement.classList.toggle("dark", state.theme === "dark");
+        const d = DICT[state.lang];
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+          const k = el.getAttribute("data-i18n");
+          if (d[k] !== undefined) el.innerHTML = d[k];
+        });
+        document.getElementById("sbLangBtn").textContent = state.lang.toUpperCase();
+        document.getElementById("dockLangBtn").textContent = state.lang.toUpperCase() + " ⇄";
+        document.getElementById("dockThemeBtn").textContent = state.theme === "dark" ? (state.lang === "it" ? "Scuro" : "Dark") : (state.lang === "it" ? "Chiaro" : "Light");
+        document.getElementById("listenLabel").textContent = state.speaking ? d.stopAudio : d.listen;
+        document.getElementById("toggleBriefBtn").textContent = state.briefOpen ? d.hideBrief : d.readBrief;
+        document.getElementById("briefAckTag").textContent = state.acked ? d.briefStatusRead : d.briefStatusUnread;
+        document.querySelectorAll(".nav-keep").forEach(a => {
+          a.setAttribute("href", `${a.getAttribute("data-base")}?lang=${state.lang}&theme=${state.theme}`);
+        });
+      }
+
+      document.querySelectorAll(".seg-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.tab = btn.getAttribute("data-tab");
+          document.querySelectorAll(".seg-tab").forEach(b => b.classList.toggle("active", b === btn));
+          ["today", "profile", "privacy"].forEach(id => {
+            document.getElementById("panel-" + id).classList.toggle("hidden", id !== state.tab);
+          });
+        });
+      });
+
+      document.getElementById("listenBtn").addEventListener("click", () => {
+        state.speaking = !state.speaking;
+        document.getElementById("listenBtn").classList.toggle("speaking", state.speaking);
+        apply();
+      });
+
+      document.getElementById("ackBtn").addEventListener("click", () => {
+        state.acked = !state.acked;
+        apply();
+      });
+
+      document.getElementById("toggleBriefBtn").addEventListener("click", () => {
+        state.briefOpen = !state.briefOpen;
+        document.getElementById("briefBody").classList.toggle("hidden", !state.briefOpen);
+        apply();
+      });
+
+      document.querySelectorAll("[data-check]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const done = btn.classList.toggle("done");
+          btn.textContent = done ? "✓" : "";
+          btn.closest(".list-row").classList.toggle("row-done", done);
+        });
+      });
+
+      document.querySelectorAll(".why-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-why");
+          const info = DICT[state.lang].whyReasons[key];
+          document.getElementById("whyTitle").textContent = info.t;
+          document.getElementById("whyBody").innerHTML = info.b;
+          document.getElementById("whyModal").classList.add("open");
+        });
+      });
+      document.getElementById("whyClose").addEventListener("click", () => document.getElementById("whyModal").classList.remove("open"));
+      document.getElementById("whyModal").addEventListener("click", e => {
+        if (e.target.id === "whyModal") document.getElementById("whyModal").classList.remove("open");
+      });
+
+      const toggleLang = () => { state.lang = state.lang === "en" ? "it" : "en"; apply(); };
+      const toggleTheme = () => { state.theme = state.theme === "light" ? "dark" : "light"; apply(); };
+      document.getElementById("sbLangBtn").addEventListener("click", toggleLang);
+      document.getElementById("dockLangBtn").addEventListener("click", toggleLang);
+      document.getElementById("hbThemeBtn").addEventListener("click", toggleTheme);
+      document.getElementById("dockThemeBtn").addEventListener("click", toggleTheme);
+
+      apply();
+    })();
+  </script>
+</body>
+</html>

@@ -271,6 +271,19 @@ def ingest_indirect_signals(
     sig_meta = dict(base.get("signals") or {})
     sig_meta["last_ingest_source"] = str(clean_payload.get("source") or "manual")[:64]
     if extra:
+        habit_role_id = str(extra.get("habit_role_id") or "").strip()[:64]
+        if habit_role_id:
+            try:
+                inc = max(1, min(int(extra.get("habit_increment") or 1), 5))
+            except (TypeError, ValueError):
+                inc = 1
+            habit_sessions = dict(sig_meta.get("habit_sessions") or {})
+            try:
+                prev_cnt = max(0, int(habit_sessions.get(habit_role_id) or 0))
+            except (TypeError, ValueError):
+                prev_cnt = 0
+            habit_sessions[habit_role_id] = min(20, prev_cnt + inc)
+            sig_meta["habit_sessions"] = habit_sessions
         sig_meta["extra"] = extra
     sources = list(sig_meta.get("sources") or [])
     if sig_meta["last_ingest_source"] not in sources:

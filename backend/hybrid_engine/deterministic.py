@@ -7,6 +7,7 @@ All functions in this module are:
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import time
@@ -1020,6 +1021,9 @@ def compute_craft_cadence(
     fitness_snap_dates: set[date] = set()
     work_snap_dates: set[date] = set()
     creative_snap_dates: set[date] = set()
+    explicit_role_dates: Dict[str, set[date]] = {}
+    explicit_role_7d: Dict[str, int] = {}
+    explicit_role_30d: Dict[str, int] = {}
     for snap in signal_snapshots or []:
         dt = _parse_date_cached(snap.get("date"), dt_cache)
         if dt is None or not (win30_start <= dt <= today):
@@ -1033,6 +1037,33 @@ def compute_craft_cadence(
             work_snap_dates.add(dt)
         if craft_min >= 20.0:
             creative_snap_dates.add(dt)
+        snap_signals = snap.get("signals")
+        if not isinstance(snap_signals, dict):
+            raw_sig = snap.get("signals_json")
+            if isinstance(raw_sig, str) and raw_sig.strip():
+                try:
+                    parsed_sig = json.loads(raw_sig)
+                    snap_signals = parsed_sig if isinstance(parsed_sig, dict) else {}
+                except Exception:
+                    snap_signals = {}
+            else:
+                snap_signals = {}
+        habit_sessions = snap_signals.get("habit_sessions")
+        if isinstance(habit_sessions, dict):
+            for raw_rid, raw_cnt in habit_sessions.items():
+                rid = str(raw_rid or "").strip()
+                if not rid:
+                    continue
+                try:
+                    cnt = max(0, int(raw_cnt or 0))
+                except (TypeError, ValueError):
+                    cnt = 0
+                if cnt <= 0:
+                    continue
+                explicit_role_dates.setdefault(rid, set()).add(dt)
+                explicit_role_30d[rid] = explicit_role_30d.get(rid, 0) + cnt
+                if win7_start <= dt <= today:
+                    explicit_role_7d[rid] = explicit_role_7d.get(rid, 0) + cnt
 
     role_results: List[Dict[str, Any]] = []
     factors: List[Dict[str, Any]] = []
@@ -1049,22 +1080,25 @@ def compute_craft_cadence(
         if category and category != "custom":
             kw_set.add(category)
 
-        active_dates: set[date] = set()
+        passive_dates: set[date] = set()
         if category in cat_dates:
-            active_dates.update(cat_dates[category])
+            passive_dates.update(cat_dates[category])
         for kw in kw_set:
             ds = token_dates.get(kw)
             if ds:
-                active_dates.update(ds)
+                passive_dates.update(ds)
         if category in ("fitness", "athlete", "sport", "health"):
-            active_dates.update(fitness_snap_dates)
+            passive_dates.update(fitness_snap_dates)
         elif category in ("work", "dev", "entrepreneur", "study"):
-            active_dates.update(work_snap_dates)
+            passive_dates.update(work_snap_dates)
         elif category in ("music", "creative"):
-            active_dates.update(creative_snap_dates)
+            passive_dates.update(creative_snap_dates)
 
-        sessions_7d = sum(1 for d in active_dates if win7_start <= d <= today)
-        sessions_30d = len(active_dates)
+        logged_dates = explicit_role_dates.get(role_id, set())
+        active_dates = passive_dates | logged_dates
+
+        sessions_7d = sum(1 for d in passive_dates if win7_start <= d <= today) + explicit_role_7d.get(role_id, 0)
+        sessions_30d = len(passive_dates) + explicit_role_30d.get(role_id, 0)
 
         # Consecutive day streak ending today or yesterday
         streak_days = 0

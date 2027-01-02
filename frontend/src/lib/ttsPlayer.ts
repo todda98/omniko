@@ -66,7 +66,7 @@ export function unlockSharedAudioSync(): void {
   } catch {}
 }
 
-const LATEX_WORDS: Record<string, string> = {
+const LATEX_WORDS_IT: Record<string, string> = {
   alpha: 'alfa', beta: 'beta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon',
   zeta: 'zeta', eta: 'eta', theta: 'teta', iota: 'iota', kappa: 'kappa', lambda: 'lambda',
   mu: 'mu', nu: 'nu', xi: 'xi', pi: 'pi greco', rho: 'ro', sigma: 'sigma', tau: 'tau',
@@ -90,6 +90,30 @@ const LATEX_WORDS: Record<string, string> = {
   text: '', mathrm: '', mathbf: '', mathit: '', operatorname: '', displaystyle: '', limits: '',
 };
 
+const LATEX_WORDS_EN: Record<string, string> = {
+  alpha: 'alpha', beta: 'beta', gamma: 'gamma', delta: 'delta', epsilon: 'epsilon',
+  zeta: 'zeta', eta: 'eta', theta: 'theta', iota: 'iota', kappa: 'kappa', lambda: 'lambda',
+  mu: 'mu', nu: 'nu', xi: 'xi', pi: 'pi', rho: 'rho', sigma: 'sigma', tau: 'tau',
+  phi: 'phi', chi: 'chi', psi: 'psi', omega: 'omega',
+  Gamma: 'capital gamma', Delta: 'capital delta', Theta: 'capital theta',
+  Lambda: 'capital lambda', Sigma: 'capital sigma', Phi: 'capital phi', Omega: 'capital omega',
+  sin: 'sine of', cos: 'cosine of', tan: 'tangent of', cot: 'cotangent of',
+  sec: 'secant of', csc: 'cosecant of', sinh: 'hyperbolic sine of', cosh: 'hyperbolic cosine of',
+  log: 'log of', ln: 'natural log of', lg: 'log of',
+  exp: 'exponential of', lim: 'limit', min: 'minimum', max: 'maximum', sup: 'sup', inf: 'inf',
+  det: 'determinant of', tr: 'trace of', ker: 'kernel of',
+  leq: 'less than or equal to', le: 'less than or equal to', geq: 'greater than or equal to', ge: 'greater than or equal to',
+  neq: 'not equal to', ne: 'not equal to', approx: 'approximately', sim: 'similar to', cong: 'congruent to',
+  to: 'approaches', rightarrow: 'approaches', gets: 'approaches', mapsto: 'maps to',
+  infty: 'infinity', cdot: 'times', times: 'times', div: 'divided by',
+  pm: 'plus or minus', mp: 'minus or plus', sum: 'sum', prod: 'product', int: 'integral',
+  partial: 'partial derivative', nabla: 'nabla', forall: 'for all', exists: 'there exists',
+  in: 'in', notin: 'not in', subset: 'subset of', supset: 'superset of',
+  cup: 'union', cap: 'intersection', emptyset: 'empty set', propto: 'proportional to',
+  angle: 'angle', perp: 'perpendicular to', parallel: 'parallel to',
+  text: '', mathrm: '', mathbf: '', mathit: '', operatorname: '', displaystyle: '', limits: '',
+};
+
 function _readLatexGroup(s: string, openIdx: number): [string, number] {
   let depth = 0;
   for (let i = openIdx; i < s.length; i++) {
@@ -102,15 +126,22 @@ function _readLatexGroup(s: string, openIdx: number): [string, number] {
   return [s.slice(openIdx + 1), s.length];
 }
 
-function _spokenExponent(raw: string): string {
-  const t = latexToSpeech(raw).trim();
-  if (t === '2') return 'al quadrato';
-  if (t === '3') return 'al cubo';
-  return `alla ${t}`;
+function _spokenExponent(raw: string, lang: 'en' | 'it'): string {
+  const t = latexToSpeech(raw, lang).trim();
+  if (lang === 'it') {
+    if (t === '2') return 'al quadrato';
+    if (t === '3') return 'al cubo';
+    return `alla ${t}`;
+  }
+  if (t === '2') return 'squared';
+  if (t === '3') return 'cubed';
+  return `to the power of ${t}`;
 }
 
-/** Converte un frammento LaTeX in testo italiano parlato (formule lette, non omesse). */
-export function latexToSpeech(tex: string): string {
+/** Converte un frammento LaTeX in testo parlato (EN o IT). */
+export function latexToSpeech(tex: string, lang: 'en' | 'it' = 'en'): string {
+  const isIt = lang === 'it';
+  const wordsMap = isIt ? LATEX_WORDS_IT : LATEX_WORDS_EN;
   let s = ` ${(tex || '').replace(/\\\[/g, ' ').replace(/\\\]/g, ' ')} `;
 
   // \text{...} conserva il testo; le strutture con argomenti si espandono ricorsivamente.
@@ -127,7 +158,8 @@ export function latexToSpeech(tex: string): string {
     if (open2 >= 0 && /^\s*$/.test(s.slice(afterNum, open2))) {
       [den, afterDen] = _readLatexGroup(s, open2);
     }
-    s = `${s.slice(0, m.index)} (${latexToSpeech(num)}) fratto (${latexToSpeech(den)}) ${s.slice(afterDen)}`;
+    const overWord = isIt ? 'fratto' : 'over';
+    s = `${s.slice(0, m.index)} (${latexToSpeech(num, lang)}) ${overWord} (${latexToSpeech(den, lang)}) ${s.slice(afterDen)}`;
   }
   for (let guard = 0; guard < 20; guard++) {
     const m = /\\sqrt\s*(\[[^\]]*\])?\s*\{/.exec(s);
@@ -135,76 +167,281 @@ export function latexToSpeech(tex: string): string {
     const rootIdx = m[1] ? m[1].replace(/[\[\]]/g, '').trim() : '';
     const open = m.index + m[0].length - 1;
     const [inner, after] = _readLatexGroup(s, open);
-    const ordinals: Record<string, string> = {
-      '2': 'quadrata', '3': 'terza', '4': 'quarta', '5': 'quinta', '6': 'sesta', '7': 'settima', '8': 'ottava',
-    };
-    const rootWords = rootIdx
-      ? ` ${ordinals[latexToSpeech(rootIdx).trim()] || `${latexToSpeech(rootIdx).trim()} esima`}`
-      : '';
-    s = `${s.slice(0, m.index)} radice${rootWords} di (${latexToSpeech(inner)}) ${s.slice(after)}`;
+    if (isIt) {
+      const ordinals: Record<string, string> = {
+        '2': 'quadrata', '3': 'terza', '4': 'quarta', '5': 'quinta', '6': 'sesta', '7': 'settima', '8': 'ottava',
+      };
+      const rootWords = rootIdx
+        ? ` ${ordinals[latexToSpeech(rootIdx, lang).trim()] || `${latexToSpeech(rootIdx, lang).trim()} esima`}`
+        : '';
+      s = `${s.slice(0, m.index)} radice${rootWords} di (${latexToSpeech(inner, lang)}) ${s.slice(after)}`;
+    } else {
+      const ordinals: Record<string, string> = {
+        '2': 'square', '3': 'cube', '4': 'fourth', '5': 'fifth', '6': 'sixth', '7': 'seventh', '8': 'eighth',
+      };
+      const rootLabel = rootIdx
+        ? `${ordinals[latexToSpeech(rootIdx, lang).trim()] || `${latexToSpeech(rootIdx, lang).trim()}th`} root of`
+        : 'square root of';
+      s = `${s.slice(0, m.index)} ${rootLabel} (${latexToSpeech(inner, lang)}) ${s.slice(after)}`;
+    }
   }
-  s = s.replace(/\\lim\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) => ` limite per ${latexToSpeech(sub)} `);
-  s = s.replace(/\\sum\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) => ` sommatoria per ${latexToSpeech(sub)} `);
-  s = s.replace(/\\prod\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) => ` prodotto per ${latexToSpeech(sub)} `);
-  s = s.replace(/\\int\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) => ` integrale ${latexToSpeech(sub)} `);
+  s = s.replace(/\\lim\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) =>
+    isIt ? ` limite per ${latexToSpeech(sub, lang)} ` : ` limit as ${latexToSpeech(sub, lang)} `);
+  s = s.replace(/\\sum\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) =>
+    isIt ? ` sommatoria per ${latexToSpeech(sub, lang)} ` : ` sum over ${latexToSpeech(sub, lang)} `);
+  s = s.replace(/\\prod\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) =>
+    isIt ? ` prodotto per ${latexToSpeech(sub, lang)} ` : ` product over ${latexToSpeech(sub, lang)} `);
+  s = s.replace(/\\int\s*_?\s*\{([^{}]*)\}/g, (_m, sub: string) =>
+    isIt ? ` integrale ${latexToSpeech(sub, lang)} ` : ` integral ${latexToSpeech(sub, lang)} `);
 
   // Parole/comandi noti (greco, funzioni, relazioni).
   s = s.replace(/\\([a-zA-Z]+)/g, (_m, cmd: string) => {
-    const w = LATEX_WORDS[cmd];
+    const w = wordsMap[cmd];
     return w !== undefined ? ` ${w} ` : ' ';
   });
 
   // Apici e pedici (gruppi e singoli caratteri).
-  s = s.replace(/([A-Za-z0-9)])\s*\^\{([^{}]*)\}/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e)}`);
-  s = s.replace(/([A-Za-z0-9)])\s*\^(-?\d+)/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e)}`);
-  s = s.replace(/([A-Za-z0-9)])\s*\^([A-Za-z])/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e)}`);
-  s = s.replace(/([A-Za-z0-9)])_\{([^{}]*)\}/g, (_m, b: string, e: string) => `${b} ${latexToSpeech(e)}`);
+  s = s.replace(/([A-Za-z0-9)])\s*\^\{([^{}]*)\}/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e, lang)}`);
+  s = s.replace(/([A-Za-z0-9)])\s*\^(-?\d+)/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e, lang)}`);
+  s = s.replace(/([A-Za-z0-9)])\s*\^([A-Za-z])/g, (_m, b: string, e: string) => `${b} ${_spokenExponent(e, lang)}`);
+  s = s.replace(/([A-Za-z0-9)])_\{([^{}]*)\}/g, (_m, b: string, e: string) => `${b} ${latexToSpeech(e, lang)}`);
   s = s.replace(/([A-Za-z0-9)])_([A-Za-z0-9])/g, '$1 $2');
-  s = s.replace(/([A-Za-z0-9)])_\{([^{}]*)\}/g, (_m, b: string, e: string) => `${b} ${latexToSpeech(e)}`);
   s = s.replace(/([A-Za-z0-9)])_(\d+)/g, '$1 $2');
 
   // Simboli rimasti dentro la formula: letti a parole.
-  s = s.replace(/<=/g, ' minore o uguale a ')
-       .replace(/>=/g, ' maggiore o uguale a ')
-       .replace(/!=/g, ' diverso da ')
-       .replace(/=/g, ' uguale ')
-       .replace(/</g, ' minore di ')
-       .replace(/>/g, ' maggiore di ')
-       .replace(/\//g, ' fratto ')
-       .replace(/\*/g, ' per ')
-       .replace(/\+/g, ' piu ')
-       .replace(/-/g, ' meno ')
-       .replace(/[{}\\()[\]]/g, ' ');
+  if (isIt) {
+    s = s.replace(/<=/g, ' minore o uguale a ')
+         .replace(/>=/g, ' maggiore o uguale a ')
+         .replace(/!=/g, ' diverso da ')
+         .replace(/=/g, ' uguale ')
+         .replace(/</g, ' minore di ')
+         .replace(/>/g, ' maggiore di ')
+         .replace(/\//g, ' fratto ')
+         .replace(/\*/g, ' per ')
+         .replace(/\+/g, ' piu ')
+         .replace(/-/g, ' meno ');
+  } else {
+    s = s.replace(/<=/g, ' less than or equal to ')
+         .replace(/>=/g, ' greater than or equal to ')
+         .replace(/!=/g, ' not equal to ')
+         .replace(/=/g, ' equals ')
+         .replace(/</g, ' less than ')
+         .replace(/>/g, ' greater than ')
+         .replace(/\//g, ' over ')
+         .replace(/\*/g, ' times ')
+         .replace(/\+/g, ' plus ')
+         .replace(/-/g, ' minus ');
+  }
+  s = s.replace(/[{}\\()[\]]/g, ' ');
   return s.replace(/\s+/g, ' ').trim();
 }
 
-export function stripMarkdownForSpeech(raw: string): string {
-  return (raw || '')
-    .replace(/```[\s\S]*?```/g, ' Blocco di codice omesso. ')
-    .replace(/`([^`]+)`/g, '$1')
+const BRIEFING_ENUM_EN: ReadonlyArray<readonly [string, string]> = [
+  ['active_block_then_light_admin', 'active focus block followed by light admin'],
+  ['low_friction_maintenance', 'low-friction maintenance'],
+  ['morning_deep_work', 'morning deep work'],
+  ['smart_casual', 'smart casual'],
+  ['warming_up', 'warming up'],
+  ['on_track', 'on track'],
+  ['drifting', 'needs attention'],
+  ['resting', 'resting'],
+];
+
+const BRIEFING_ENUM_IT: ReadonlyArray<readonly [string, string]> = [
+  ['active_block_then_light_admin', 'blocco attivo seguito da attività leggere'],
+  ['low_friction_maintenance', 'manutenzione a basso carico'],
+  ['morning_deep_work', 'lavoro concentrato al mattino'],
+  ['smart_casual', 'smart casual'],
+  ['warming_up', 'in ripresa'],
+  ['on_track', 'in linea'],
+  ['drifting', 'da riprendere'],
+  ['resting', 'a riposo'],
+];
+
+const PRIORITY_EN: Record<string, string> = {
+  high: 'High priority: ',
+  medium: 'Medium priority: ',
+  low: 'Low priority: ',
+};
+
+const PRIORITY_IT: Record<string, string> = {
+  high: 'Priorità alta: ',
+  medium: 'Priorità media: ',
+  low: 'Priorità bassa: ',
+};
+
+function _replaceKnownEnums(text: string, isIt: boolean): string {
+  const mapping = isIt ? BRIEFING_ENUM_IT : BRIEFING_ENUM_EN;
+  let out = text;
+  for (const [key, label] of mapping) {
+    out = out.replace(new RegExp(`\\b${key}\\b`, 'gi'), label);
+  }
+  return out;
+}
+
+function _replacePriorityTags(text: string, isIt: boolean): string {
+  const pmap = isIt ? PRIORITY_IT : PRIORITY_EN;
+  return text.replace(/\[(high|medium|low)\]\s*/gi, (_m, p: string) => pmap[p.toLowerCase()] || '');
+}
+
+function _stripEmphasis(text: string): string {
+  let out = text;
+  for (let i = 0; i < 3; i++) {
+    const prev = out;
+    out = out
+      .replace(/\*\*([^\n*]+?)\*\*/g, '$1')
+      .replace(/__([^\n_]+?)__/g, '$1')
+      .replace(/~~([^\n~]+?)~~/g, '$1')
+      .replace(/(?<!\w)\*([^\s*\n](?:[^\n*]*?[^\s*\n])?)\*(?!\w)/g, '$1')
+      .replace(/(?<!\w)_([^\s_\n](?:[^\n_]*?[^\s_\n])?)_(?!\w)/g, '$1');
+    if (out === prev) break;
+  }
+  return out;
+}
+
+function _ensureTerminalPause(segment: string): string {
+  let s = segment.trim();
+  if (!s) return '';
+  if (s.endsWith(',') || s.endsWith(' -') || s.endsWith(' –') || s.endsWith(' —')) {
+    s = s.replace(/[,;:\-–—]+$/, '').trim();
+  }
+  if (!s) return '';
+  if ('.!?:;…'.includes(s[s.length - 1])) return s;
+  return `${s}.`;
+}
+
+export function formatBriefingForSpeech(raw: string, lang: 'en' | 'it' = 'en'): string {
+  if (!raw || !raw.trim()) return '';
+  const isIt = String(lang || 'en').trim().toLowerCase().startsWith('it');
+
+  let s = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  // 1. Code blocks, images, links, URLs, inline code
+  s = s
+    .replace(/```[\s\S]*?```/g, isIt ? ' Blocco di codice omesso. ' : ' Code block omitted. ')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, (_m, alt: string) => (alt.trim() ? ` ${alt.trim()} ` : ' '))
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/[^\s)\]>,;!?"']+(?:[.,;:!?](?=\S)[^\s)\]>,;!?"']*)*/g, ' link ')
+    .replace(/`([^`\n]+)`/g, '$1');
+
+  // 2. Known snake_case enum tokens before general underscore stripping
+  s = _replaceKnownEnums(s, isIt);
+
+  // 3. Structural markdown (headings, horizontal rules, blockquotes, lists)
+  const spokenLines: string[] = [];
+  for (const rawLine of s.split('\n')) {
+    let line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line) || /^\s*\|?\s*:?-{2,}:?(?:\s*\|\s*:?-{2,}:?)+\s*\|?\s*$/.test(line)) {
+      if (spokenLines.length > 0) {
+        spokenLines[spokenLines.length - 1] = _ensureTerminalPause(spokenLines[spokenLines.length - 1]);
+      }
+      continue;
+    }
+
+    line = line.replace(/^\s*(?:>\s*)+/, '').trim();
+    if (!line) continue;
+
+    const headMatch = /^\s*#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (headMatch) {
+      const body = _ensureTerminalPause(_replacePriorityTags(_stripEmphasis(headMatch[1]), isIt));
+      if (body) spokenLines.push(body);
+      continue;
+    }
+
+    const numMatch = /^\s*(\d+)[.)]\s+(.+)$/.exec(line);
+    if (numMatch) {
+      const body = _replacePriorityTags(_stripEmphasis(numMatch[2]), isIt);
+      const formatted = _ensureTerminalPause(`${numMatch[1]}, ${body}`);
+      if (formatted) spokenLines.push(formatted);
+      continue;
+    }
+
+    const bulMatch = /^\s*[-*•+]\s+(.+)$/.exec(line);
+    if (bulMatch) {
+      const body = _ensureTerminalPause(_replacePriorityTags(_stripEmphasis(bulMatch[1]), isIt));
+      if (body) spokenLines.push(body);
+      continue;
+    }
+
+    line = _replacePriorityTags(_stripEmphasis(line), isIt);
+    if (line) spokenLines.push(line);
+  }
+
+  s = spokenLines.join(' ');
+
+  // 4. Inline HR, emphasis leftovers, underscores, separators
+  s = s
+    .replace(/(?:^|\s)[-*_]{3,}(?=\s|$|[.,;:!?])/g, '. ')
+    .replace(/_/g, ' ');
+  s = _stripEmphasis(s);
+  s = s
+    .replace(/\s*[·|]\s*/g, ', ')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s+&\s+/g, isIt ? ' e ' : ' and ');
+
+  // 5. Strip emojis/pictographs and remaining formatting symbols
+  s = s
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s.,;:!?%°/+'’()-]/gu, ' ');
+
+  // 6. Cleanup hyphens, punctuation, and whitespace (preserving 07:30, 18.5°C, 60/100, low-friction, -5)
+  let out = s
+    .replace(/\s*-{2,}\s*/g, ', ')
+    .replace(/\s+-\s+/g, ', ')
+    .replace(/(?<!\w)-(?!\d)/g, ' ')
+    .replace(/(?<=\w)-(?!\w|\d)/g, ' ');
+
+  for (let i = 0; i < 6; i++) {
+    const prev = out;
+    out = out
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/\(\s*[,.;:\s-]*\s*\)/g, ' ')
+      .replace(/\s+([.,;:!?])/g, '$1')
+      .replace(/[,;:]+\s*([.!?:;])/g, '$1')
+      .replace(/([.!?:;])\s*[,;:]+/g, '$1')
+      .replace(/([!?])\s*\.+/g, '$1')
+      .replace(/\.+\s*([!?])/g, '$1')
+      .replace(/\.{2,}/g, '.')
+      .replace(/,{2,}/g, ',')
+      .replace(/;{2,}/g, ';')
+      .replace(/:{2,}/g, ':')
+      .replace(/([.,;:!?])(?=\p{L})/gu, '$1 ')
+      .replace(/^[.,;:!?]+\s*/, '')
+      .replace(/[,;:]+\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (out === prev) break;
+  }
+  return out;
+}
+
+export function stripMarkdownForSpeech(raw: string, lang: 'en' | 'it' = 'en'): string {
+  const isIt = String(lang || 'en').trim().toLowerCase().startsWith('it');
+  const effLang: 'en' | 'it' = isIt ? 'it' : 'en';
+  const currencyWord = isIt ? 'dollari' : 'dollars';
+  const minusWord = isIt ? 'meno ' : 'minus ';
+
+  const withMath = (raw || '')
+    .replace(/```[\s\S]*?```/g, isIt ? ' Blocco di codice omesso. ' : ' Code block omitted. ')
+    .replace(/`([^`\n]+)`/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/https?:\/\/\S+/g, ' link ')
     // Valute ($75.66, -$4.22): lette come importi, mai accoppiate come formule.
     .replace(/([+\-−]?)\$\s*(\d[\d.,]*)/g, (_m, sign: string, num: string) =>
-      ` ${sign === '-' || sign === '−' ? 'meno ' : ''}${num} dollari `)
-    // Formule LaTeX (display e inline): lette in parole italiane,
-    // mai come simboli grezzi ("dollaro dollaro parentesi...").
-    .replace(/\$\$([\s\S]*?)\$\$/g, (_m, tex: string) => ` ${latexToSpeech(tex)} `)
+      ` ${sign === '-' || sign === '−' ? minusWord : ''}${num} ${currencyWord} `)
+    // Formule LaTeX (display e inline): lette nella lingua attiva, mai simboli grezzi.
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_m, tex: string) => ` ${latexToSpeech(tex, effLang)} `)
     .replace(/\$([^$\n]*)\$/g, (_m, tex: string) => {
-      // Coppia di $ da valuta ("+$75.66 lordi ... fee $36.54"): non e' matematica.
       const t = (tex || '').trim();
-      if (/^[+\-]?\d[\d.,\s]*$/.test(t)) return ` ${t} dollari `;
-      return ` ${latexToSpeech(tex)} `;
+      if (/^[+\-]?\d[\d.,\s]*$/.test(t)) return ` ${t} ${currencyWord} `;
+      return ` ${latexToSpeech(tex, effLang)} `;
     })
-    .replace(/\\[a-zA-Z]+/g, ' ')
-    // Emoji e pittogrammi: rimossi (alcuni sintetizzatori li leggono col nome).
-    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ')
-    // Simboli residui di markup/formattazione: via tutto tranne lettere,
-    // numeri e punteggiatura comune (apostrofo incluso per l'italiano).
-    .replace(/[$^_{}\\|~`()[\]]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s'.,;:!?%+\-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\\[a-zA-Z]+/g, ' ');
+
+  return formatBriefingForSpeech(withMath, effLang);
 }
 
 const EDGE_FALLBACK_BY_LANG: Record<string, string> = {
@@ -257,6 +494,11 @@ export function createStreamingTtsQueue(
     }
   };
 
+  const resolveSpeechLang = (): 'en' | 'it' => {
+    const raw = (getLanguage?.() || '').trim().toLowerCase();
+    return raw.startsWith('it') ? 'it' : 'en';
+  };
+
   const fallbackBrowserSpeak = (text: string): Promise<void> =>
     new Promise(resolve => {
       if (aborted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -265,12 +507,13 @@ export function createStreamingTtsQueue(
       }
       try {
         const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'it-IT';
+        const effLang = resolveSpeechLang();
+        utter.lang = effLang === 'it' ? 'it-IT' : 'en-US';
         utter.volume = 1.0;
         utter.rate = getSpeed();
         const voices = window.speechSynthesis.getVoices() || [];
-        const it = voices.find(v => v.lang.toLowerCase().startsWith('it'));
-        if (it) utter.voice = it;
+        const matched = voices.find(v => v.lang.toLowerCase().startsWith(effLang));
+        if (matched) utter.voice = matched;
         utter.onend = () => resolve();
         utter.onerror = () => resolve();
         window.speechSynthesis.speak(utter);
@@ -385,7 +628,7 @@ export function createStreamingTtsQueue(
   };
 
   const enqueue = (rawText: string) => {
-    const clean = stripMarkdownForSpeech(rawText);
+    const clean = stripMarkdownForSpeech(rawText, resolveSpeechLang());
     if (!clean || clean.length < 2) return;
     aborted = false;
 
@@ -434,8 +677,8 @@ export function createStreamingTtsQueue(
       if (!buf && !aborted) {
         // Retry con voce Edge (cloud, sempre pronta) se il motore scelto
         // (es. Qwen3 GPU) non risponde o e' in errore.
-        const lang = (getLanguage?.() || 'it').toLowerCase();
-        buf = await fetchTts(EDGE_FALLBACK_BY_LANG[lang] || EDGE_FALLBACK_BY_LANG.it);
+        const lang = (getLanguage?.() || 'en').toLowerCase();
+        buf = await fetchTts(EDGE_FALLBACK_BY_LANG[lang] || EDGE_FALLBACK_BY_LANG.en);
       }
       return buf;
     })().finally(() => {
@@ -450,7 +693,7 @@ export function createStreamingTtsQueue(
     if (!wavBytes || wavBytes.byteLength <= 44) return;
     aborted = false;
     queue.push({
-      text: stripMarkdownForSpeech(fallbackText),
+      text: stripMarkdownForSpeech(fallbackText, resolveSpeechLang()),
       audioPromise: Promise.resolve(wavBytes),
     });
     drain();

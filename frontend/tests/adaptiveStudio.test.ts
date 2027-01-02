@@ -82,12 +82,13 @@ test('NAV_ROUTES covers calendar, wardrobe, journal, profile under apps and PRIM
     [...PRIMARY_NAV_ORDER],
   );
 
-  for (const tab of ['calendar', 'wardrobe', 'journal', 'profile'] as const) {
+  for (const tab of ['calendar', 'wardrobe', 'journal', 'profile', 'cad'] as const) {
     assert.ok(APP_TABS.includes(tab), `${tab} missing from APP_TABS`);
     const route = NAV_ROUTES[tab];
     assert.ok(route, `${tab} missing from NAV_ROUTES`);
     assert.equal(route.parent, 'apps');
     assert.equal(route.bottomNavId, 'apps');
+    assert.equal(route.sidebarGroup, 'apps');
     assert.equal(route.supportsModelPicker, false);
     assert.equal(canOpenModelPicker(tab), false);
     assert.equal(getNavBackTarget(tab), 'apps');
@@ -160,7 +161,6 @@ test('Regression: Hybrid insights & Personal OS views align with backend nested 
   const here = path.dirname(fileURLToPath(import.meta.url));
   const useProfileSrc = fs.readFileSync(path.resolve(here, '../src/hooks/useAdaptiveProfile.ts'), 'utf8');
   const cardsSrc = fs.readFileSync(path.resolve(here, '../src/components/AdaptiveInsightCards.tsx'), 'utf8');
-  const dashSrc = fs.readFileSync(path.resolve(here, '../src/views/DashboardView.tsx'), 'utf8');
   const calSrc = fs.readFileSync(path.resolve(here, '../src/views/CalendarView.tsx'), 'utf8');
   const journalSrc = fs.readFileSync(path.resolve(here, '../src/views/JournalView.tsx'), 'utf8');
   const wardrobeSrc = fs.readFileSync(path.resolve(here, '../src/views/WardrobeView.tsx'), 'utf8');
@@ -172,8 +172,8 @@ test('Regression: Hybrid insights & Personal OS views align with backend nested 
     'prep_cascades must unwrap nested .cascades array from /api/hybrid/insights',
   );
   assert.ok(
-    useProfileSrc.includes('.roles') || dashSrc.includes('.roles'),
-    'DashboardView / useAdaptiveProfile must unwrap craft_cadence.roles for craft_streak KPI',
+    useProfileSrc.includes('.roles') || cardsSrc.includes('.roles'),
+    'AdaptiveInsightCards / useAdaptiveProfile must unwrap craft_cadence.roles',
   );
   assert.ok(
     useProfileSrc.includes('.links') || cardsSrc.includes('.links'),

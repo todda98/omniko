@@ -1,8 +1,16 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { detectClientHardware } from './lib/webllm';
 import { initNotifications, isNotificationsEnabled, notifyCompletion, syncNativeNotificationPoller } from './lib/notifications';
-import { canOpenModelPicker, getNavBackTarget, isAppTab, validateTabNavigation } from './lib/navigation';
+import { canOpenModelPicker, isAppTab, validateTabNavigation } from './lib/navigation';
 import { registerBackHandler, triggerAppBack } from './lib/backNavigation';
+import {
+  createTabHistory,
+  peekTabBackTarget,
+  popTabHistory,
+  pushTabHistory,
+  syncTabHistoryToPopState,
+  type TabHistoryState,
+} from './lib/tabHistory';
 import { useBackGesture } from './hooks/useBackGesture';
 import { VoiceLiveModal } from './components/VoiceLiveModal';
 import type { StreamingTtsQueue } from './lib/ttsPlayer';
@@ -59,15 +67,17 @@ export { DEFAULT_SLASH_COMMANDS };
 
 export default function App() {
   const { lang, L } = useI18n();
-  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+  const [tabHistory, setTabHistory] = useState<TabHistoryState>(() => {
+    let initialTab: AppTab = 'chat';
     try {
       const saved = localStorage.getItem('omnilocal_last_tab');
       if (isAppTab(saved)) {
-        return saved;
+        initialTab = saved;
       }
     } catch {}
-    return 'chat';
+    return createTabHistory(initialTab);
   });
+  const activeTab = tabHistory.current;
   const [navNotice, setNavNotice] = useState('');
   const [modelSheetOpen, setModelSheetOpen] = useState(false);
   const [searchPaletteOpen, setSearchPaletteOpen] = useState(false);
@@ -91,27 +101,58 @@ export default function App() {
       return {};
     }
   });
-  const activeTabRef = useRef<AppTab>('chat');
-  activeTabRef.current = activeTab;
+  const tabHistoryRef = useRef<TabHistoryState>(tabHistory);
+  tabHistoryRef.current = tabHistory;
+
+  const applyTabHistory = useCallback((nextState: TabHistoryState) => {
+    tabHistoryRef.current = nextState;
+    setTabHistory(nextState);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const st = window.history.state as { tab?: unknown; depth?: unknown } | null;
+      if (!st || !isAppTab(st.tab)) {
+        window.history.replaceState({ tab: tabHistoryRef.current.current, depth: 0 }, '');
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const navigateToTab = useCallback((target: unknown, fallback: AppTab = 'chat') => {
     const res = validateTabNavigation(target, fallback);
     setModelSheetOpen(false);
-    if (res.ok) {
-      setNavNotice('');
-      if (res.tab !== activeTabRef.current) {
-        try {
-          window.history.pushState({ tab: res.tab }, '');
-        } catch {
-          /* ignore */
-        }
+    setNavNotice(res.ok ? '' : res.message);
+    const prev = tabHistoryRef.current;
+    const nextState = pushTabHistory(prev, res.tab);
+    if (res.tab !== prev.current) {
+      applyTabHistory(nextState);
+      try {
+        window.history.pushState({ tab: res.tab, depth: nextState.browserDepth }, '');
+      } catch {
+        /* ignore */
       }
-      setActiveTab(res.tab);
-    } else {
-      setNavNotice(res.message);
-      setActiveTab(res.tab);
     }
-  }, []);
+  }, [applyTabHistory]);
+
+  const handleBackStep = useCallback((options?: { syncBrowserHistory?: boolean }): boolean => {
+    const syncBrowserHistory = options?.syncBrowserHistory ?? true;
+    const prevDepth = tabHistoryRef.current.browserDepth;
+    const res = popTabHistory(tabHistoryRef.current);
+    if (!res.target) return false;
+    applyTabHistory(res.nextState);
+    try {
+      if (syncBrowserHistory && res.poppedFromStack && prevDepth > 0) {
+        window.history.back();
+      } else {
+        window.history.replaceState({ tab: res.target, depth: res.nextState.browserDepth }, '');
+      }
+    } catch {
+      /* ignore */
+    }
+    return true;
+  }, [applyTabHistory]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Finestra staccata: ?detached=1&conv=<id> apre solo la chat in una finestra
   // separata (senza sidebar/header), cosi' le richieste di autorizzazione
@@ -302,7 +343,7 @@ export default function App() {
     };
   }, [serverOnline, runWakeCheck]);
 
-  const mediaState = useMediaStudio(getApi, serverGpuName, setActiveTab);
+  const mediaState = useMediaStudio(getApi, serverGpuName, navigateToTab);
   const {
     imageModels,
     selectedImageModel,
@@ -419,14 +460,14 @@ export default function App() {
     if (existing) {
       await loadConversation(existing.id);
       setChatOverride(existing.id, { persona: personaId });
-      setActiveTab('chat');
+      navigateToTab('chat');
     } else if (messages.length === 0 && activeConvId) {
       setChatOverride(activeConvId, { persona: personaId });
-      setActiveTab('chat');
+      navigateToTab('chat');
     } else {
       const created = await handleNewChatForPersona(personaId, personaSpec?.label);
       setChatOverride(created?.id ?? null, { persona: personaId });
-      setActiveTab('chat');
+      navigateToTab('chat');
     }
     setTimeout(() => chatInputRef.current?.focus(), 80);
   };
@@ -441,11 +482,11 @@ export default function App() {
       : `@jarvis [${lang === 'en' ? 'Program' : 'Programma'}: ${progName} · id=${String(prog?.id || '')}] `;
     if (messages.length === 0 && activeConvId) {
       setChatOverride(activeConvId, { persona: 'jarvis' });
-      setActiveTab('chat');
+      navigateToTab('chat');
     } else {
       const created = await handleNewChatForPersona('jarvis', `${lang === 'en' ? 'Edit' : 'Modifica'}: ${progName}`);
       setChatOverride(created?.id ?? null, { persona: 'jarvis' });
-      setActiveTab('chat');
+      navigateToTab('chat');
     }
     setInputText(ctxTag);
     setTimeout(() => {
@@ -483,7 +524,7 @@ export default function App() {
   const projectState = useProjects(serverUrl, {
     fetchConversations,
     loadConversation,
-    setActiveTab,
+    setActiveTab: navigateToTab,
     setInputText,
   });
   const { fetchProjects } = projectState;
@@ -668,13 +709,13 @@ export default function App() {
           await fetch(getApi('/api/integrations/health/import'), { method: 'POST', body: fd }).catch(() => {});
         }
         if (healthFiles.length > 0 && chatFiles.length === 0) {
-          setActiveTab('settings');
+          navigateToTab('settings');
           setTimeout(() => document.getElementById('sec-connessioni')?.scrollIntoView({ behavior: 'smooth' }), 120);
           return;
         }
         if (chatFiles.length > 0) {
           chatState.addAttachments(chatFiles);
-          setActiveTab('chat');
+          navigateToTab('chat');
           setTimeout(() => chatInputRef.current?.focus(), 100);
         }
       } catch {
@@ -696,7 +737,7 @@ export default function App() {
     };
     window.addEventListener('omnilocal-shared-files', onShared);
     return () => window.removeEventListener('omnilocal-shared-files', onShared);
-  }, [getApi]);
+  }, [getApi, navigateToTab]);
 
   // Auto-sync silenzioso Android Health Connect (intervallo configurabile, default 15 min)
   useEffect(() => {
@@ -1052,7 +1093,7 @@ export default function App() {
   }, [getApi]);
 
   useEffect(() => {
-    const unregisterBase = registerBackHandler(20, () => {
+    const unregisterModals = registerBackHandler(80, () => {
       if (searchPaletteOpen) {
         setSearchPaletteOpen(false);
         return true;
@@ -1069,28 +1110,39 @@ export default function App() {
         setVoiceLiveOpen(false);
         return true;
       }
+      return false;
+    });
+
+    const unregisterSidebar = registerBackHandler(60, () => {
       if (sidebarOpen) {
         setSidebarOpen(false);
-        return true;
-      }
-      const parent = getNavBackTarget(activeTabRef.current);
-      if (parent) {
-        setActiveTab(parent);
-        return true;
-      }
-      if (activeTabRef.current !== 'chat') {
-        setActiveTab('chat');
         return true;
       }
       return false;
     });
 
+    const unregisterBase = registerBackHandler(20, () => handleBackStep());
+
     const onPopState = (ev: PopStateEvent) => {
-      const next = (ev.state as any)?.tab;
-      if (triggerAppBack()) return;
+      if (triggerAppBack({ minPriority: 21 })) {
+        const cur = tabHistoryRef.current;
+        const nextDepth = cur.browserDepth + 1;
+        applyTabHistory({ ...cur, browserDepth: nextDepth });
+        try {
+          window.history.pushState({ tab: cur.current, depth: nextDepth }, '');
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+      const st = ev.state as { tab?: unknown; depth?: unknown } | null;
+      const next = st?.tab;
+      const nextDepth = typeof st?.depth === 'number' ? st.depth : undefined;
       setModelSheetOpen(false);
       if (isAppTab(next)) {
-        setActiveTab(next);
+        applyTabHistory(syncTabHistoryToPopState(tabHistoryRef.current, next, nextDepth));
+      } else {
+        handleBackStep({ syncBrowserHistory: false });
       }
     };
     const onBackButton = (ev: Event) => {
@@ -1101,11 +1153,23 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     document.addEventListener('backbutton', onBackButton);
     return () => {
+      unregisterModals();
+      unregisterSidebar();
       unregisterBase();
       window.removeEventListener('popstate', onPopState);
       document.removeEventListener('backbutton', onBackButton);
     };
-  }, [searchPaletteOpen, modelSheetOpen, settingsOpen, voiceLiveOpen, sidebarOpen, setSettingsOpen, setVoiceLiveOpen]);
+  }, [
+    searchPaletteOpen,
+    modelSheetOpen,
+    settingsOpen,
+    voiceLiveOpen,
+    sidebarOpen,
+    setSettingsOpen,
+    setVoiceLiveOpen,
+    handleBackStep,
+    applyTabHistory,
+  ]);
 
   useEffect(() => {
     if (activeTab === 'media') {
@@ -1148,7 +1212,7 @@ export default function App() {
         onNewChat={handleNewChatDefault}
         onLoadConversation={id => {
           void loadConversation(id);
-          setActiveTab('chat');
+          navigateToTab('chat');
           setSidebarOpen(false);
         }}
         onSaveTitle={handleSaveTitle}
@@ -1194,6 +1258,8 @@ export default function App() {
         <HeaderBar
           activeTab={activeTab}
           setActiveTab={navigateToTab}
+          backTargetOverride={peekTabBackTarget(tabHistory)}
+          onBack={() => { void handleBackStep(); }}
           setSidebarOpen={setSidebarOpen}
           setSettingsOpen={setSettingsOpen}
           settings={settings}
@@ -1389,8 +1455,6 @@ export default function App() {
             onAutoOpenWebAppConsumed={() => setAutoOpenWebApp(null)}
             onEditWithJarvis={prog => { void handleEditProgramWithJarvis(prog); }}
             manifest={adaptive.manifest}
-            briefing={wakeBriefing}
-            onBriefingUpdated={next => setWakeBriefing(next)}
             proAvailable={status?.pro ? status.pro.pro_available : true}
             proModules={status?.pro?.modules}
           />
@@ -1514,7 +1578,7 @@ export default function App() {
             projectsError={projectState.projectsError}
             newProjectToken={projectState.newProjectToken}
             setNewProjectToken={projectState.setNewProjectToken}
-            onOpenServerSettings={() => setActiveTab('settings')}
+            onOpenServerSettings={() => navigateToTab('settings')}
             onConnectProjectSubmit={projectState.handleConnectProjectSubmit}
             selectedProject={projectState.selectedProject}
             setSelectedProject={projectState.setSelectedProject}
@@ -1547,7 +1611,7 @@ export default function App() {
             onRefreshPersonas={() => { void fetchStatus(); }}
             onOpenPersonaInChat={handleOpenPersonaInChat}
             onOpenConnections={() => {
-              setActiveTab('settings');
+              navigateToTab('settings');
               setTimeout(() => document.getElementById('sec-connessioni')?.scrollIntoView({ behavior: 'smooth' }), 80);
             }}
             editorRequestId={agentsEditorRequest}
@@ -1587,7 +1651,7 @@ export default function App() {
                 mediaState.setMediaSteps(4);
                 mediaState.setMediaGuidance(1.0);
               }
-              setActiveTab('media');
+              navigateToTab('media');
             }}
           />
         )}
@@ -1609,14 +1673,7 @@ export default function App() {
         )}
 
         {activeTab === 'dashboard' && (
-          <DashboardView
-            getApi={getApi}
-            manifest={adaptive.manifest}
-            insights={adaptive.insights}
-            briefing={wakeBriefing}
-            onBriefingUpdated={next => setWakeBriefing(next)}
-            onOpenTab={navigateToTab}
-          />
+          <DashboardView getApi={getApi} />
         )}
 
         {activeTab === 'calendar' && (
@@ -1723,7 +1780,7 @@ export default function App() {
             onFetchStatus={fetchStatus}
             onAutoDetectServer={autoDetectServer}
             onLoadModelToGpu={handleLoadModelToGpu}
-            onOpenModelHub={() => setActiveTab('hub')}
+            onOpenModelHub={() => navigateToTab('hub')}
             onOpenOnboarding={() => setShowOnboarding(true)}
             onOpenSmartSetup={() => setShowSmartSetup(true)}
             onOpenWhatsNew={() => setShowWhatsNew(true)}

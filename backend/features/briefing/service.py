@@ -21,6 +21,7 @@ from features.wardrobe import service as wardrobe_service
 from hybrid_engine import deterministic as det
 from hybrid_engine import orchestrator as orch
 from . import repository as repo
+from .speech_formatter import format_briefing_for_speech
 
 
 def _norm_lang(lang: Optional[str]) -> str:
@@ -222,7 +223,9 @@ def _compose_deterministic_briefing(
     )
 
     greeting = _tone_greeting(tone, role_summary, is_it)
-    closing = _tone_closing(tone, str(energy_budget.get("recommended_focus_window") or "morning_deep_work"), craft_noun, is_it)
+    raw_focus_window = str(energy_budget.get("recommended_focus_window") or "morning_deep_work")
+    human_focus_window = format_briefing_for_speech(raw_focus_window, lang) or raw_focus_window
+    closing = _tone_closing(tone, human_focus_window, craft_noun, is_it)
 
     # Build each section in markdown + concise spoken sentence
     md_sections: Dict[str, str] = {}
@@ -425,9 +428,10 @@ def _compose_deterministic_briefing(
             spoken_parts.append(sp_txt)
     spoken_parts.append(closing)
 
+    spoken_raw = " ".join(p.strip() for p in spoken_parts if p.strip())
     return {
         "text_md": "\n\n".join(md_parts),
-        "spoken_script": " ".join(p.strip() for p in spoken_parts if p.strip()),
+        "spoken_script": format_briefing_for_speech(spoken_raw, lang),
         "tone": tone,
         "section_order": order,
     }
@@ -577,6 +581,12 @@ async def generate_briefing(
         if existing:
             ex_lang = str((existing.get("payload") or {}).get("lang") or "")
             if not ex_lang or ex_lang == norm_lang:
+                clean_spoken = format_briefing_for_speech(
+                    existing.get("spoken_script") or existing.get("text_md") or "",
+                    norm_lang,
+                )
+                if clean_spoken != existing.get("spoken_script"):
+                    existing["spoken_script"] = clean_spoken
                 prof = profile_service.get_adaptive_profile(clean_owner)["profile"]
                 audio_res: Optional[Dict[str, Any]] = None
                 if include_audio:
@@ -585,7 +595,7 @@ async def generate_briefing(
                     except Exception:
                         settings = {}
                     audio_res = _synthesize_audio_payload(
-                        existing["spoken_script"],
+                        clean_spoken,
                         voice=voice or existing.get("tts_voice") or "",
                         lang=norm_lang,
                         local_only=bool(prof.get("local_only")),
@@ -652,8 +662,13 @@ async def generate_briefing(
             timeout_s=8.0,
         )
         text_md = polished["text_md"]
-        spoken_script = polished["spoken_script"]
+        spoken_script = format_briefing_for_speech(
+            polished["spoken_script"] or text_md,
+            norm_lang,
+        )
         trace = polished["trace"]
+    else:
+        spoken_script = format_briefing_for_speech(spoken_script or text_md, norm_lang)
 
     payload_obj = {
         "lang": norm_lang,
@@ -826,8 +841,12 @@ def speak_briefing(
     payload_lang = str((briefing.get("payload") or {}).get("lang") or "en")
     eff_lang = _norm_lang(language or payload_lang)
     eff_voice = (voice or "").strip() or str(settings.get("tts_voice") or "").strip()
-    audio_res = voice_engine.synthesize_briefing_audio(
+    spoken_text = format_briefing_for_speech(
         briefing.get("spoken_script") or briefing.get("text_md") or "",
+        eff_lang,
+    )
+    audio_res = voice_engine.synthesize_briefing_audio(
+        spoken_text,
         voice=eff_voice,
         language=eff_lang,
         local_only=effective_local_only,

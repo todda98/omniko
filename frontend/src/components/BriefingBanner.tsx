@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { ApiUrlResolver } from '../lib/api';
 import { useI18n } from '../lib/i18n';
+import { formatBriefingForSpeech } from '../lib/ttsPlayer';
 import type { AppTab, MorningBriefing } from '../types';
 
 interface BriefingBannerProps {
@@ -44,8 +45,6 @@ export function BriefingBanner({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
 
-  if (!briefing) return null;
-
   const stopAudio = () => {
     if (audioRef.current) {
       try {
@@ -67,6 +66,10 @@ export function BriefingBanner({
     }
     setSpeaking(false);
   };
+
+  useEffect(() => () => stopAudio(), []);
+
+  if (!briefing) return null;
 
   const handleSpeak = async () => {
     if (speaking) {
@@ -119,8 +122,10 @@ export function BriefingBanner({
           ),
         );
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && briefing.spoken_script) {
-        const utter = new SpeechSynthesisUtterance(briefing.spoken_script);
+      const rawSpeech = briefing.spoken_script || briefing.text_md || '';
+      const speechText = formatBriefingForSpeech(rawSpeech, lang === 'it' ? 'it' : 'en');
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && speechText) {
+        const utter = new SpeechSynthesisUtterance(speechText);
         utter.lang = lang === 'it' ? 'it-IT' : 'en-US';
         utter.onend = () => setSpeaking(false);
         utter.onerror = () => setSpeaking(false);
@@ -191,10 +196,12 @@ export function BriefingBanner({
 
   return (
     <section
-      className="rounded-2xl border border-[#ECE9E2] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(16,16,16,0.04)] space-y-3"
+      className={`rounded-2xl border border-[#ECE9E2] bg-white shadow-[0_1px_2px_rgba(16,16,16,0.04)] ${
+        compact ? 'p-3.5 sm:p-4 space-y-2.5' : 'p-4 sm:p-5 space-y-3'
+      }`}
       aria-label={L('Briefing Mattutino', 'Morning Briefing')}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`flex flex-wrap justify-between gap-2.5 ${compact ? 'items-center' : 'items-start'}`}>
         <div className="space-y-1 min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -205,12 +212,14 @@ export function BriefingBanner({
               {L('Briefing del Giorno', 'Morning Briefing')} · {briefing.date}
             </span>
           </div>
-          <p className="text-xs text-zinc-600">
-            {L(
-              'Sintesi personalizzata al risveglio con meteo, outfit, agenda ed energia.',
-              'Wake-up synthesis tailored to your profile with weather, outfit, agenda & energy.',
-            )}
-          </p>
+          {!compact && (
+            <p className="text-xs text-zinc-600">
+              {L(
+                'Sintesi personalizzata al risveglio con meteo, outfit, agenda ed energia.',
+                'Wake-up synthesis tailored to your profile with weather, outfit, agenda & energy.',
+              )}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
@@ -246,17 +255,22 @@ export function BriefingBanner({
               className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
             >
               <Check className="h-3.5 w-3.5" />
-              {L('Segna letto', 'Acknowledge')}
+              {L('Segna letto', 'Mark read')}
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setExpanded(v => !v)}
-            className="inline-flex items-center justify-center h-8 w-8 rounded-full bg-[#F3F1EA] text-zinc-700 hover:bg-[#E7E3DA] cursor-pointer"
+            className={
+              compact
+                ? 'inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium bg-[#F3F1EA] text-zinc-700 hover:bg-[#E7E3DA] cursor-pointer'
+                : 'inline-flex items-center justify-center h-8 w-8 rounded-full bg-[#F3F1EA] text-zinc-700 hover:bg-[#E7E3DA] cursor-pointer'
+            }
             aria-label={expanded ? L('Comprimi', 'Collapse') : L('Espandi', 'Expand')}
           >
-            {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            {compact && <span>{expanded ? L('Nascondi', 'Hide') : L('Leggi', 'Read brief')}</span>}
+            {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
 
           {onDismiss && (
@@ -276,8 +290,8 @@ export function BriefingBanner({
       </div>
 
       {/* Quick Context Chips */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-        <div className="rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] px-3 py-2 flex items-center gap-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className={`rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] flex items-center gap-2.5 ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}>
           <CloudSun className="h-4 w-4 text-sky-500 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">
@@ -294,7 +308,7 @@ export function BriefingBanner({
         <button
           type="button"
           onClick={() => onOpenTab?.('wardrobe')}
-          className="text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-2 flex items-center gap-2.5 transition-colors cursor-pointer"
+          className={`text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] flex items-center gap-2.5 transition-colors cursor-pointer ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}
         >
           <Shirt className="h-4 w-4 text-indigo-500 shrink-0" />
           <div className="min-w-0">
@@ -312,7 +326,7 @@ export function BriefingBanner({
         <button
           type="button"
           onClick={() => onOpenTab?.('calendar')}
-          className="text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-2 flex items-center gap-2.5 transition-colors cursor-pointer"
+          className={`text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] flex items-center gap-2.5 transition-colors cursor-pointer ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}
         >
           <Calendar className="h-4 w-4 text-amber-500 shrink-0" />
           <div className="min-w-0">
@@ -330,15 +344,15 @@ export function BriefingBanner({
         <button
           type="button"
           onClick={() => onOpenTab?.('profile')}
-          className="text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] px-3 py-2 flex items-center gap-2.5 transition-colors cursor-pointer"
+          className={`text-left rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] hover:bg-[#F3F1EA] flex items-center gap-2.5 transition-colors cursor-pointer ${compact ? 'px-2.5 py-1.5' : 'px-3 py-2'}`}
         >
           <Zap className="h-4 w-4 text-emerald-500 shrink-0" />
           <div className="min-w-0">
             <div className="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold">
-              {L('Energia', 'Energy Envelope')}
+              {L('Energia Oggi', 'Daily Energy')}
             </div>
             <div className="text-xs font-medium text-zinc-900 truncate">
-              {energy ? `${Math.round(energy.energy_envelope)} / 100` : L('Spazio Personale', 'Personal Space')}
+              {energy ? `${Math.round(energy.energy_envelope)} / 100` : L('Spazio Personale', 'My Space')}
             </div>
           </div>
         </button>
@@ -351,7 +365,7 @@ export function BriefingBanner({
       )}
 
       {expanded && (
-        <div className="rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-3.5 text-xs text-zinc-700 leading-relaxed prose prose-sm max-w-none">
+        <div className={`rounded-xl border border-[#ECE9E2] bg-[#FBFAF7] p-3.5 text-xs text-zinc-700 leading-relaxed prose prose-sm max-w-none ${compact ? 'max-h-72 overflow-y-auto' : ''}`}>
           <ReactMarkdown remarkPlugins={[remarkGfm]}>
             {briefing.text_md || briefing.spoken_script}
           </ReactMarkdown>
