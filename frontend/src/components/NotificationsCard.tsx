@@ -1,33 +1,56 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, CheckCircle2, Send } from 'lucide-react';
+import { Bell, BellOff, CheckCircle2, ExternalLink, Send } from 'lucide-react';
 import {
   ensureNotificationPermission,
-  getNotificationStatus,
+  getNotificationDiagnostics,
   isNotificationsEnabled,
   notifyCompletion,
+  openNativeNotificationSettings,
   setNotificationsEnabled,
-  type NotificationPermissionState,
+  syncNativeNotificationPoller,
+  type NotificationDiagnostics,
 } from '../lib/notifications';
+import { getApiToken } from '../lib/token';
 import { useI18n } from '../lib/i18n';
 
 export function NotificationsCard() {
-  const { L } = useI18n();
-  const [perm, setPerm] = useState<NotificationPermissionState>('prompt');
+  const { L, lang } = useI18n();
+  const [diag, setDiag] = useState<NotificationDiagnostics>({
+    platform: 'web',
+    permission: 'prompt',
+    secureContext: true,
+    hasNativeTrayBridge: false,
+    hasBackgroundWorker: false,
+    channelReady: true,
+  });
   const [enabled, setEnabled] = useState<boolean>(() => isNotificationsEnabled());
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const refreshDiag = async () => {
+    setDiag(await getNotificationDiagnostics());
+  };
+
   useEffect(() => {
-    void getNotificationStatus().then(setPerm);
+    void refreshDiag();
   }, []);
+
+  const syncAndroidPoller = (nextEnabled: boolean) => {
+    try {
+      const serverUrl = localStorage.getItem('omnilocal_server_url') || '';
+      syncNativeNotificationPoller(serverUrl, getApiToken() || '', nextEnabled, lang);
+    } catch {
+      /* ignore */
+    }
+  };
 
   const handleToggle = async (next: boolean) => {
     setEnabled(next);
     setNotificationsEnabled(next);
+    syncAndroidPoller(next);
     setMsg(null);
-    if (next && perm !== 'granted') {
+    if (next && diag.permission !== 'granted') {
       const ok = await ensureNotificationPermission(true);
-      const updated = await getNotificationStatus();
-      setPerm(updated);
+      await refreshDiag();
       if (ok) {
         setMsg({ ok: true, text: L('Permesso notifiche attivato!', 'Notifications permission granted!') });
       } else {
@@ -45,20 +68,25 @@ export function NotificationsCard() {
   const handleRequestAndTest = async () => {
     setMsg(null);
     const ok = await ensureNotificationPermission(true);
-    const updated = await getNotificationStatus();
-    setPerm(updated);
+    const latest = await getNotificationDiagnostics();
+    setDiag(latest);
     if (!ok) {
-      setMsg({
-        ok: false,
-        text: L(
-          'Permesso notifiche non concesso o non supportato su questo dispositivo.',
-          'Notifications permission not granted or unsupported on this device.',
-        ),
-      });
+      const reason =
+        latest.platform === 'web' && !latest.secureContext
+          ? L(
+              'Il browser blocca le notifiche su HTTP non sicuro. Apri Omniko via HTTPS (Tailscale) o usa l’app Android / Desktop.',
+              'The browser blocks notifications on insecure HTTP. Open Omniko via HTTPS (Tailscale) or use the Android / Desktop app.',
+            )
+          : L(
+              'Permesso notifiche non concesso o bloccato dal sistema.',
+              'Notifications permission not granted or blocked by OS.',
+            );
+      setMsg({ ok: false, text: reason });
       return;
     }
     setEnabled(true);
     setNotificationsEnabled(true);
+    syncAndroidPoller(true);
     const sent = await notifyCompletion(
       'Omniko',
       L('Notifiche di sistema attive su questo dispositivo!', 'System notifications are active on this device!'),
@@ -67,10 +95,15 @@ export function NotificationsCard() {
     setMsg({
       ok: sent,
       text: sent
-        ? L('Notifica di test inviata!', 'Test notification sent!')
-        : L('Impossibile inviare la notifica di test.', 'Could not send test notification.'),
+        ? L('Notifica di test inviata! Controlla la tendina/banner.', 'Test notification sent! Check your notification shade/banner.')
+        : L(
+            'Invio fallito: verifica Non disturbare / permessi di sistema (o riavvia Omniko Desktop aggiornato).',
+            'Delivery failed: check Do Not Disturb / OS permissions (or restart the updated Omniko Desktop app).',
+          ),
     });
   };
+
+  const perm = diag.permission;
 
   return (
     <div className="rounded-3xl bg-white border border-[#ECE9E2] p-4 space-y-3 shadow-[0_1px_2px_rgba(16,16,16,0.04)]">
@@ -105,10 +138,21 @@ export function NotificationsCard() {
 
       <p className="text-[11px] text-zinc-600 leading-relaxed">
         {L(
-          'Ricevi avvisi nativi su Windows e Android quando un agente schedulato completa un report, arriva un promemoria o termina un task lungo.',
-          'Receive native alerts on Windows and Android when a scheduled agent finishes a report, a reminder fires, or a long task completes.',
+          'Ricevi avvisi nativi su Windows e Android (anche ad app chiusa via worker periodico) quando un agente schedulato completa un report, arriva un promemoria o termina un task lungo.',
+          'Receive native alerts on Windows and Android (including when closed via periodic background sync) when a scheduled agent finishes a report, a Morning Briefing is due, or a long task completes.',
         )}
       </p>
+
+      <div className="text-[10.5px] font-mono text-zinc-500 bg-[#FBFAF7] border border-[#ECE9E2] rounded-xl px-3 py-1.5 flex flex-wrap gap-x-3 gap-y-1">
+        <span>platform: {diag.platform}</span>
+        <span>perm: {diag.permission}</span>
+        {diag.platform === 'android' && (
+          <span>bg_worker: {diag.hasBackgroundWorker ? 'ready (15m)' : 'missing'}</span>
+        )}
+        {diag.platform === 'web' && (
+          <span>https: {diag.secureContext ? 'yes' : 'no (blocked)'}</span>
+        )}
+      </div>
 
       <div className="flex items-center gap-2 flex-wrap">
         <label className="flex items-center gap-2 text-xs text-zinc-800 cursor-pointer mr-2">
@@ -128,6 +172,17 @@ export function NotificationsCard() {
           <Send className="h-3.5 w-3.5" />
           <span>{L('Attiva e invia test', 'Enable & send test')}</span>
         </button>
+
+        {diag.platform === 'android' && perm === 'denied' && (
+          <button
+            type="button"
+            onClick={() => openNativeNotificationSettings()}
+            className="px-3 py-1.5 rounded-xl bg-[#F3F1EA] hover:bg-[#ECE9E2] border border-[#ECE9E2] text-zinc-800 text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            <span>{L('Apri impostazioni app', 'Open app settings')}</span>
+          </button>
+        )}
       </div>
 
       {msg && (

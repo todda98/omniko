@@ -1,6 +1,6 @@
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { detectClientHardware } from './lib/webllm';
-import { notifyCompletion } from './lib/notifications';
+import { initNotifications, isNotificationsEnabled, notifyCompletion, syncNativeNotificationPoller } from './lib/notifications';
 import { canOpenModelPicker, getNavBackTarget, isAppTab, validateTabNavigation } from './lib/navigation';
 import { registerBackHandler, triggerAppBack } from './lib/backNavigation';
 import { useBackGesture } from './hooks/useBackGesture';
@@ -32,7 +32,7 @@ import { FirstRunGuideModal, hasCompletedOnboarding, markOnboardingDone } from '
 import { SmartSetupWizard, hasCompletedSmartSetup, markSmartSetupDone } from './components/SmartSetupWizard';
 import { WhatsNewModal } from './components/WhatsNewModal';
 import { AccountAuthModal, type LocalAccountUser } from './components/AccountAuthModal';
-import { SESSION_CHANGED_EVENT } from './lib/token';
+import { getApiToken, SESSION_CHANGED_EVENT } from './lib/token';
 import { APP_VERSION, WHATS_NEW_DATA, hasSeenVersion, markVersionSeen } from './lib/version';
 import { ChatView } from './views/ChatView';
 import { AppsView } from './views/AppsView';
@@ -278,6 +278,15 @@ export default function App() {
       /* offline or Core endpoint unavailable */
     }
   }, [getApi, serverOnline, L, lang]);
+
+  useEffect(() => {
+    void initNotifications();
+  }, []);
+
+  useEffect(() => {
+    if (!serverOnline || !serverUrl) return;
+    syncNativeNotificationPoller(serverUrl, getApiToken() || '', isNotificationsEnabled(), lang);
+  }, [serverOnline, serverUrl, lang]);
 
   useEffect(() => {
     if (!serverOnline) return;

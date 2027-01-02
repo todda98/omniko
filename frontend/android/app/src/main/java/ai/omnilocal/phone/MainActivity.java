@@ -453,6 +453,32 @@ public class MainActivity extends BridgeActivity {
             HealthSyncWorker.configure(MainActivity.this, serverUrl, apiToken, enabled, intervalMinutes);
         }
 
+        @JavascriptInterface
+        public void configureBackgroundNotifications(String serverUrl, String apiToken, boolean enabled, String lang) {
+            if (!isTrustedOrigin()) return;
+            NotificationPollWorker.configure(MainActivity.this, serverUrl, apiToken, enabled, lang);
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            if (!isTrustedOrigin()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent();
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent.setAction(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        intent.setAction(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                    startActivity(intent);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            });
+        }
+
         // --- On-Device LiteRT-LM (.litertlm) Bridge ---
 
         @JavascriptInterface
@@ -538,6 +564,7 @@ public class MainActivity extends BridgeActivity {
             }
         );
         super.onCreate(savedInstanceState);
+        NotificationPollWorker.ensureChannel(this);
         handleIncomingShareIntent(getIntent());
         // Gesture Indietro nativa Android (Android 13-17 predictive back inclusa):
         // delega prima a OmniLocal JS (chiude modali, torna indietro dentro le micro-app/WorldFin
